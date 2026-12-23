@@ -1,9 +1,260 @@
 # IssueSense
 
 IssueSense is a local developer tool for finding related historical GitHub
-issues and inspecting the evidence surrounding their history. This repository
-currently contains the R1 foundation: issue ingestion, text history, duplicate
-relationships, and content-level verification.
+issues and inspecting the evidence surrounding their history. The current
+implementation covers issue ingestion, reconstructable title/body history,
+duplicate-link evidence, and content-level spot verification. Search,
+embeddings, comments and resolution discovery are not part of this scope.
 
-The full setup and verification procedure will be recorded here after the
-environment is provisioned.
+## Requirements and isolation
+
+- Python 3.12 and [uv](https://docs.astral.sh/uv/).
+- A Docker daemon available through the dedicated `colima-issuesense` context.
+  This project uses port `127.0.0.1:55432` only and a named volume
+  `issuesense_pgdata`.
+- `gh` authentication or `GITHUB_TOKEN`. The token is read into memory only;
+  it is never logged, written or included in reports.
+- The Docker image is pinned to
+  `pgvector/pgvector:1.0.0-pg18-bookworm@sha256:a4ef0e037c156e06c65a59e5633ef42cb70bf7c4008a48b2d36ebad76aa34784`.
+  It contains PostgreSQL 18.7 and pgvector 1.0.0.
+
+Always set the dedicated Docker context for Docker commands. Do not switch the
+global Docker context:
+
+```bash
+export DOCKER_CONTEXT=colima-issuesense
+```
+
+The host `.cache` directory was not writable in the worker environment, so
+the commands below use a project-local, git-ignored uv cache:
+
+```bash
+export UV_CACHE_DIR="$PWD/.uv-cache"
+```
+
+## Local setup
+
+```bash
+cp .env.example .env
+# Edit .env and choose a local-only database password. Never commit .env.
+# If the existing named volume already exists, reuse its password.
+
+uv sync --frozen
+uv run alembic upgrade head
+DOCKER_CONTEXT=colima-issuesense docker compose up -d --wait
+```
+
+```bash
+DOCKER_CONTEXT=colima-issuesense docker compose up -d --wait
+uv sync --frozen
+uv run alembic upgrade head
+```
+
+Compose creates both `issuesense` and `issuesense_test`. The image's `PGDATA`
+is `/var/lib/postgresql/18/docker`, so the named volume is mounted at
+`/var/lib/postgresql` (not `/var/lib/postgresql/data`). Verify the running
+stack with:
+
+```bash
+DOCKER_CONTEXT=colima-issuesense docker compose ps
+uv run alembic current
+```
+
+If Docker Hub is unavailable, the same digest can be fetched from the public
+Google registry mirror and tagged locally with the canonical name:
+
+```bash
+DOCKER_CONTEXT=colima-issuesense docker pull \
+  mirror.gcr.io/pgvector/pgvector@sha256:a4ef0e037c156e06c65a59e5633ef42cb70bf7c4008a48b2d36ebad76aa34784
+DOCKER_CONTEXT=colima-issuesense docker tag \
+  mirror.gcr.io/pgvector/pgvector@sha256:a4ef0e037c156e06c65a59e5633ef42cb70bf7c4008a48b2d36ebad76aa34784 \
+  pgvector/pgvector:1.0.0-pg18-bookworm
+```
+
+## Commands
+
+```bash
+uv run issuesense ingest astral-sh/uv --full   # initial full scan
+uv run issuesense ingest astral-sh/uv          # incremental scan
+uv run issuesense verify astral-sh/uv          # live content-level spot check
+uv run issuesense status                       # local counts and latest run
+```
+
+Only repositories listed in `ISSUESENSE_ALLOWED_REPOSITORIES` are accepted.
+The default is `astral-sh/uv`; `ingest` takes an `owner/name` slug, never a
+URL. An unfinished `running` sync is resumed by the next `ingest` call, even
+if the command line requested a different mode. `--full` starts from the
+beginning only when no unfinished run exists. Without `--full`, a repository
+needs a successful baseline; otherwise the command tells you to run `--full`.
+
+`status` does not need a GitHub token. `ingest` and `verify` use `GITHUB_TOKEN`
+when set, otherwise they call `gh auth token` internally.
+
+## Persistence model
+
+The five application tables are the complete scope. Alembic also creates its
+standard `alembic_version` bookkeeping table, which is not an application
+table.
+
+`repository`: `id`, `node_id`, `owner`, `name`, `last_successful_watermark`,
+`created_at`, `updated_at`.
+
+`sync_run`: `id`, `repository_id`, `mode`, `started_at`, `finished_at`,
+`status`, `cursor`, `paging_complete`, `since_at`, `upstream_total_start`,
+`upstream_total_end`, `inserted_count`, `updated_count`, `unchanged_count`,
+`retry_count`, `api_points_used`, `error_list`.
+
+`issue`: `id`, `repository_id`, `node_id`, `number`, `title`, `body`, `state`,
+`state_reason`, `labels`, `created_at`, `updated_at`, `closed_at`,
+`last_edited_at`, `url`, `title_recovery`, `body_recovery`, `content_digest`,
+`upstream_status`, `details_complete`, `last_seen_at`.
+
+`issue_text_version`: `id`, `issue_id`, `field`, `valid_from`, `text`, `source`,
+`upstream_event_id`, `is_gap`, `version_key`, `sequence`.
+
+`duplicate_link`: `id`, `duplicate_issue_id`, `record_key`,
+`canonical_node_id`, `canonical_number`, `canonical_repository`,
+`canonical_created_at`, `target_kind`, `target_typename`, `source`,
+`evidence_event_id`, `marked_at`, `removed_at`, `removed_event_id`,
+`is_current`, `marker_role`.
+
+No username, author, email, avatar, profile URL or other structured identity
+column is stored. `marker_role` contains only `issue_author`, `other_user`,
+`bot` or `unknown`, derived by comparing logins in memory. Issue text is
+untrusted data: it is stored as text but never executed, logged or put in
+reports.
+
+### Transaction and checkpoint rules
+
+Each successful page is written in one database transaction together with its
+`sync_run.cursor`, counters, totals and usage. A page error never commits.
+The repository watermark is updated only after the complete run succeeds, and
+is set to the run's `started_at`, never its completion time. Incremental runs
+start at `watermark - ISSUESENSE_INCREMENTAL_OVERLAP_SECONDS` (default 300
+seconds), so records sharing one `updatedAt` across a page boundary are
+re-fetched. Upserts make that overlap harmless.
+
+An invalid top-level cursor marks the run `failed` and starts a new full run
+from the beginning (or a new incremental run from the last successful
+watermark). A persistent page-level GraphQL error or exhausted retry budget
+halves the page size down to one issue. The remaining single issue is
+identified by a lightweight identifier query, recorded as
+`{"issue_number": ..., "error_type": ...}` and skipped; the run finishes as
+`completed_with_errors` without moving the watermark. Nested invalid cursors
+restart that one connection once from its first page; a second failure marks
+that issue's record incomplete.
+
+HTTP 5xx, connection resets, timeouts and rate limits are retried up to six
+attempts with exponential jitter bounded by 60 seconds. `Retry-After` takes
+priority over hourly reset; the hourly reset is used only when the reported
+remaining quota is zero. A secondary-rate-limit response without
+`Retry-After` waits at least 60 seconds. Authentication, permission and
+unknown-repository failures stop immediately.
+
+## Text history and recovery
+
+`issue_text_version` stores a time-ordered sequence for each field. `sequence`
+breaks equal-timestamp ties and `text_valid_at` selects the highest
+`(valid_from, sequence)`. For `userContentEdits` (returned newest first), the
+original API order is retained for ties; it is not replaced by node-ID order.
+
+- Body versions come from `userContentEdits`, sorted by `editedAt`; each diff
+  is treated as the full body valid at that time. `diff = null` and any edit
+  with `deletedAt` become a gap (`text = null`, `is_gap = true`) — deleted text
+  is not reconstructed. A null issue body is represented by an empty-string
+  current version so that `null` remains reserved for gaps.
+- Title versions come from `RenamedTitleEvent`: the first `previousTitle` is
+  valid from issue creation; each `currentTitle` is valid from the event time.
+- `UNCHANGED`: no edit/rename and no missing-history signal; one current
+  version at creation time.
+- `RECOVERED`: creation-time text was found, all pages and counts match, there
+  are no gaps, and the final version equals the current text.
+- `INCOMPLETE`: creation-time text was found, but a page/count is missing, a
+  gap exists, a rename chain is broken, the last version differs from current
+  text, or the edit `totalCount` is 100 or more (GitHub caps retained edits).
+- `UNAVAILABLE`: creation-time text was not found, including a body whose
+  `lastEditedAt` is set but has no edit entries.
+
+Nested labels, edits and timeline connections are fetched to the end and
+their `totalCount` is compared with the number fetched. A mismatch marks the
+corresponding completeness flag (and `details_complete`) false and adds a
+count-mismatch error.
+
+When GitHub's capped edit window slides (a new edit pushes an old returned
+edit out), reconciliation removes the version that is no longer in the
+returned window. The recovery flag remains `incomplete` because a
+100-entry window still cannot prove that all earlier history exists.
+
+`content_digest` is SHA-256 of UTF-8 canonical JSON with sorted keys and no
+insignificant whitespace, over exactly: `number`, `title`, `body` (CRLF→LF),
+`state`, `state_reason`, sorted `labels`, `created_at`, `closed_at`
+(UTC timestamps formatted as `YYYY-MM-DDTHH:MM:SSZ`). `updatedAt` is excluded
+because comments change it.
+
+## Duplicate-link evidence
+
+`Issue.duplicateOf` is the source of current truth. At most one
+`duplicate_link` row per issue has `is_current = true`; a partial unique index
+also enforces this. That row is source `issue_duplicate_of` and takes
+`marked_at` and `marker_role` from the latest matching
+`MarkedAsDuplicateEvent` or `ClosedEvent` for the same target. All timeline
+rows are history with `is_current = false`.
+
+Events add earlier targets, `marked_at`, and matching `removed_at` /
+`removed_event_id` for unmarked events. Removed, cross-repository and
+newer-target links are retained. Targets that are missing or are not issues
+are stored (`target_kind`) and counted rather than dropped. Evidence is never
+labelled "maintainer-confirmed"; `marker_role` is only a classification.
+
+After a complete, error-free full run, stored issues not observed in that run
+are looked up by node ID. `upstream_status` becomes `present`, `transferred`
+(now in another repository) or `not_accessible`. Missing/inaccessible is never
+called "deleted". The lookup state is not changed for incremental runs or
+runs with errors.
+
+## Verification
+
+`issuesense verify owner/name` re-fetches 20 randomly sampled stored issues
+using `random.Random(7)` plus up to two lowest-numbered stored examples from
+each targeted category: edited, renamed, unmarked duplicate, newer target and
+incomplete history. If a category has no real example it says so. It compares
+issue fields and digest, every text version (including gaps, sequence and
+provenance), every duplicate evidence row, recovery flags and completeness.
+Only issue numbers and mismatch area names are printed; no issue text is
+printed. A non-zero exit code means at least one mismatch and must be
+investigated.
+
+## Tests and CI
+
+With the Compose database healthy:
+
+```bash
+export DOCKER_CONTEXT=colima-issuesense
+export UV_CACHE_DIR="$PWD/.uv-cache"
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run alembic upgrade head
+uv run pytest -q
+```
+
+Tests use the real `issuesense_test` PostgreSQL database and hand-written
+fixtures only; they make no network calls. A guard rejects any test database
+URL whose database name is not exactly `issuesense_test`. The regular test
+schema is reset from scratch and migrated at session start. Do not point
+`ISSUESENSE_TEST_DATABASE_URL` at the development database.
+
+`.github/workflows/ci.yml` runs lint, format check, type checking, migrations
+and tests against a PostgreSQL/pgvector service. It has been reviewed locally
+but cannot run until the repository has a remote and the workflow is pushed.
+
+## Known limitations in this scope
+
+- No comments, pull requests, changed files, resolution evidence, search,
+  embeddings, evaluation, API, frontend or LLM features.
+- GitHub's retained edit history can omit old edits; such records are marked
+  `incomplete` rather than silently treated as fully recovered.
+- Verification is a live spot check, not a claim that upstream cannot change
+  after ingestion. A mismatch is reported for investigation.
+- The initial repository allow-list defaults to `astral-sh/uv` unless
+  `ISSUESENSE_ALLOWED_REPOSITORIES` is changed.

@@ -1,3 +1,6 @@
+import os
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -74,3 +77,30 @@ def test_test_database_guard_rejects_development_database() -> None:
     require_test_database("postgresql+pg8000://u:p@localhost:55432/issuesense_test")
     with pytest.raises(ConfigurationError):
         require_test_database("postgresql+pg8000://u:p@127.0.0.1:55432/issuesense")
+
+
+def test_test_suite_subprocess_refuses_development_database(
+    test_settings: Settings,
+) -> None:
+    development_url = make_url(test_settings.test_database_url).set(database="issuesense")
+    environment = {
+        **os.environ,
+        "ISSUESENSE_TEST_DATABASE_URL": development_url.render_as_string(hide_password=False),
+    }
+    project_root = Path(__file__).resolve().parents[1]
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            "tests/test_guard_probe.py",
+        ],
+        cwd=project_root,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode != 0
+    assert "target database must be issuesense_test" in (completed.stdout + completed.stderr)
