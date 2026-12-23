@@ -1,0 +1,25 @@
+# Private management, research and career material: never commit
+.private/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local data, models and indexes
+data/
+models/
+indexes/
+
+# Python / Node
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage*
+node_modules/
+dist/
+
+# OS
+.DS_Store
