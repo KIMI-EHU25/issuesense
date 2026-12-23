@@ -54,8 +54,9 @@ from issuesense.models import (
     SyncRun,
 )
 
-_DEFAULT_PAGE_SIZE = 25
-_EDIT_RETENTION_LIMIT = 100
+# GitHub's issue connection accepts up to 100 nodes per page.  A larger page
+# keeps a full scan's request count and rate-limit cost low.
+_DEFAULT_PAGE_SIZE = 100
 
 
 class IssueSource(Protocol):
@@ -815,9 +816,10 @@ def _field_is_authoritative(field: str, issue: IssueData) -> bool:
     if field == TextField.TITLE.value:
         return issue.timeline_complete
     if field == TextField.BODY.value:
-        return issue.edits_complete and not (
-            issue.edits_total_count is not None and issue.edits_total_count >= _EDIT_RETENTION_LIMIT
-        )
+        # Even when GitHub caps retained edits, the returned window is the
+        # authoritative current window. A newly added edit can push an old
+        # entry out; stale rows must be reconciled so they do not linger.
+        return issue.edits_complete
     return False
 
 

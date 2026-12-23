@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
@@ -20,6 +21,7 @@ from issuesense.models import (
     Repository,
     SyncRun,
 )
+from issuesense.verify import verify_repository
 from tests.factories import (
     T0,
     T1,
@@ -447,6 +449,56 @@ def test_same_data_twice_produces_no_content_changes(clean_db: Engine) -> None:
     assert second.updated == 0
     assert second.unchanged == 2
     assert _snapshot(clean_db, include_run=False) == before
+
+
+def test_sliding_100_edit_cap_removes_a_dropped_stale_version(
+    clean_db: Engine,
+) -> None:
+    original_edits = tuple(
+        make_edit(f"E{i}", T0 + timedelta(minutes=i), f"version {i}") for i in range(100)
+    )
+    issue = make_issue(
+        node_id="I_cap",
+        number=1000,
+        body="version 99",
+        edits=original_edits,
+        edits_total_count=100,
+    )
+    source = StubSource([issue])
+    service = _service(clean_db, source, page_size=100)
+    first = service.ingest("owner/repo", full=True)
+    assert first.status == "completed"
+
+    replacement = make_edit("E100", T0 + timedelta(minutes=100), "version 100")
+    capped = replace(
+        issue,
+        body="version 100",
+        edits=(original_edits[0], *original_edits[2:], replacement),
+        edits_total_count=100,
+        updated_at=T4,
+    )
+    source.issues = [capped]
+    second = service.ingest("owner/repo")
+    assert second.status == "completed"
+    assert second.updated == 1
+
+    with Session(clean_db) as session:
+        row = session.scalar(select(Issue).where(Issue.node_id == "I_cap"))
+        assert row is not None
+        assert row.body_recovery == "incomplete"
+        body_keys = list(
+            session.scalars(
+                select(IssueTextVersion.version_key).where(
+                    IssueTextVersion.issue_id == row.id,
+                    IssueTextVersion.field == "body",
+                )
+            ).all()
+        )
+    assert len(body_keys) == 100
+    assert "edit:E1" not in body_keys
+    assert "edit:E100" in body_keys
+    verification = verify_repository(clean_db, source, "owner/repo")
+    assert verification.mismatches == ()
 
 
 def test_same_updated_at_across_page_boundaries_is_not_skipped(clean_db: Engine) -> None:
