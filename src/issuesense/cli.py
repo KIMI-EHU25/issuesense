@@ -1,0 +1,143 @@
+"""Command-line entry points for IssueSense."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from collections.abc import Sequence
+
+from sqlalchemy.exc import SQLAlchemyError
+
+from issuesense import __version__
+from issuesense.config import load_settings
+from issuesense.db import make_engine
+from issuesense.errors import IssueSenseError
+from issuesense.github.client import GraphQLClient, resolve_github_token
+from issuesense.github.source import GitHubSource
+from issuesense.ingest import IngestService
+from issuesense.status import collect_status, format_status
+from issuesense.verify import TARGETED_CATEGORIES, verify_repository
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="issuesense",
+        description="Local historical issue ingestion and verification.",
+    )
+    parser.add_argument("--version", action="version", version=f"IssueSense {__version__}")
+    subparsers = parser.add_subparsers(dest="command")
+
+    ingest = subparsers.add_parser("ingest", help="ingest or resume one repository")
+    ingest.add_argument("repository", help="allow-listed GitHub owner/name")
+    ingest.add_argument(
+        "--full",
+        action="store_true",
+        help="start a full scan (or resume an unfinished run first)",
+    )
+
+    verify = subparsers.add_parser("verify", help="re-fetch and compare sampled issues")
+    verify.add_argument("repository", help="ingested GitHub owner/name")
+
+    subparsers.add_parser("status", help="show local ingestion status")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command is None:
+        parser.print_help()
+        return 2
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
+    try:
+        if args.command == "ingest":
+            return _run_ingest(args.repository, full=args.full)
+        if args.command == "verify":
+            return _run_verify(args.repository)
+        if args.command == "status":
+            return _run_status()
+    except KeyboardInterrupt:
+        print(
+            "Interrupted. A running ingestion can be resumed by rerunning ingest.",
+            file=sys.stderr,
+        )
+        return 130
+    except IssueSenseError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except SQLAlchemyError as exc:
+        print(f"error: database operation failed ({type(exc).__name__})", file=sys.stderr)
+        return 1
+    except Exception as exc:  # pragma: no cover - last-resort safe failure message
+        print(f"error: unexpected failure ({type(exc).__name__})", file=sys.stderr)
+        return 1
+    return 2
+
+
+def _run_ingest(repository: str, *, full: bool) -> int:
+    settings = load_settings()
+    client = GraphQLClient(resolve_github_token())
+    source = GitHubSource(client)
+    engine = make_engine(settings.database_url)
+    try:
+        service = IngestService(engine, source, settings, usage=client)
+        result = service.ingest(repository, full=full)
+    finally:
+        engine.dispose()
+    print(
+        f"run={result.run_id} mode={result.mode} status={result.status} "
+        f"resumed={str(result.resumed).lower()} inserted={result.inserted} "
+        f"updated={result.updated} unchanged={result.unchanged} "
+        f"upstream_start={result.upstream_total_start} "
+        f"upstream_end={result.upstream_total_end} retries={result.retry_count} "
+        f"api_points={result.api_points_used} errors={result.error_count} "
+        f"watermark={_format_time(result.watermark)}"
+    )
+    return 0 if result.status == "completed" else 1
+
+
+def _run_verify(repository: str) -> int:
+    settings = load_settings()
+    if not settings.repository_is_allowed(repository):
+        raise IssueSenseError("Repository is not in the configured allow-list")
+    client = GraphQLClient(resolve_github_token())
+    source = GitHubSource(client)
+    engine = make_engine(settings.database_url)
+    try:
+        result = verify_repository(engine, source, repository)
+    finally:
+        engine.dispose()
+    targeted_unique = len({number for numbers in result.targeted.values() for number in numbers})
+    print(
+        f"verify {result.repository_slug}: random={len(result.random_numbers)} "
+        f"targeted_unique={targeted_unique} unique={result.checked} "
+        f"mismatches={len(result.mismatches)}"
+    )
+    for category in TARGETED_CATEGORIES:
+        numbers = result.targeted.get(category, ())
+        if numbers:
+            print(f"category {category}: " + ",".join(str(number) for number in numbers))
+        else:
+            print(f"category {category}: no real example")
+    for mismatch in result.mismatches:
+        print(f"mismatch issue={mismatch.issue_number} area={mismatch.area}")
+    return 1 if result.mismatches else 0
+
+
+def _run_status() -> int:
+    settings = load_settings()
+    engine = make_engine(settings.database_url)
+    try:
+        print(format_status(collect_status(engine)))
+    finally:
+        engine.dispose()
+    return 0
+
+
+def _format_time(value: object) -> str:
+    return value.isoformat() if hasattr(value, "isoformat") else "none"
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

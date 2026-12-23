@@ -15,6 +15,14 @@ class ConfigurationError(IssueSenseError):
     """The local configuration is missing or invalid."""
 
 
+class IngestBusyError(IssueSenseError):
+    """Another ingestion process already owns the repository lock."""
+
+
+class IssueIsolationError(IssueSenseError):
+    """A failing page could not be reduced to an identified single issue."""
+
+
 class AuthenticationError(IssueSenseError):
     """No usable GitHub credential is available."""
 

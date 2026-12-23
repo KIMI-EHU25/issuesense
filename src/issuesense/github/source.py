@@ -18,6 +18,8 @@ from issuesense.errors import (
 from issuesense.github.models import (
     FetchProblem,
     IssueData,
+    IssueIdentifier,
+    IssueIdentifierPage,
     IssuePage,
     NodeLookup,
     RepositoryOverview,
@@ -28,6 +30,8 @@ from issuesense.github.models import (
 from issuesense.github.queries import (
     ISSUE_BY_NODE_QUERY,
     ISSUE_EDIT_PAGE_QUERY,
+    ISSUE_ID_PAGE_FULL_QUERY,
+    ISSUE_ID_PAGE_INCREMENTAL_QUERY,
     ISSUE_LABEL_PAGE_QUERY,
     ISSUE_PAGE_FULL_QUERY,
     ISSUE_PAGE_INCREMENTAL_QUERY,
@@ -151,6 +155,55 @@ class GitHubSource:
         if node.get("__typename") != "Issue":
             raise GitHubSchemaError("GitHub schema mismatch: node lookup returned a non-Issue")
         return self._complete_nested(parse_issue_node(node))
+
+    def fetch_issue_identifiers(
+        self,
+        owner: str,
+        name: str,
+        *,
+        cursor: str | None,
+        since: datetime | None = None,
+        page_size: int | None = None,
+    ) -> IssueIdentifierPage:
+        variables: dict[str, object] = {
+            "owner": owner,
+            "name": name,
+            "cursor": cursor,
+            "pageSize": page_size if page_size is not None else self._page_size,
+        }
+        if since is None:
+            query = ISSUE_ID_PAGE_FULL_QUERY
+        else:
+            query = ISSUE_ID_PAGE_INCREMENTAL_QUERY
+            variables["since"] = format_github_datetime(since)
+        data = self._client.execute(query, variables)
+        repository = _object(data.get("repository"), "repository")
+        connection = _object(repository.get("issues"), "repository.issues")
+        page_info = _object(connection.get("pageInfo"), "repository.issues.pageInfo")
+        has_next_page = _boolean(page_info, "hasNextPage", "repository.issues.pageInfo")
+        end_cursor = _optional_string(page_info, "endCursor", "repository.issues.pageInfo")
+        if has_next_page and end_cursor is None:
+            raise GitHubSchemaError("GitHub schema mismatch: pagination has no end cursor")
+        raw_edges = _array(connection.get("edges"), "repository.issues.edges")
+        identifiers: list[IssueIdentifier] = []
+        for raw_edge in raw_edges:
+            edge = _object(raw_edge, "repository.issues.edge")
+            node = _object(edge.get("node"), "repository.issues.edge.node")
+            identifiers.append(
+                IssueIdentifier(
+                    typename=_string(node, "__typename", "issue.__typename"),
+                    node_id=_string(node, "id", "issue.id"),
+                    number=_integer(node, "number", "issue.number"),
+                )
+            )
+        return IssueIdentifierPage(
+            repository_node_id=_string(repository, "id", "repository.id"),
+            repository_name=_string(repository, "nameWithOwner", "repository.nameWithOwner"),
+            issues=tuple(identifiers),
+            total_count=_integer(connection, "totalCount", "repository.issues.totalCount"),
+            end_cursor=end_cursor,
+            has_next_page=has_next_page,
+        )
 
     def lookup_node(self, node_id: str) -> NodeLookup:
         data = self._client.execute(NODE_LOOKUP_QUERY, {"id": node_id})

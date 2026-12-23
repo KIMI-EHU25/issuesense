@@ -154,6 +154,56 @@ query IssuePageIncremental(
     + ISSUE_DETAILS_FRAGMENT
 )
 
+ISSUE_ID_PAGE_FULL_QUERY = """
+query IssueIdPageFull(
+  $owner: String!
+  $name: String!
+  $cursor: String
+  $pageSize: Int!
+) {
+  rateLimit { cost remaining resetAt }
+  repository(owner: $owner, name: $name) {
+    id
+    nameWithOwner
+    issues(
+      first: $pageSize
+      after: $cursor
+      orderBy: {field: CREATED_AT, direction: ASC}
+    ) {
+      totalCount
+      pageInfo { hasNextPage endCursor }
+      edges { cursor node { __typename id number } }
+    }
+  }
+}
+"""
+
+ISSUE_ID_PAGE_INCREMENTAL_QUERY = """
+query IssueIdPageIncremental(
+  $owner: String!
+  $name: String!
+  $cursor: String
+  $pageSize: Int!
+  $since: DateTime!
+) {
+  rateLimit { cost remaining resetAt }
+  repository(owner: $owner, name: $name) {
+    id
+    nameWithOwner
+    issues(
+      first: $pageSize
+      after: $cursor
+      orderBy: {field: UPDATED_AT, direction: ASC}
+      filterBy: {since: $since}
+    ) {
+      totalCount
+      pageInfo { hasNextPage endCursor }
+      edges { cursor node { __typename id number } }
+    }
+  }
+}
+"""
+
 ISSUE_BY_NODE_QUERY = (
     """
 query IssueByNode(

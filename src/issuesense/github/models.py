@@ -103,6 +103,23 @@ class IssuePage:
 
 
 @dataclass(frozen=True)
+class IssueIdentifier:
+    typename: str
+    node_id: str
+    number: int
+
+
+@dataclass(frozen=True)
+class IssueIdentifierPage:
+    repository_node_id: str
+    repository_name: str
+    issues: tuple[IssueIdentifier, ...]
+    total_count: int
+    end_cursor: str | None
+    has_next_page: bool
+
+
+@dataclass(frozen=True)
 class RepositoryOverview:
     node_id: str
     name_with_owner: str

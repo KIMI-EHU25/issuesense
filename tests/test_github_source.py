@@ -368,3 +368,30 @@ def test_repository_overview_reads_total_count() -> None:
     assert overview.total_count == 12
     assert overview.node_id == "R_repo"
     assert overview.name_with_owner == "owner/repo"
+
+
+def test_identifier_page_is_parsed_for_single_issue_isolation() -> None:
+    response = {
+        "rateLimit": {"cost": 1, "remaining": 4_000, "resetAt": "2025-01-01T00:00:00Z"},
+        "repository": {
+            "id": "R_repo",
+            "nameWithOwner": "owner/repo",
+            "issues": {
+                "totalCount": 1,
+                "pageInfo": {"hasNextPage": False, "endCursor": "cursor-1"},
+                "edges": [
+                    {
+                        "cursor": "cursor-1",
+                        "node": {"__typename": "Issue", "id": "I_1", "number": 1},
+                    }
+                ],
+            },
+        },
+    }
+    executor = QueueExecutor([response])
+    page = GitHubSource(executor).fetch_issue_identifiers("owner", "repo", cursor=None, page_size=1)
+    assert page.total_count == 1
+    assert page.end_cursor == "cursor-1"
+    assert page.has_next_page is False
+    assert page.issues[0].node_id == "I_1"
+    assert page.issues[0].number == 1
