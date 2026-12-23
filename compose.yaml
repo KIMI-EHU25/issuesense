@@ -1,0 +1,24 @@
+name: issuesense
+
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg18-bookworm@sha256:a4ef0e037c156e06c65a59e5633ef42cb70bf7c4008a48b2d36ebad76aa34784
+    environment:
+      POSTGRES_DB: ${ISSUESENSE_DB_NAME:-issuesense}
+      POSTGRES_USER: ${ISSUESENSE_DB_USER:-issuesense}
+      POSTGRES_PASSWORD: ${ISSUESENSE_DB_PASSWORD:?Set ISSUESENSE_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${ISSUESENSE_DB_PORT:-55432}:5432"
+    volumes:
+      - issuesense_pgdata:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+volumes:
+  issuesense_pgdata:
+    name: issuesense_pgdata
