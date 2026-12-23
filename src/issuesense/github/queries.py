@@ -172,7 +172,7 @@ query IssueByNode(
 )
 
 ISSUE_LABEL_PAGE_QUERY = """
-query IssueLabelPage($id: ID!, $cursor: String!, $pageSize: Int!) {
+query IssueLabelPage($id: ID!, $cursor: String, $pageSize: Int!) {
   rateLimit { cost remaining resetAt }
   node(id: $id) {
     __typename
@@ -188,7 +188,7 @@ query IssueLabelPage($id: ID!, $cursor: String!, $pageSize: Int!) {
 """
 
 ISSUE_EDIT_PAGE_QUERY = """
-query IssueEditPage($id: ID!, $cursor: String!, $pageSize: Int!) {
+query IssueEditPage($id: ID!, $cursor: String, $pageSize: Int!) {
   rateLimit { cost remaining resetAt }
   node(id: $id) {
     __typename
@@ -204,7 +204,7 @@ query IssueEditPage($id: ID!, $cursor: String!, $pageSize: Int!) {
 """
 
 ISSUE_TIMELINE_PAGE_QUERY = """
-query IssueTimelinePage($id: ID!, $cursor: String!, $pageSize: Int!) {
+query IssueTimelinePage($id: ID!, $cursor: String, $pageSize: Int!) {
   rateLimit { cost remaining resetAt }
   node(id: $id) {
     __typename

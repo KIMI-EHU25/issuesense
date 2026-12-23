@@ -4,8 +4,10 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from issuesense.errors import GraphQLResponseError
-from issuesense.github.models import FetchProblem
+import pytest
+
+from issuesense.errors import GitHubSchemaError, GraphQLResponseError, InvalidCursorError
+from issuesense.github.models import FetchProblem, parse_timeline_event
 from issuesense.github.source import GitHubSource
 from issuesense.history import build_text_history
 from tests.factories import (
@@ -84,7 +86,7 @@ def _rename(
     current: str,
 ) -> dict[str, Any]:
     return {
-        "__typename": "RENAMED_TITLE_EVENT",
+        "__typename": "RenamedTitleEvent",
         "id": node_id,
         "createdAt": created_at,
         "previousTitle": previous,
@@ -185,7 +187,7 @@ def test_edits_timeline_and_labels_follow_nested_pages_to_the_end() -> None:
     assert fetched.labels_complete
     assert fetched.edits_complete
     assert fetched.timeline_complete
-    assert [edit.node_id for edit in fetched.edits] == ["E1", "E2"]
+    assert [edit.node_id for edit in fetched.edits] == ["E2", "E1"]
     assert [event.node_id for event in fetched.timeline] == ["R1", "R2"]
     history = build_text_history(fetched)
     assert history.title_recovery.value == "recovered"
@@ -220,7 +222,114 @@ def test_nested_page_failure_marks_record_incomplete_with_an_issue_number() -> N
     )
     fetched = GitHubSource(executor).fetch_issue_page("owner", "repo", cursor=None).issues[0]
     assert fetched.edits_complete is False
-    assert fetched.fetch_problems == (FetchProblem(issue_number=101, error_type="GRAPHQL_ERROR"),)
+    assert fetched.fetch_problems == (
+        FetchProblem(issue_number=101, error_type="GRAPHQL_ERROR"),
+        FetchProblem(issue_number=101, error_type="edits_count_mismatch"),
+    )
+
+
+def test_total_count_mismatch_marks_all_nested_connections_incomplete() -> None:
+    issue = raw_issue(
+        labels=graphql_connection([{"name": "a-label"}], total_count=2),
+        userContentEdits=graphql_connection(
+            [_edit("E1", "2025-01-01T00:00:00Z", "example body")],
+            total_count=2,
+        ),
+        timelineItems=graphql_connection(
+            [_rename("R1", "2025-01-02T00:00:00Z", "First title", "Second title")],
+            total_count=2,
+        ),
+    )
+    fetched = (
+        GitHubSource(QueueExecutor([_page([issue])]))
+        .fetch_issue_page("owner", "repo", cursor=None)
+        .issues[0]
+    )
+    assert fetched.labels_complete is False
+    assert fetched.edits_complete is False
+    assert fetched.timeline_complete is False
+    error_types = {problem.error_type for problem in fetched.fetch_problems}
+    assert error_types == {
+        "labels_count_mismatch",
+        "edits_count_mismatch",
+        "timeline_count_mismatch",
+    }
+
+
+def test_nested_invalid_cursor_restarts_that_connection_once_from_first_page() -> None:
+    issue = raw_issue(
+        body="version two",
+        lastEditedAt="2025-01-02T00:00:00Z",
+        userContentEdits=graphql_connection(
+            [_edit("E2", "2025-01-02T00:00:00Z", "version two")],
+            has_next=True,
+            end_cursor="bad-cursor",
+            total_count=2,
+        ),
+    )
+    retry_page = _nested_node(
+        "userContentEdits",
+        graphql_connection(
+            [
+                _edit("E2", "2025-01-02T00:00:00Z", "version two"),
+                _edit("E1", "2025-01-01T00:00:00Z", "version one"),
+            ],
+            has_next=False,
+            total_count=2,
+        ),
+    )
+    executor = QueueExecutor(
+        [
+            _page([issue]),
+            InvalidCursorError("GitHub rejected the pagination cursor"),
+            retry_page,
+        ]
+    )
+    fetched = GitHubSource(executor).fetch_issue_page("owner", "repo", cursor=None).issues[0]
+    assert executor.calls[1][1]["cursor"] == "bad-cursor"
+    assert executor.calls[2][1]["cursor"] is None
+    assert fetched.edits_complete
+    assert fetched.fetch_problems == ()
+    history = build_text_history(fetched)
+    assert history.body_recovery.value == "recovered"
+
+
+def test_nested_invalid_cursor_after_restart_marks_record_incomplete() -> None:
+    issue = raw_issue(
+        body="version two",
+        userContentEdits=graphql_connection(
+            [_edit("E2", "2025-01-02T00:00:00Z", "version two")],
+            has_next=True,
+            end_cursor="bad-cursor",
+            total_count=2,
+        ),
+    )
+    retry_page = _nested_node(
+        "userContentEdits",
+        graphql_connection(
+            [_edit("E2", "2025-01-02T00:00:00Z", "version two")],
+            has_next=True,
+            end_cursor="still-bad",
+            total_count=2,
+        ),
+    )
+    executor = QueueExecutor(
+        [
+            _page([issue]),
+            InvalidCursorError("GitHub rejected the pagination cursor"),
+            retry_page,
+            InvalidCursorError("GitHub rejected the pagination cursor"),
+        ]
+    )
+    fetched = GitHubSource(executor).fetch_issue_page("owner", "repo", cursor=None).issues[0]
+    assert fetched.edits_complete is False
+    assert "invalid_cursor" in {problem.error_type for problem in fetched.fetch_problems}
+    assert sum(1 for _, variables in executor.calls if variables.get("cursor") is None) == 2
+
+
+def test_unknown_timeline_typename_is_a_schema_error() -> None:
+    with pytest.raises(GitHubSchemaError):
+        parse_timeline_event({"__typename": "RENAMED_TITLE_EVENT"})
 
 
 def test_incremental_page_query_uses_since_and_updated_order() -> None:

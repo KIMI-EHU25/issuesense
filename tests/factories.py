@@ -92,7 +92,7 @@ def make_rename(
     current_title: str | None,
 ) -> TimelineEvent:
     return TimelineEvent(
-        typename="RENAMED_TITLE_EVENT",
+        typename="RenamedTitleEvent",
         node_id=node_id,
         created_at=created_at,
         previous_title=previous_title,
@@ -110,7 +110,7 @@ def make_marked(
     is_cross_repository: bool = False,
 ) -> TimelineEvent:
     return TimelineEvent(
-        typename="MARKED_AS_DUPLICATE_EVENT",
+        typename="MarkedAsDuplicateEvent",
         node_id=node_id,
         created_at=created_at,
         actor_login=actor_login,
@@ -129,7 +129,7 @@ def make_unmarked(
     actor_typename: str | None = "User",
 ) -> TimelineEvent:
     return TimelineEvent(
-        typename="UNMARKED_AS_DUPLICATE_EVENT",
+        typename="UnmarkedAsDuplicateEvent",
         node_id=node_id,
         created_at=created_at,
         actor_login=actor_login,
@@ -147,7 +147,7 @@ def make_closed_duplicate(
     actor_typename: str | None = "User",
 ) -> TimelineEvent:
     return TimelineEvent(
-        typename="CLOSED_EVENT",
+        typename="ClosedEvent",
         node_id=node_id,
         created_at=created_at,
         actor_login=actor_login,

@@ -9,6 +9,17 @@ from typing import Any
 from issuesense.errors import GitHubSchemaError
 from issuesense.timeutil import parse_github_datetime
 
+KNOWN_TIMELINE_TYPENAMES = frozenset(
+    {
+        "RenamedTitleEvent",
+        "MarkedAsDuplicateEvent",
+        "UnmarkedAsDuplicateEvent",
+        "ClosedEvent",
+        "ReopenedEvent",
+        "TransferredEvent",
+    }
+)
+
 
 @dataclass(frozen=True)
 class DuplicateTarget:
@@ -75,6 +86,9 @@ class IssueData:
     labels_complete: bool = True
     edits_complete: bool = True
     timeline_complete: bool = True
+    labels_total_count: int | None = None
+    edits_total_count: int | None = None
+    timeline_total_count: int | None = None
     fetch_problems: tuple[FetchProblem, ...] = ()
 
 
@@ -167,6 +181,11 @@ def parse_issue_node(raw: object) -> IssueData:
         timeline_complete=not _bool(
             timeline_page_info, "hasNextPage", "issue.timelineItems.pageInfo"
         ),
+        labels_total_count=_int(labels_connection, "totalCount", "issue.labels.totalCount"),
+        edits_total_count=_int(edits_connection, "totalCount", "issue.userContentEdits.totalCount"),
+        timeline_total_count=_int(
+            timeline_connection, "totalCount", "issue.timelineItems.totalCount"
+        ),
     )
 
 
@@ -184,6 +203,8 @@ def parse_edit_node(raw: object) -> IssueEdit:
 def parse_timeline_event(raw: object) -> TimelineEvent:
     data = _mapping(raw, "timeline event")
     typename = _str(data, "__typename", "timeline event.__typename")
+    if typename not in KNOWN_TIMELINE_TYPENAMES:
+        raise GitHubSchemaError("GitHub schema mismatch: unsupported timeline event typename")
     actor = _optional_mapping(data.get("actor"), "timeline event.actor")
     actor_login: str | None = None
     actor_typename: str | None = None
@@ -192,7 +213,7 @@ def parse_timeline_event(raw: object) -> TimelineEvent:
         actor_typename = _optional_str(actor, "__typename", "timeline event.actor.__typename")
 
     canonical_value = data.get("canonical")
-    if typename == "CLOSED_EVENT":
+    if typename == "ClosedEvent":
         canonical_value = data.get("duplicateOf")
 
     return TimelineEvent(

@@ -158,6 +158,33 @@ def test_retry_after_is_obeyed() -> None:
     assert sleeps == [7.0]
 
 
+def test_retry_after_wins_over_hourly_rate_limit_reset() -> None:
+    limited = _response(
+        {"message": "secondary limit"},
+        status=403,
+        headers={
+            "Retry-After": "60",
+            "X-RateLimit-Remaining": "0",
+            "X-RateLimit-Reset": "4001",
+        },
+    )
+    transport = QueueTransport([limited, _success()])
+    sleeps: list[float] = []
+    _client(transport, sleeps, clock=1_000.0).execute("query Example { viewer { login } }")
+    assert sleeps == [60.0]
+
+
+def test_secondary_rate_limit_without_retry_after_waits_at_least_sixty_seconds() -> None:
+    limited = _response(
+        {"message": "You have exceeded a secondary rate limit. Please wait."},
+        status=403,
+    )
+    transport = QueueTransport([limited, _success()])
+    sleeps: list[float] = []
+    _client(transport, sleeps, clock=1_000.0).execute("query Example { viewer { login } }")
+    assert sleeps == [60.0]
+
+
 def test_attempts_exhausted_stops_at_six_and_uses_bounded_backoff() -> None:
     transport = QueueTransport([_response("bad gateway", status=502) for _ in range(6)])
     sleeps: list[float] = []

@@ -6,7 +6,13 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 
 from issuesense.domain import LinkSource, MarkerRole, TargetKind
-from issuesense.github.models import DuplicateTarget, IssueData, TimelineEvent
+from issuesense.errors import GitHubSchemaError
+from issuesense.github.models import (
+    KNOWN_TIMELINE_TYPENAMES,
+    DuplicateTarget,
+    IssueData,
+    TimelineEvent,
+)
 
 
 @dataclass(frozen=True)
@@ -55,10 +61,24 @@ def build_duplicate_links(issue: IssueData) -> tuple[DuplicateLink, ...]:
     row for the same target; an orphan unmarked event becomes its own row.
     """
 
+    for event in issue.timeline:
+        if event.typename not in KNOWN_TIMELINE_TYPENAMES:
+            raise GitHubSchemaError("GitHub schema mismatch: unsupported timeline event typename")
+
     current = issue.duplicate_of
     links: list[DuplicateLink] = []
     if current is not None:
         fields = _target_fields(current)
+        latest_marker = _latest_matching_marker(issue, current)
+        marker_role = (
+            classify_marker_role(
+                actor_login=latest_marker.actor_login,
+                actor_typename=latest_marker.actor_typename,
+                issue_author_login=issue.author_login,
+            )
+            if latest_marker is not None
+            else MarkerRole.UNKNOWN
+        )
         links.append(
             DuplicateLink(
                 record_key="issue_duplicate_of",
@@ -70,11 +90,11 @@ def build_duplicate_links(issue: IssueData) -> tuple[DuplicateLink, ...]:
                 target_typename=fields.typename,
                 source=LinkSource.ISSUE_DUPLICATE_OF,
                 evidence_event_id=None,
-                marked_at=None,
+                marked_at=latest_marker.created_at if latest_marker is not None else None,
                 removed_at=None,
                 removed_event_id=None,
                 is_current=True,
-                marker_role=MarkerRole.UNKNOWN,
+                marker_role=marker_role,
             )
         )
 
@@ -87,7 +107,7 @@ def build_duplicate_links(issue: IssueData) -> tuple[DuplicateLink, ...]:
         ),
     )
     for index, event in ordered:
-        if event.typename == "MARKED_AS_DUPLICATE_EVENT":
+        if event.typename == "MarkedAsDuplicateEvent":
             links.append(
                 _event_link(
                     issue,
@@ -95,10 +115,10 @@ def build_duplicate_links(issue: IssueData) -> tuple[DuplicateLink, ...]:
                     index=index,
                     source=LinkSource.MARKED_AS_DUPLICATE_EVENT,
                     marked_at=event.created_at,
-                    is_current=_same_target(event.canonical, current),
+                    is_current=False,
                 )
             )
-        elif event.typename == "CLOSED_EVENT" and (
+        elif event.typename == "ClosedEvent" and (
             event.canonical is not None or event.state_reason == "DUPLICATE"
         ):
             links.append(
@@ -108,12 +128,12 @@ def build_duplicate_links(issue: IssueData) -> tuple[DuplicateLink, ...]:
                     index=index,
                     source=LinkSource.CLOSED_EVENT_DUPLICATE_OF,
                     marked_at=event.created_at,
-                    is_current=_same_target(event.canonical, current),
+                    is_current=False,
                 )
             )
 
     for index, event in ordered:
-        if event.typename != "UNMARKED_AS_DUPLICATE_EVENT":
+        if event.typename != "UnmarkedAsDuplicateEvent":
             continue
         match_index = _find_mark_to_remove(links, event)
         if match_index is not None:
@@ -136,7 +156,30 @@ def build_duplicate_links(issue: IssueData) -> tuple[DuplicateLink, ...]:
             )
         )
 
+    if sum(1 for link in links if link.is_current) > 1:
+        raise AssertionError("at most one duplicate link may be current")
     return tuple(links)
+
+
+def _latest_matching_marker(
+    issue: IssueData,
+    current: DuplicateTarget,
+) -> TimelineEvent | None:
+    matches: list[tuple[datetime, int, TimelineEvent]] = []
+    for index, event in enumerate(issue.timeline):
+        if event.created_at is None:
+            continue
+        if event.typename == "MarkedAsDuplicateEvent":
+            eligible = True
+        elif event.typename == "ClosedEvent":
+            eligible = event.canonical is not None or event.state_reason == "DUPLICATE"
+        else:
+            continue
+        if eligible and _same_target(event.canonical, current):
+            matches.append((event.created_at, index, event))
+    if not matches:
+        return None
+    return max(matches, key=lambda item: (item[0], item[1]))[2]
 
 
 @dataclass(frozen=True)
@@ -233,7 +276,10 @@ def _find_mark_to_remove(
 ) -> int | None:
     for index in range(len(links) - 1, -1, -1):
         link = links[index]
-        if link.source == LinkSource.UNMARKED_AS_DUPLICATE_EVENT:
+        if link.source in {
+            LinkSource.ISSUE_DUPLICATE_OF,
+            LinkSource.UNMARKED_AS_DUPLICATE_EVENT,
+        }:
             continue
         if link.removed_at is not None or link.marked_at is None:
             continue

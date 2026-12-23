@@ -6,11 +6,17 @@ import hashlib
 import itertools
 import json
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from issuesense.domain import RecoveryStatus, TextField, TextSource
-from issuesense.github.models import IssueData, IssueEdit, TimelineEvent
+from issuesense.errors import GitHubSchemaError
+from issuesense.github.models import (
+    KNOWN_TIMELINE_TYPENAMES,
+    IssueData,
+    IssueEdit,
+    TimelineEvent,
+)
 from issuesense.timeutil import canonical_timestamp
 
 
@@ -23,6 +29,7 @@ class TextVersion:
     upstream_event_id: str | None
     is_gap: bool
     version_key: str
+    sequence: int = 0
 
     def __post_init__(self) -> None:
         if self.is_gap and self.text is not None:
@@ -96,12 +103,21 @@ def issue_content_digest(issue: IssueData) -> str:
 
 
 def build_text_history(issue: IssueData) -> HistoryResult:
+    for event in issue.timeline:
+        if event.typename not in KNOWN_TIMELINE_TYPENAMES:
+            raise GitHubSchemaError("GitHub schema mismatch: unsupported timeline event typename")
     title_recovery, title_versions = _title_history(issue)
     body_recovery, body_versions = _body_history(issue)
+    sequenced_title = tuple(
+        replace(version, sequence=index) for index, version in enumerate(title_versions)
+    )
+    sequenced_body = tuple(
+        replace(version, sequence=index) for index, version in enumerate(body_versions)
+    )
     return HistoryResult(
         title_recovery=title_recovery,
         body_recovery=body_recovery,
-        versions=title_versions + body_versions,
+        versions=sequenced_title + sequenced_body,
     )
 
 
@@ -117,7 +133,7 @@ def text_valid_at(
     ]
     if not applicable:
         return True, None
-    latest = max(applicable, key=lambda version: version.valid_from)
+    latest = max(applicable, key=lambda version: (version.valid_from, version.sequence))
     if latest.is_gap:
         return True, None
     return False, latest.text
@@ -128,7 +144,7 @@ def _title_history(issue: IssueData) -> tuple[RecoveryStatus, tuple[TextVersion,
         (
             (index, event)
             for index, event in enumerate(issue.timeline)
-            if event.typename == "RENAMED_TITLE_EVENT"
+            if event.typename == "RenamedTitleEvent"
         ),
         key=lambda item: (
             item[1].created_at is None,
@@ -137,7 +153,7 @@ def _title_history(issue: IssueData) -> tuple[RecoveryStatus, tuple[TextVersion,
         ),
     )
     if not renames:
-        if issue.timeline_complete:
+        if issue.timeline_complete and _timeline_count_matches(issue):
             return RecoveryStatus.UNCHANGED, (
                 TextVersion(
                     field=TextField.TITLE,
@@ -215,6 +231,7 @@ def _title_history(issue: IssueData) -> tuple[RecoveryStatus, tuple[TextVersion,
         return RecoveryStatus.UNAVAILABLE, tuple(versions)
     if (
         issue.timeline_complete
+        and _timeline_count_matches(issue)
         and not missing_event_field
         and chain_ok
         and last_matches
@@ -248,7 +265,7 @@ def _rename_key(event: TimelineEvent, index: int) -> str:
 def _body_history(issue: IssueData) -> tuple[RecoveryStatus, tuple[TextVersion, ...]]:
     edits = _sorted_edits(issue.edits)
     if not edits:
-        if issue.edits_complete and issue.last_edited_at is None:
+        if issue.edits_complete and _edits_count_matches(issue) and issue.last_edited_at is None:
             return RecoveryStatus.UNCHANGED, (
                 TextVersion(
                     field=TextField.BODY,
@@ -304,7 +321,12 @@ def _body_history(issue: IssueData) -> tuple[RecoveryStatus, tuple[TextVersion, 
             )
         )
 
-    all_present = issue.edits_complete and all(not version.is_gap for version in versions)
+    all_present = (
+        issue.edits_complete
+        and _edits_count_matches(issue)
+        and not _edit_cap_reached(issue)
+        and all(not version.is_gap for version in versions)
+    )
     last = versions[-1]
     last_matches = not last.is_gap and last.text == _body_text(issue.body)
     if not creation_found:
@@ -315,8 +337,28 @@ def _body_history(issue: IssueData) -> tuple[RecoveryStatus, tuple[TextVersion, 
 
 
 def _sorted_edits(edits: Sequence[IssueEdit]) -> list[IssueEdit]:
-    by_id = {edit.node_id: edit for edit in edits}
-    return sorted(by_id.values(), key=lambda edit: (edit.edited_at, edit.node_id))
+    by_id: dict[str, tuple[int, IssueEdit]] = {}
+    for index, edit in enumerate(edits):
+        by_id.setdefault(edit.node_id, (index, edit))
+    # userContentEdits is ordered newest first.  For equal timestamps, the
+    # earlier API position is the later revision, so reverse the API index
+    # when building the ascending chronological order.
+    ordered = sorted(by_id.values(), key=lambda item: (item[1].edited_at, -item[0]))
+    return [edit for _, edit in ordered]
+
+
+def _timeline_count_matches(issue: IssueData) -> bool:
+    return issue.timeline_total_count is None or len(issue.timeline) == issue.timeline_total_count
+
+
+def _edits_count_matches(issue: IssueData) -> bool:
+    return issue.edits_total_count is None or len({edit.node_id for edit in issue.edits}) == (
+        issue.edits_total_count
+    )
+
+
+def _edit_cap_reached(issue: IssueData) -> bool:
+    return issue.edits_total_count is not None and issue.edits_total_count >= 100
 
 
 def _body_text(body: str | None) -> str:

@@ -440,31 +440,69 @@ def _is_rate_limit_response(
             rate = data.get("rateLimit")
             if isinstance(rate, dict) and rate.get("remaining") == 0:
                 return True
+        if _mentions_secondary_rate_limit(envelope):
+            return True
     return False
 
 
-def _rate_limit_delay(
+def _message_strings(envelope: dict[str, Any] | None) -> list[str]:
+    if envelope is None:
+        return []
+    messages: list[str] = []
+    message = envelope.get("message")
+    if isinstance(message, str):
+        messages.append(message)
+    errors = envelope.get("errors")
+    if isinstance(errors, list):
+        messages.extend(
+            error["message"]
+            for error in errors
+            if isinstance(error, dict) and isinstance(error.get("message"), str)
+        )
+    return messages
+
+
+def _mentions_secondary_rate_limit(envelope: dict[str, Any] | None) -> bool:
+    return any("secondary rate limit" in message.lower() for message in _message_strings(envelope))
+
+
+def _rate_limit_remaining(
+    headers: Mapping[str, str],
+    envelope: dict[str, Any] | None,
+) -> int | None:
+    remaining = _header(headers, "x-ratelimit-remaining")
+    if remaining is not None:
+        with suppress(ValueError):
+            return int(remaining)
+    if envelope is not None:
+        data = envelope.get("data")
+        if isinstance(data, dict):
+            rate = data.get("rateLimit")
+            if isinstance(rate, dict):
+                value = rate.get("remaining")
+                if isinstance(value, int) and not isinstance(value, bool):
+                    return value
+    return None
+
+
+def _parse_retry_after(value: str, now: float) -> float | None:
+    with suppress(ValueError):
+        return max(0.0, float(value))
+    with suppress(TypeError, ValueError, OverflowError):
+        return max(0.0, parsedate_to_datetime(value).timestamp() - now)
+    return None
+
+
+def _reset_delay(
     headers: Mapping[str, str],
     envelope: dict[str, Any] | None,
     now: float,
 ) -> float | None:
     candidates: list[float] = []
-    retry_after = _header(headers, "retry-after")
-    if retry_after is not None:
-        try:
-            candidates.append(max(0.0, float(retry_after)))
-        except ValueError:
-            try:
-                retry_at = parsedate_to_datetime(retry_after)
-                candidates.append(max(0.0, retry_at.timestamp() - now))
-            except (TypeError, ValueError, OverflowError):
-                pass
-
     reset = _header(headers, "x-ratelimit-reset")
     if reset is not None:
         with suppress(ValueError):
             candidates.append(max(0.0, float(reset) - now + 1.0))
-
     if envelope is not None:
         data = envelope.get("data")
         if isinstance(data, dict):
@@ -472,11 +510,29 @@ def _rate_limit_delay(
             if isinstance(rate, dict):
                 reset_at = rate.get("resetAt")
                 if isinstance(reset_at, str):
-                    try:
+                    with suppress(ValueError):
                         parsed = datetime.fromisoformat(reset_at.replace("Z", "+00:00"))
                         if parsed.tzinfo is None:
                             parsed = parsed.replace(tzinfo=UTC)
                         candidates.append(max(0.0, parsed.timestamp() - now + 1.0))
-                    except ValueError:
-                        pass
     return max(candidates) if candidates else None
+
+
+def _rate_limit_delay(
+    headers: Mapping[str, str],
+    envelope: dict[str, Any] | None,
+    now: float,
+) -> float | None:
+    retry_after = _header(headers, "retry-after")
+    if retry_after is not None:
+        parsed_retry_after = _parse_retry_after(retry_after, now)
+        if parsed_retry_after is not None:
+            return parsed_retry_after
+
+    remaining = _rate_limit_remaining(headers, envelope)
+    reset_delay = _reset_delay(headers, envelope, now) if remaining == 0 else None
+    if _mentions_secondary_rate_limit(envelope):
+        return max(60.0, reset_delay or 0.0)
+    if remaining == 0:
+        return reset_delay
+    return None

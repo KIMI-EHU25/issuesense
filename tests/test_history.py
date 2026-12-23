@@ -3,7 +3,11 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import timedelta
 
+import pytest
+
 from issuesense.domain import RecoveryStatus, TextField, TextSource
+from issuesense.errors import GitHubSchemaError
+from issuesense.github.models import TimelineEvent
 from issuesense.history import (
     build_text_history,
     issue_content_digest,
@@ -260,6 +264,83 @@ def test_content_digest_normalizes_crlf_and_labels_but_excludes_updated_at() -> 
     assert _digest(first) != _digest(replace(first, state="CLOSED", closed_at=T4))
     assert _digest(first) != _digest(replace(first, number=999))
     assert _digest(first) != _digest(replace(first, labels=("bug",)))
+
+
+def test_unknown_timeline_typename_is_rejected_not_ignored() -> None:
+    issue = make_issue(
+        timeline=(
+            TimelineEvent(
+                typename="RENAMED_TITLE_EVENT",
+                node_id="R1",
+                created_at=T1,
+                previous_title="First title",
+                current_title="Second title",
+            ),
+        )
+    )
+    with pytest.raises(GitHubSchemaError):
+        build_text_history(issue)
+
+
+def test_edit_cap_of_one_hundred_makes_body_incomplete() -> None:
+    edits = tuple(make_edit(f"E{i}", T0 + timedelta(minutes=i), f"version {i}") for i in range(100))
+    result = build_text_history(make_issue(edits=edits, body="version 99", edits_total_count=100))
+    assert result.body_recovery is RecoveryStatus.INCOMPLETE
+
+
+def test_edit_total_count_mismatch_makes_body_incomplete() -> None:
+    result = build_text_history(
+        make_issue(
+            edits=(make_edit("E1", T0, "version one"),),
+            body="version one",
+            edits_total_count=2,
+        )
+    )
+    assert result.body_recovery is RecoveryStatus.INCOMPLETE
+
+
+def test_timeline_total_count_mismatch_makes_title_incomplete() -> None:
+    result = build_text_history(
+        make_issue(
+            title="Second title",
+            timeline=(make_rename("R1", T1, "First title", "Second title"),),
+            timeline_total_count=2,
+        )
+    )
+    assert result.title_recovery is RecoveryStatus.INCOMPLETE
+
+
+def test_same_timestamp_body_versions_keep_github_order_and_latest_sequence() -> None:
+    newer = make_edit("E_a", T0, "after")
+    older = make_edit("E_z", T0, "before")
+    result = build_text_history(make_issue(body="after", edits=(newer, older), edits_total_count=2))
+    body_versions = [v for v in result.versions if v.field is TextField.BODY]
+    assert result.body_recovery is RecoveryStatus.RECOVERED
+    assert [v.text for v in body_versions] == ["before", "after"]
+    assert [v.sequence for v in body_versions] == [0, 1]
+    assert text_valid_at(result.versions, TextField.BODY, T0) == (False, "after")
+
+
+def test_same_timestamp_title_versions_preserve_chain_and_latest_sequence() -> None:
+    result = build_text_history(
+        make_issue(
+            title="Third title",
+            timeline=(
+                make_rename("R_z", T1, "First title", "Second title"),
+                make_rename("R_a", T1, "Second title", "Third title"),
+            ),
+            timeline_total_count=2,
+        )
+    )
+    title_versions = [v for v in result.versions if v.field is TextField.TITLE]
+    assert result.title_recovery is RecoveryStatus.RECOVERED
+    assert [v.text for v in title_versions] == [
+        "First title",
+        "Second title",
+        "Third title",
+    ]
+    assert [v.sequence for v in title_versions] == [0, 1, 2]
+    assert text_valid_at(result.versions, TextField.TITLE, T1) == (False, "Third title")
 
 
 def _digest(issue: object) -> str:

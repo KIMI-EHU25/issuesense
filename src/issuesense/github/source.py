@@ -11,6 +11,7 @@ from issuesense.errors import (
     GitHubRequestError,
     GitHubSchemaError,
     GraphQLResponseError,
+    InvalidCursorError,
     RepositoryNotFoundError,
     RetryLimitError,
 )
@@ -173,25 +174,37 @@ class GitHubSource:
         current = self._complete_labels(current)
         current = self._complete_edits(current)
         current = self._complete_timeline(current)
-        current = replace(
-            current,
-            edits=tuple(sorted(current.edits, key=lambda edit: (edit.edited_at, edit.node_id))),
-        )
-        return current
+        return self._validate_totals(current)
 
     def _complete_labels(self, issue: IssueData) -> IssueData:
         current = issue
-        while current.labels_has_next:
-            cursor = current.labels_end_cursor
-            if cursor is None:
+        restarted = False
+        restart_from_start = False
+        while current.labels_has_next or restart_from_start:
+            cursor = None if restart_from_start else current.labels_end_cursor
+            if cursor is None and not restart_from_start:
                 return self._nested_failure(current, "labels", "missing_cursor")
+            restart_from_start = False
             try:
                 data = self._client.execute(
                     ISSUE_LABEL_PAGE_QUERY,
                     {"id": current.node_id, "cursor": cursor, "pageSize": self._label_page_size},
                 )
                 connection = _node_connection(data, "labels")
-                names, has_next, end_cursor = _label_values(connection)
+                names, has_next, end_cursor, total_count = _label_values(connection)
+            except InvalidCursorError:
+                if restarted:
+                    return self._nested_failure(current, "labels", "invalid_cursor")
+                restarted = True
+                current = replace(
+                    current,
+                    labels=(),
+                    labels_has_next=True,
+                    labels_end_cursor=None,
+                    labels_complete=False,
+                )
+                restart_from_start = True
+                continue
             except (
                 GraphQLResponseError,
                 GitHubRequestError,
@@ -206,23 +219,42 @@ class GitHubSource:
                 labels_has_next=has_next,
                 labels_end_cursor=end_cursor,
                 labels_complete=not has_next,
+                labels_total_count=total_count,
             )
         return current
 
     def _complete_edits(self, issue: IssueData) -> IssueData:
         current = issue
-        while current.edits_has_next:
-            cursor = current.edits_end_cursor
-            if cursor is None:
+        restarted = False
+        restart_from_start = False
+        while current.edits_has_next or restart_from_start:
+            cursor = None if restart_from_start else current.edits_end_cursor
+            if cursor is None and not restart_from_start:
                 return self._nested_failure(current, "edits", "missing_cursor")
+            restart_from_start = False
             try:
                 data = self._client.execute(
                     ISSUE_EDIT_PAGE_QUERY,
                     {"id": current.node_id, "cursor": cursor, "pageSize": self._history_page_size},
                 )
                 connection = _node_connection(data, "userContentEdits")
-                nodes, has_next, end_cursor = _connection_nodes(connection, "userContentEdits")
+                nodes, has_next, end_cursor, total_count = _connection_nodes(
+                    connection, "userContentEdits"
+                )
                 parsed = tuple(parse_edit_node(node) for node in nodes)
+            except InvalidCursorError:
+                if restarted:
+                    return self._nested_failure(current, "edits", "invalid_cursor")
+                restarted = True
+                current = replace(
+                    current,
+                    edits=(),
+                    edits_has_next=True,
+                    edits_end_cursor=None,
+                    edits_complete=False,
+                )
+                restart_from_start = True
+                continue
             except (
                 GraphQLResponseError,
                 GitHubRequestError,
@@ -237,23 +269,42 @@ class GitHubSource:
                 edits_has_next=has_next,
                 edits_end_cursor=end_cursor,
                 edits_complete=not has_next,
+                edits_total_count=total_count,
             )
         return current
 
     def _complete_timeline(self, issue: IssueData) -> IssueData:
         current = issue
-        while current.timeline_has_next:
-            cursor = current.timeline_end_cursor
-            if cursor is None:
+        restarted = False
+        restart_from_start = False
+        while current.timeline_has_next or restart_from_start:
+            cursor = None if restart_from_start else current.timeline_end_cursor
+            if cursor is None and not restart_from_start:
                 return self._nested_failure(current, "timeline", "missing_cursor")
+            restart_from_start = False
             try:
                 data = self._client.execute(
                     ISSUE_TIMELINE_PAGE_QUERY,
                     {"id": current.node_id, "cursor": cursor, "pageSize": self._history_page_size},
                 )
                 connection = _node_connection(data, "timelineItems")
-                nodes, has_next, end_cursor = _connection_nodes(connection, "timelineItems")
+                nodes, has_next, end_cursor, total_count = _connection_nodes(
+                    connection, "timelineItems"
+                )
                 parsed_timeline = tuple(parse_timeline_event(node) for node in nodes)
+            except InvalidCursorError:
+                if restarted:
+                    return self._nested_failure(current, "timeline", "invalid_cursor")
+                restarted = True
+                current = replace(
+                    current,
+                    timeline=(),
+                    timeline_has_next=True,
+                    timeline_end_cursor=None,
+                    timeline_complete=False,
+                )
+                restart_from_start = True
+                continue
             except (
                 GraphQLResponseError,
                 GitHubRequestError,
@@ -275,7 +326,32 @@ class GitHubSource:
                 timeline_has_next=has_next,
                 timeline_end_cursor=end_cursor,
                 timeline_complete=not has_next,
+                timeline_total_count=total_count,
             )
+        return current
+
+    @staticmethod
+    def _validate_totals(issue: IssueData) -> IssueData:
+        current = issue
+        problems = list(current.fetch_problems)
+        if current.labels_total_count is not None and len(current.labels) != (
+            current.labels_total_count
+        ):
+            current = replace(current, labels_complete=False)
+            problems.append(FetchProblem(issue.number, "labels_count_mismatch"))
+        if current.edits_total_count is not None and len(
+            {edit.node_id for edit in current.edits}
+        ) != (current.edits_total_count):
+            current = replace(current, edits_complete=False)
+            problems.append(FetchProblem(issue.number, "edits_count_mismatch"))
+        if current.timeline_total_count is not None and len(current.timeline) != (
+            current.timeline_total_count
+        ):
+            current = replace(current, timeline_complete=False)
+            problems.append(FetchProblem(issue.number, "timeline_count_mismatch"))
+        if problems:
+            unique = list(dict.fromkeys(problems))
+            current = replace(current, fetch_problems=tuple(unique))
         return current
 
     @staticmethod
@@ -305,22 +381,25 @@ def _node_connection(data: dict[str, Any], field_name: str) -> dict[str, Any]:
 def _connection_nodes(
     connection: dict[str, Any],
     field_name: str,
-) -> tuple[list[object], bool, str | None]:
+) -> tuple[list[object], bool, str | None, int]:
     page_info = _object(connection.get("pageInfo"), f"{field_name}.pageInfo")
     nodes = _array(connection.get("nodes"), f"{field_name}.nodes")
     has_next = _boolean(page_info, "hasNextPage", f"{field_name}.pageInfo.hasNextPage")
     end_cursor = _optional_string(page_info, "endCursor", f"{field_name}.pageInfo.endCursor")
     if has_next and end_cursor is None:
         raise GitHubSchemaError("GitHub schema mismatch: nested pagination has no end cursor")
-    return nodes, has_next, end_cursor
+    total_count = _integer(connection, "totalCount", f"{field_name}.totalCount")
+    return nodes, has_next, end_cursor, total_count
 
 
-def _label_values(connection: dict[str, Any]) -> tuple[tuple[str, ...], bool, str | None]:
-    nodes, has_next, end_cursor = _connection_nodes(connection, "labels")
+def _label_values(
+    connection: dict[str, Any],
+) -> tuple[tuple[str, ...], bool, str | None, int]:
+    nodes, has_next, end_cursor, total_count = _connection_nodes(connection, "labels")
     names = tuple(
         _string(_object(node, "labels.node"), "name", "labels.node.name") for node in nodes
     )
-    return names, has_next, end_cursor
+    return names, has_next, end_cursor, total_count
 
 
 def _problem_type(exc: Exception) -> str:

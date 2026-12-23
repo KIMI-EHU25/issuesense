@@ -20,7 +20,7 @@ def _by_source(links: tuple[DuplicateLink, ...], source: LinkSource) -> list[Dup
     return [link for link in links if link.source is source]
 
 
-def test_current_duplicate_and_matching_mark_event_are_preserved() -> None:
+def test_one_current_link_takes_metadata_from_matching_mark_event() -> None:
     target = make_target(2, node_id="I_target2", created_at=T0)
     links = build_duplicate_links(
         make_issue(
@@ -34,8 +34,9 @@ def test_current_duplicate_and_matching_mark_event_are_preserved() -> None:
     assert field_link.is_current
     assert field_link.target_kind is TargetKind.ISSUE
     assert field_link.canonical_number == 2
-    assert field_link.marker_role is MarkerRole.UNKNOWN
-    assert event_link.is_current
+    assert field_link.marker_role is MarkerRole.ISSUE_AUTHOR
+    assert field_link.marked_at == T1
+    assert event_link.is_current is False
     assert event_link.marked_at == T1
     assert event_link.removed_at is None
     assert event_link.marker_role is MarkerRole.ISSUE_AUTHOR
@@ -83,9 +84,11 @@ def test_moved_to_another_issue_keeps_the_earlier_target() -> None:
     current_link = _by_source(links, LinkSource.ISSUE_DUPLICATE_OF)[0]
     assert old_link.is_current is False
     assert old_link.removed_at == T2
-    assert new_link.is_current is True
+    assert new_link.is_current is False
     assert new_link.removed_at is None
     assert current_link.canonical_number == 3
+    assert current_link.is_current is True
+    assert current_link.marked_at == T3
 
 
 def test_newer_target_is_retained() -> None:
@@ -173,9 +176,13 @@ def test_closed_event_duplicate_is_recorded_as_its_own_source() -> None:
         )
     )
     closed = _by_source(links, LinkSource.CLOSED_EVENT_DUPLICATE_OF)[0]
-    assert closed.is_current
+    assert closed.is_current is False
     assert closed.marked_at == T1
     assert closed.marker_role is MarkerRole.ISSUE_AUTHOR
+    current_row = _by_source(links, LinkSource.ISSUE_DUPLICATE_OF)[0]
+    assert current_row.is_current is True
+    assert current_row.marked_at == T1
+    assert current_row.marker_role is MarkerRole.ISSUE_AUTHOR
 
 
 def test_current_field_decides_is_current_for_event_rows() -> None:
@@ -190,3 +197,36 @@ def test_current_field_decides_is_current_for_event_rows() -> None:
     old_event = next(link for link in links if link.evidence_event_id == "M_old")
     assert old_event.is_current is False
     assert _by_source(links, LinkSource.ISSUE_DUPLICATE_OF)[0].is_current is True
+
+
+def test_latest_mark_or_close_event_supplies_current_row_metadata() -> None:
+    target = make_target(2)
+    links = build_duplicate_links(
+        make_issue(
+            duplicate_of=target,
+            timeline=(
+                make_marked("M1", T1, target, actor_login="author1"),
+                make_marked(
+                    "M2",
+                    T2,
+                    target,
+                    actor_login="someone-else",
+                    actor_typename="User",
+                ),
+                make_closed_duplicate(
+                    "C3",
+                    T3,
+                    target,
+                    actor_login="someone-else",
+                    actor_typename="User",
+                ),
+            ),
+        )
+    )
+    current_rows = [link for link in links if link.is_current]
+    assert len(current_rows) == 1
+    current = current_rows[0]
+    assert current.source is LinkSource.ISSUE_DUPLICATE_OF
+    assert current.marked_at == T3
+    assert current.marker_role is MarkerRole.OTHER_USER
+    assert all(not link.is_current for link in links if link is not current)
