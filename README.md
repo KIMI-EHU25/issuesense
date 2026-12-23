@@ -144,6 +144,8 @@ identified by a lightweight identifier query, recorded as
 restart that one connection once from its first page; a second failure marks
 that issue's record incomplete.
 
+The default issue page size is 100 (the GraphQL connection maximum).
+
 HTTP 5xx, connection resets, timeouts and rate limits are retried up to six
 attempts with exponential jitter bounded by 60 seconds. `Retry-After` takes
 priority over hourly reset; the hourly reset is used only when the reported
@@ -247,6 +249,28 @@ schema is reset from scratch and migrated at session start. Do not point
 `.github/workflows/ci.yml` runs lint, format check, type checking, migrations
 and tests against a PostgreSQL/pgvector service. It has been reviewed locally
 but cannot run until the repository has a remote and the workflow is pushed.
+
+## Verified local snapshot (2026-12-23 UTC)
+
+- Full ingest `run=3`: `completed`, 9,556 issues, upstream `9,556 → 9,556`,
+  1,041 seconds, 7 retries, 292 API points, 0 errors.
+- Immediate incremental `run=4`: `completed`, 0 fetched/changed, upstream
+  `0 → 0`, 4 seconds, 0 retries, 5 API points.
+- Stored rows: `issue=9556`, `issue_text_version=26283`,
+  `duplicate_link=770`.
+- Recovery counts — title: unchanged 8,516 / recovered 1,040 / incomplete 0 /
+  unavailable 0. Body: unchanged 6,677 / recovered 2,783 / incomplete 14 /
+  unavailable 82.
+- Duplicate selection rule: closed-as-duplicate issue, current
+  `issue_duplicate_of` link, same repository, target `created_at` earlier
+  than the duplicate's. Result: 206 issues (the timeline-evidence variant
+  gives 196). There are 231 current links in total; 61 links have missing
+  targets.
+- `verify`: 20 random (seed 7) + 10 targeted, 30 unique, 0 mismatches.
+- Full upstream node-ID reconciliation: 9,556 upstream IDs == 9,556 stored
+  IDs, 0 missing, 0 extra, 0 non-Issue typenames.
+- Clean-clone run: lint, format, mypy, migration, and 94 tests passed; the
+  development database semantic hashes were unchanged.
 
 ## Known limitations in this scope
 
