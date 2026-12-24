@@ -32,8 +32,7 @@ class Tokenizer:
             raise ValueError(f"unknown tokenizer version: {self.version}")
 
     def tokenize(self, text: str | None) -> list[str]:
-        cleaned = _HTML_COMMENT_RE.sub(" ", text or "")
-        cleaned = _ISSUE_REFERENCE_RE.sub(" ", cleaned)
+        cleaned = self.clean(text)
         tokens: list[str] = []
         for word in _WORD_RE.findall(cleaned):
             word = word.strip(".-")
@@ -45,6 +44,10 @@ class Tokenizer:
                 if len(parts) > 1:
                     tokens.extend(_STEMMER.stemWord(part.lower()) for part in parts)
         return tokens
+
+    def clean(self, text: str | None) -> str:
+        cleaned = _HTML_COMMENT_RE.sub(" ", text or "")
+        return _ISSUE_REFERENCE_RE.sub(" ", cleaned)
 
 
 # PyStemmer exposes one English stemmer; its stemWord call is deterministic.

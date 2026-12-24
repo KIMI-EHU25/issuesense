@@ -176,6 +176,19 @@ def search_repository(
     limit: int = 10,
 ) -> list[SearchHit]:
     loaded = load_search_index(engine, repository, setting, index_root=index_root)
+    return search_loaded(engine, repository, query_text, loaded, limit=limit)
+
+
+def search_loaded(
+    engine: Engine,
+    repository: str,
+    query_text: str,
+    loaded: LoadedSearchIndex,
+    *,
+    limit: int = 10,
+) -> list[SearchHit]:
+    """Search a verified loaded index and enrich the top hits from the database."""
+
     ranked = loaded.search_numbers(query_text, limit=limit)
     if not ranked:
         return []
