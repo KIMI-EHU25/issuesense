@@ -118,6 +118,43 @@ one vector per non-empty current document per issue and index; equal vectors
 may repeat where equal texts occur on different issues. Empty texts get no
 row. No rows exist for any other table.
 
+## 4b. Device pilot (D4; not a retrieval score)
+
+The pilot is strictly a numerical-agreement and planning check; it never
+replaces the full vector run and is not used as an evaluation result.
+
+- Start from the 32,921 distinct document texts sorted lexicographically,
+  tokenize them without truncation, and form groups ≤128, 129–512,
+  513–2,048 and >2,048 tokens. Use one `random.Random(20261224)` and take
+  50 texts from each group in that order (the Manager's pilot method).
+  This 200-text sample is from both repositories together.
+- Compare MPS and CPU vectors for all 200 texts at the 2,048-token budget:
+  every text must have cosine ≥0.999; report the smallest value. Compare a
+  text alone with its value in a padded batch (batch size selected from the
+  pilot; 200 texts at 2,048) and require cosine ≥0.9999; report the
+  smallest. If either check fails, use CPU.
+- Ranking agreement: sample 2,000 distinct document texts with a fresh
+  `random.Random(20261224)` from the sorted document-text set. Separately
+  sample 100 title queries with a fresh `random.Random(20261224)` from the
+  sorted query keys. Add all their correct answers: every member of
+  `earlier_cluster_members`, using its document text at query time
+  (Replay state strictly before the query issue's `created_at`). Build the
+  union of these document texts (deduplicated). For each of the 100 title
+  queries, rank that complete union by cosine on CPU and MPS at both 512
+  and 2,048, rounded to 6 decimals with lexicographically lower text
+  digest as the deterministic tie break (documents here are texts, not
+  issue numbers).
+  Compare the top-10 ordered lists and report changed lists separately
+  from small score differences. Also report the ten queries whose adjacent
+  top-10 scores have the smallest absolute gap (closest neighbours), with
+  their gap and whether their top-10 changed. This is a device check only:
+  it applies no time/candidate filter and is not entered in any results.
+- Record loading time, device, number type, batch sizes, texts/second by
+  token-length group and budget for each setting, peak memory, expected
+  full-run time (using [512-only and extra >512 at 2,048] reuse) and
+  storage. Continue without asking only if the expected total is ≤3 hours;
+  otherwise stop and ask.
+
 ## 5. Dense ranking (D6)
 
 Exact cosine on the L2-normalised float32 vectors (equivalently their dot
