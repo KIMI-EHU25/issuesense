@@ -30,7 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
     fetch = subparsers.add_parser("fetch", help="fetch evidence for stored issues")
     fetch.add_argument("repository", help="stored GitHub owner/name")
     fetch.add_argument("--limit", type=int, default=None, help="limit this run's work list")
-    fetch.add_argument("--batch-size", type=int, default=100)
+    fetch.add_argument("--batch-size", type=int, default=75)
     fetch.add_argument(
         "--retry-incomplete",
         action="store_true",

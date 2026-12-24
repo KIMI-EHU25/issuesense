@@ -205,7 +205,7 @@ class EvidenceFetchService:
         source: EvidenceSource,
         *,
         usage: object | None = None,
-        batch_size: int = 100,
+        batch_size: int = 75,
         now: Callable[[], datetime] | None = None,
     ) -> None:
         if batch_size < 1 or batch_size > 100:
