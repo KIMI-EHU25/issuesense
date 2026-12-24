@@ -273,8 +273,11 @@ but cannot run until the repository has a remote and the workflow is pushed.
 
 - No comments, pull requests, changed files, resolution evidence, search,
   embeddings, evaluation, API, frontend or LLM features.
-- GitHub's retained edit history can omit old edits; such records are marked
-  `incomplete` rather than silently treated as fully recovered.
+- Body `incomplete` is not solely a 100-edit-cap result. It can come from the
+  cap, a null/deleted edit gap, or a checkbox tick that GitHub does not record
+  as an edit. In the accepted snapshot the 14 incomplete bodies break down as
+  two at the cap (#2658, #22043), nine with gaps, and three checkbox-only
+  differences (#3347, #3611, #3943); the statuses themselves are correct.
 - Verification is a live spot check, not a claim that upstream cannot change
   after ingestion. A mismatch is reported for investigation.
 - The initial repository allow-list defaults to `astral-sh/uv` unless
