@@ -186,10 +186,27 @@ loaded results cover state, evidence label, issue label and created date; each
 filter option shows how many results it would leave, the summary shows the
 current count, and one Clear filters button removes them all. The page states
 "Filters apply to the 50 best results." Typing and filtering are local and do
-not call the network. If `/health/ready` lists both dense and BM25 as ready, a
-Search method group offers "By meaning" (dense) and "Exact words" (BM25) with a
-short hint; only BM25 ready means no method control is shown. If the server used
-another method than the requested or expected one, the result note says so.
+not call the network.
+
+If `/health/ready` lists both dense and BM25 for the selected repository, a
+Search method group has two choices with fixed descriptions:
+Semantic Search (dense) — "Describe the problem in your own words."; Keyword
+Search (bm25) — "Search using error codes, identifiers or specific technical
+terms." The fixed hint reads "For exact error codes or option names, try Keyword
+Search." A choice that is loading, missing its model or index, or incompatible
+is disabled and shows "Not available (reason)"; Keyword Search remains offered.
+If only BM25 exists, no method control is shown.
+
+Until the user chooses, a search sends no method; the server uses its default
+(Semantic Search when it is ready) and the result note shows the retriever it
+actually used (for example "Retriever used: dense (Semantic Search)"). After a
+choice the page sends that method on every search and remembers the method name
+in sessionStorage (never the query); changing the method keeps the query and
+searches again. The page never chooses from query text. If the server uses a
+different method than the choice or expected default, the note says so. A user
+choice reads "You chose Keyword Search."; a replacement reads "Semantic Search
+was not available (reason). These are Keyword Search results." A provider
+fallback also keeps its explicit fallback line.
 
 Each result is short at first: rank, title, state with reason, the opened date
 and one line of best evidence (closing merged PR, team fix reference, workaround,
@@ -202,7 +219,10 @@ role wording "as listed by GitHub" (GitHub's "other" role is shown as "User, as
 listed by GitHub"), an explicit "Comment author: Project team / GitHub user"
 text, the excerpt and a source link. Duplicate links are displayed too. A cut
 evidence list or changed-file list says so explicitly. "Evidence not checked" is
-shown once for `not_fetched` and does not imply that no resolution exists. The
+shown once for `not_fetched` and does not imply that no resolution exists. When
+no loaded result has checked evidence, one message above the results reads
+"Resolution evidence has not been evaluated for this repository." It is not
+repeated for each result and does not mean that no solution exists. The
 `complete` evidence state reads "All linked pull requests and comments were
 read."
 

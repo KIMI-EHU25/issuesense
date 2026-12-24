@@ -9,6 +9,11 @@ import type {
 } from "./contracts";
 import labelText from "./labels.json";
 import ResultCard from "./ResultCard";
+import {
+  type MethodContext,
+  searchMethodLabel,
+  serverReplacementMessage,
+} from "./retrievers";
 
 const LABEL_TEXT: Record<string, string> = labelText;
 const PAGE_SIZE = 10;
@@ -69,21 +74,30 @@ function sortedUnique(values: Iterable<string>): string[] {
   return [...new Set(values)].sort((left, right) => left.localeCompare(right));
 }
 
-function RetrieverNote({ retriever }: { readonly retriever: RetrieverUse }) {
-  const requested = retriever.requested ?? null;
-  const expected = requested ?? "bm25";
+function RetrieverNote({
+  retriever,
+  methodContext,
+}: {
+  readonly retriever: RetrieverUse;
+  readonly methodContext: MethodContext;
+}) {
   const used = retriever.used;
+  const chosen = methodContext.chosenMethod;
+  const replacement = serverReplacementMessage({
+    ...methodContext,
+    used,
+    fallbackReason: retriever.fallback_reason ?? null,
+  });
   return (
     <div className="retriever-note">
       <p>
-        Retriever used: <strong>{used}</strong>
+        Retriever used: <strong>{used}</strong> ({searchMethodLabel(used)})
       </p>
-      {used !== expected ? (
-        <p>
-          The server used {used} instead of the requested or expected {expected}.
-        </p>
+      {chosen !== null && chosen === used ? (
+        <p className="method-chosen">You chose {searchMethodLabel(chosen)}.</p>
       ) : null}
-      {retriever.fallback_reason ? (
+      {replacement ? <p className="method-replacement">{replacement}</p> : null}
+      {!replacement && retriever.fallback_reason ? (
         <p>
           Fallback: the configured default was unavailable ({retriever.fallback_reason}), so {used}{" "}
           was used instead.
@@ -96,12 +110,22 @@ function RetrieverNote({ retriever }: { readonly retriever: RetrieverUse }) {
 interface SearchResultsProps {
   readonly response: SearchResponse;
   readonly onOpenIssue: (repository: string, number: number) => void;
+  readonly methodContext: MethodContext;
 }
 
-export default function SearchResults({ response, onOpenIssue }: SearchResultsProps) {
+export default function SearchResults({
+  response,
+  onOpenIssue,
+  methodContext,
+}: SearchResultsProps) {
   const results = response.results ?? [];
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
+  const hasCheckedEvidence = results.some((result) => {
+    const availability = result.evidence.availability;
+    return availability === "complete" || availability === "incomplete";
+  });
+  const noCheckedEvidence = results.length > 0 && !hasCheckedEvidence;
 
   useEffect(() => {
     setFilters(EMPTY_FILTERS);
@@ -153,11 +177,16 @@ export default function SearchResults({ response, onOpenIssue }: SearchResultsPr
           The query was shortened before searching.
         </p>
       ) : null}
-      <RetrieverNote retriever={response.retriever} />
+      <RetrieverNote retriever={response.retriever} methodContext={methodContext} />
       {response.evidence_available === false ? (
         <p className="evidence-banner" role="note">
           Evidence was not available for these results. The issues may still have a resolution in
           their history.
+        </p>
+      ) : null}
+      {noCheckedEvidence ? (
+        <p className="evidence-not-evaluated" role="note">
+          Resolution evidence has not been evaluated for this repository.
         </p>
       ) : null}
 

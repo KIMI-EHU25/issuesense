@@ -232,6 +232,38 @@ textarea.query-input.compact {
   font-weight: 550;
 }
 
+.method-option {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: var(--surface);
+}
+
+.method-option-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.method-option-head label {
+  font-weight: 650;
+}
+
+.method-description {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.method-unavailable {
+  margin: 0.15rem 0 0;
+  color: var(--danger);
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
 .search-actions {
   display: flex;
   flex-wrap: wrap;
@@ -355,6 +387,7 @@ button:disabled {
 
 .fixture-banner,
 .evidence-banner,
+.evidence-not-evaluated,
 .query-truncated {
   margin: 0 0 0.4rem;
   padding: 0.4rem 0.6rem;
@@ -373,6 +406,16 @@ button:disabled {
 
 .retriever-note p {
   margin: 0.05rem 0;
+}
+
+.method-chosen {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.method-replacement {
+  color: var(--text);
+  font-weight: 650;
 }
 
 .filter-note {

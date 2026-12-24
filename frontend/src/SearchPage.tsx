@@ -1,14 +1,42 @@
 import { useEffect, useRef, useState } from "react";
 
 import { fetchReadiness, fetchRepositories, searchIssues } from "./api";
-import type { RepositorySummary, RetrieverName, SearchResponse } from "./contracts";
+import type {
+  IndexReadiness,
+  RepositorySummary,
+  RetrieverName,
+  SearchResponse,
+} from "./contracts";
 import ErrorNotice from "./ErrorNotice";
 import { ERROR_MESSAGES, toUiError, type UiError } from "./errors";
+import {
+  indexStatusReason,
+  METHOD_HINT,
+  SEARCH_METHOD_DESCRIPTION,
+} from "./retrievers";
 import SearchResults from "./SearchResults";
 
 const PREFERRED_REPOSITORY = "astral-sh/uv";
 const RESULT_LIMIT = 50;
 const RETRYABLE_CODES = new Set(["index_loading", "database_unavailable", "internal_error"]);
+const METHOD_STORAGE_KEY = "issuesense.search-method";
+
+function readStoredMethod(): RetrieverName | null {
+  try {
+    const stored = window.sessionStorage.getItem(METHOD_STORAGE_KEY);
+    return stored === "dense" || stored === "bm25" ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeMethod(method: RetrieverName): void {
+  try {
+    window.sessionStorage.setItem(METHOD_STORAGE_KEY, method);
+  } catch {
+    // A blocked storage API must not stop searching.
+  }
+}
 
 export const EXAMPLE_PROBLEMS = [
   "uv sync fails with Permission denied",
@@ -51,8 +79,10 @@ export default function SearchPage({ onOpenIssue }: SearchPageProps) {
   const [repository, setRepository] = useState("");
   const [query, setQuery] = useState("");
   const [state, setState] = useState<SearchState>({ status: "idle" });
-  const [method, setMethod] = useState<RetrieverName>("bm25");
-  const [readyRetrievers, setReadyRetrievers] = useState<string[]>([]);
+  const [chosenMethod, setChosenMethod] = useState<RetrieverName | null>(() =>
+    readStoredMethod(),
+  );
+  const [readinessIndexes, setReadinessIndexes] = useState<IndexReadiness[]>([]);
   const [queryFocused, setQueryFocused] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const sequence = useRef(0);
@@ -98,17 +128,11 @@ export default function SearchPage({ onOpenIssue }: SearchPageProps) {
         if (cancelled) {
           return;
         }
-        const ready = new Set<string>();
-        for (const index of readiness.indexes ?? []) {
-          if (index.status === "ready") {
-            ready.add(index.retriever);
-          }
-        }
-        setReadyRetrievers([...ready]);
+        setReadinessIndexes(readiness.indexes ?? []);
       })
       .catch(() => {
         if (!cancelled) {
-          setReadyRetrievers([]);
+          setReadinessIndexes([]);
         }
       });
     return () => {
@@ -133,11 +157,36 @@ export default function SearchPage({ onOpenIssue }: SearchPageProps) {
     results.focus({ preventScroll: true });
   }, [state.status]);
 
-  const methodChoiceAvailable =
-    readyRetrievers.includes("dense") && readyRetrievers.includes("bm25");
+  const repositoryIndexes = readinessIndexes.filter(
+    (index) => index.repository === repository,
+  );
+  const denseIndex = repositoryIndexes.find((index) => index.retriever === "dense");
+  const bm25Index = repositoryIndexes.find((index) => index.retriever === "bm25");
+  const methodChoicesListed = denseIndex !== undefined && bm25Index !== undefined;
+  const denseReady = denseIndex?.status === "ready";
+  const bm25Ready = bm25Index?.status === "ready";
+  const denseReason =
+    denseIndex !== undefined && denseIndex.status !== "ready"
+      ? indexStatusReason(denseIndex.status)
+      : null;
+  const bm25Reason =
+    bm25Index !== undefined && bm25Index.status !== "ready"
+      ? indexStatusReason(bm25Index.status)
+      : null;
   const compactQuery = hasSearched && !queryFocused;
 
-  async function runSearch(queryOverride?: string) {
+  function chooseMethod(next: RetrieverName) {
+    setChosenMethod(next);
+    storeMethod(next);
+    if (query.trim() !== "") {
+      void runSearch(undefined, next);
+    }
+  }
+
+  async function runSearch(
+    queryOverride?: string,
+    methodOverride?: RetrieverName | null,
+  ) {
     if (state.status === "loading") {
       return;
     }
@@ -159,6 +208,8 @@ export default function SearchPage({ onOpenIssue }: SearchPageProps) {
     if (queryOverride !== undefined) {
       setQuery(queryOverride);
     }
+    const methodForRequest =
+      methodOverride !== undefined ? methodOverride : chosenMethod;
     const currentSequence = sequence.current + 1;
     sequence.current = currentSequence;
     setHasSearched(true);
@@ -169,7 +220,7 @@ export default function SearchPage({ onOpenIssue }: SearchPageProps) {
         repository,
         query: effectiveQuery,
         limit: RESULT_LIMIT,
-        ...(methodChoiceAvailable ? { retriever: method } : {}),
+        ...(methodForRequest !== null ? { retriever: methodForRequest } : {}),
       });
       if (sequence.current === currentSequence) {
         setState({ status: "done", response });
@@ -254,35 +305,58 @@ export default function SearchPage({ onOpenIssue }: SearchPageProps) {
             </p>
           </div>
 
-          {methodChoiceAvailable ? (
+          {methodChoicesListed ? (
             <fieldset className="method-choice">
               <legend>Search method</legend>
               <div className="method-options">
-                <label className="radio-label">
-                  <input
-                    type="radio"
-                    name="retriever"
-                    value="dense"
-                    checked={method === "dense"}
-                    onChange={() => setMethod("dense")}
-                  />
-                  By meaning
-                </label>
-                <label className="radio-label">
-                  <input
-                    type="radio"
-                    name="retriever"
-                    value="bm25"
-                    checked={method === "bm25"}
-                    onChange={() => setMethod("bm25")}
-                  />
-                  Exact words
-                </label>
+                <div className="method-option">
+                  <div className="method-option-head">
+                    <input
+                      id="method-dense"
+                      type="radio"
+                      name="retriever"
+                      value="dense"
+                      checked={chosenMethod === "dense"}
+                      disabled={state.status === "loading" || !denseReady}
+                      aria-describedby="method-dense-description"
+                      onChange={() => chooseMethod("dense")}
+                    />
+                    <label htmlFor="method-dense">Semantic Search</label>
+                  </div>
+                  <p id="method-dense-description" className="method-description">
+                    {SEARCH_METHOD_DESCRIPTION.dense}
+                  </p>
+                  {!denseReady ? (
+                    <p className="method-unavailable">
+                      Not available ({denseReason ?? "not ready"})
+                    </p>
+                  ) : null}
+                </div>
+                <div className="method-option">
+                  <div className="method-option-head">
+                    <input
+                      id="method-bm25"
+                      type="radio"
+                      name="retriever"
+                      value="bm25"
+                      checked={chosenMethod === "bm25"}
+                      disabled={state.status === "loading" || !bm25Ready}
+                      aria-describedby="method-bm25-description"
+                      onChange={() => chooseMethod("bm25")}
+                    />
+                    <label htmlFor="method-bm25">Keyword Search</label>
+                  </div>
+                  <p id="method-bm25-description" className="method-description">
+                    {SEARCH_METHOD_DESCRIPTION.bm25}
+                  </p>
+                  {!bm25Ready ? (
+                    <p className="method-unavailable">
+                      Not available ({bm25Reason ?? "not ready"})
+                    </p>
+                  ) : null}
+                </div>
               </div>
-              <p className="field-hint">
-                Use By meaning for a description in your own words; use Exact words when you know
-                the error wording.
-              </p>
+              <p className="field-hint">{METHOD_HINT}</p>
             </fieldset>
           ) : null}
 
@@ -343,7 +417,19 @@ export default function SearchPage({ onOpenIssue }: SearchPageProps) {
           />
         ) : null}
         {state.status === "done" ? (
-          <SearchResults response={state.response} onOpenIssue={onOpenIssue} />
+          <SearchResults
+            response={state.response}
+            onOpenIssue={onOpenIssue}
+            methodContext={{
+              chosenMethod,
+              denseListed: denseIndex !== undefined,
+              denseReady,
+              denseReason,
+              bm25Listed: bm25Index !== undefined,
+              bm25Ready,
+              bm25Reason,
+            }}
+          />
         ) : null}
       </section>
     </div>

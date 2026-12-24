@@ -20,7 +20,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
     "The search index does not match the stored issues. Rebuild it with the issuesense index command, then try again.",
   index_loading: "The search index is still loading. Wait a moment and try again.",
   model_missing:
-    "The retrieval model needed for this search is not available. Choose Exact words, or install the model and try again.",
+    "The retrieval model needed for this search is not available. Choose Keyword Search, or install the model and try again.",
   database_unavailable:
     "The local database is unavailable. Start it, then try again; the next search reconnects automatically.",
   internal_error:

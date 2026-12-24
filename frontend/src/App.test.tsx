@@ -7,14 +7,17 @@ import App from "./App";
 import type {
   ErrorCode,
   EvidenceItem,
+  IndexStatus,
   IssueDetail,
   IssueEvidence,
   ReadinessResponse,
+  RetrieverName,
   SearchResponse,
 } from "./contracts";
 import { ERROR_MESSAGES } from "./errors";
 import { EXAMPLE_PROBLEMS } from "./SearchPage";
 import {
+  evidenceNotFetched,
   evidenceOne,
   makeManyResults,
   issueOne,
@@ -113,6 +116,8 @@ function submitSearch(): void {
 
 afterEach(() => {
   window.history.replaceState(null, "", "#/");
+  window.sessionStorage.clear();
+  window.localStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -288,6 +293,27 @@ describe("result states", () => {
       await screen.findByText(/Evidence was not available for these results/),
     ).toBeInTheDocument();
     expect(screen.getAllByText("Evidence not checked").length).toBeGreaterThan(0);
+    expect(document.body.textContent ?? "").not.toMatch(/no solution/i);
+  });
+
+  it("says once above the results when no result has checked evidence", async () => {
+    const noChecked = makeManyResults(3).map((result) => ({
+      ...result,
+      evidence: { ...evidenceNotFetched, issue_node_id: result.issue.ref.node_id },
+    }));
+    installFetch(
+      searchRoute(
+        makeSearchResponse({ results: noChecked, evidence_available: false, is_fixture: false }),
+      ),
+    );
+    await renderWithRepositories();
+    fillQuery("widget");
+    submitSearch();
+
+    const message = await screen.findAllByText(
+      "Resolution evidence has not been evaluated for this repository.",
+    );
+    expect(message).toHaveLength(1);
     expect(document.body.textContent ?? "").not.toMatch(/no solution/i);
   });
 
@@ -688,44 +714,207 @@ describe("result filters and pages", () => {
 });
 
 describe("search method choice", () => {
-  const twoMethods: ReadinessResponse = {
-    api_version: "v1",
-    ready: true,
-    database: true,
-    indexes: [
-      {
-        repository: "example/widgets",
-        retriever: "bm25",
-        status: "ready",
-        index_id: "bm25-index",
-        issue_count: 8,
-      },
-      {
-        repository: "example/widgets",
-        retriever: "dense",
-        status: "ready",
-        index_id: "dense-index",
-        issue_count: 8,
-      },
-    ],
-  };
+  type MethodRequest = { retriever?: RetrieverName; limit?: number };
 
-  it("offers By meaning and Exact words only when both are ready and sends the chosen retriever", async () => {
-    let captured: { retriever?: string; limit?: number } = {};
-    installFetch((url, init) => {
+  function readinessWithDense(denseStatus: IndexStatus): ReadinessResponse {
+    return {
+      api_version: "v1",
+      ready: denseStatus === "ready",
+      database: true,
+      indexes: [
+        {
+          repository: "example/widgets",
+          retriever: "bm25",
+          status: "ready",
+          index_id: "bm25-index",
+          issue_count: 8,
+        },
+        {
+          repository: "example/widgets",
+          retriever: "dense",
+          status: denseStatus,
+          index_id: denseStatus === "ready" ? "dense-index" : null,
+          issue_count: denseStatus === "ready" ? 8 : null,
+        },
+      ],
+    };
+  }
+
+  function methodRoute(
+    requests: MethodRequest[],
+    denseStatus: IndexStatus = "ready",
+  ): Route {
+    return (url, init) => {
       if (url.endsWith("/health/ready")) {
-        return jsonResponse(200, twoMethods);
+        return jsonResponse(200, readinessWithDense(denseStatus));
       }
       if (url.endsWith("/api/v1/search")) {
-        captured = JSON.parse(String(init?.body ?? "{}")) as typeof captured;
+        const request = JSON.parse(String(init?.body ?? "{}")) as MethodRequest;
+        requests.push(request);
+        const requested = request.retriever ?? null;
+        let used: RetrieverName = "bm25";
+        let fallbackReason: IndexStatus | null = null;
+        if (requested === "dense") {
+          used = "dense";
+        } else if (requested === null) {
+          if (denseStatus === "ready") {
+            used = "dense";
+          } else {
+            fallbackReason = denseStatus;
+          }
+        }
+        return jsonResponse(
+          200,
+          makeSearchResponse({
+            retriever: {
+              requested,
+              used,
+              index_id: `${used}-index`,
+              fallback_reason: fallbackReason,
+            },
+          }),
+        );
+      }
+      return undefined;
+    };
+  }
+
+  it("sends no method until the user chooses, then keeps the query and searches again with each choice", async () => {
+    const requests: MethodRequest[] = [];
+    installFetch(methodRoute(requests));
+    await renderWithRepositories();
+
+    const group = await screen.findByRole("group", { name: "Search method" });
+    expect(within(group).getByRole("radio", { name: "Semantic Search" })).not.toBeChecked();
+    expect(within(group).getByRole("radio", { name: "Keyword Search" })).not.toBeChecked();
+    expect(
+      screen.getByText("Describe the problem in your own words."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Search using error codes, identifiers or specific technical terms."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("For exact error codes or option names, try Keyword Search."),
+    ).toBeInTheDocument();
+
+    fillQuery("widget cache");
+    submitSearch();
+    await screen.findByRole("heading", { name: "Widget cache is not cleared" });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.retriever).toBeUndefined();
+    expect(requests[0]?.limit).toBe(50);
+    expect(screen.getByText(/Retriever used:/)).toHaveTextContent("dense (Semantic Search)");
+    expect(screen.queryByText(/You chose/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Keyword Search" }));
+    await waitFor(() => {
+      expect(requests).toHaveLength(2);
+    });
+    expect(requests[1]?.retriever).toBe("bm25");
+    expect(screen.getByLabelText("Problem or error message")).toHaveValue("widget cache");
+    expect(await screen.findByText("You chose Keyword Search.")).toBeInTheDocument();
+    expect(screen.getByText(/Retriever used:/)).toHaveTextContent("bm25 (Keyword Search)");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Semantic Search" }));
+    await waitFor(() => {
+      expect(requests).toHaveLength(3);
+    });
+    expect(requests[2]?.retriever).toBe("dense");
+    expect(screen.getByLabelText("Problem or error message")).toHaveValue("widget cache");
+    expect(await screen.findByText("You chose Semantic Search.")).toBeInTheDocument();
+    expect(window.sessionStorage.getItem("issuesense.search-method")).toBe("dense");
+  });
+
+  it("remembers the chosen method for the session", async () => {
+    window.sessionStorage.setItem("issuesense.search-method", "bm25");
+    const requests: MethodRequest[] = [];
+    installFetch(methodRoute(requests));
+    await renderWithRepositories();
+
+    const group = await screen.findByRole("group", { name: "Search method" });
+    expect(within(group).getByRole("radio", { name: "Keyword Search" })).toBeChecked();
+    expect(within(group).getByRole("radio", { name: "Semantic Search" })).not.toBeChecked();
+    fillQuery("widget cache");
+    submitSearch();
+    await screen.findByRole("heading", { name: "Widget cache is not cleared" });
+
+    expect(requests[0]?.retriever).toBe("bm25");
+  });
+
+  it("does not switch from Keyword Search because the query looks like an error code", async () => {
+    const requests: MethodRequest[] = [];
+    installFetch(methodRoute(requests));
+    await renderWithRepositories();
+    await screen.findByRole("group", { name: "Search method" });
+
+    fireEvent.click(screen.getByRole("radio", { name: "Keyword Search" }));
+    fillQuery("error E1234 unknown option --no-cache");
+    submitSearch();
+    await screen.findByRole("heading", { name: "Widget cache is not cleared" });
+
+    expect(requests[0]?.retriever).toBe("bm25");
+    expect(screen.getByRole("radio", { name: "Keyword Search" })).toBeChecked();
+  });
+
+  it.each<[IndexStatus, string]>([
+    ["loading", "index loading"],
+    ["missing", "index missing"],
+    ["incompatible", "index incompatible"],
+    ["model_missing", "model missing"],
+  ])(
+    "shows Semantic Search as not available when %s and offers Keyword Search",
+    async (status, reason) => {
+      const requests: MethodRequest[] = [];
+      installFetch(methodRoute(requests, status));
+      await renderWithRepositories();
+
+      const group = await screen.findByRole("group", { name: "Search method" });
+      expect(within(group).getByRole("radio", { name: "Semantic Search" })).toBeDisabled();
+      expect(within(group).getByRole("radio", { name: "Keyword Search" })).toBeEnabled();
+      expect(screen.getByText(`Not available (${reason})`)).toBeInTheDocument();
+
+      fillQuery("widget cache");
+      submitSearch();
+      await screen.findByRole("heading", { name: "Widget cache is not cleared" });
+
+      expect(requests[0]?.retriever).toBeUndefined();
+      expect(
+        await screen.findByText(
+          `Semantic Search was not available (${reason}). These are Keyword Search results.`,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Retriever used:/)).toHaveTextContent("bm25 (Keyword Search)");
+      expect(screen.queryByText(/You chose/)).toBeNull();
+    },
+  );
+
+  it("shows no method choice when only Keyword Search exists", async () => {
+    installFetch(searchRoute());
+    await renderWithRepositories();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(screen.queryByRole("group", { name: "Search method" })).toBeNull();
+    expect(screen.queryByText("Semantic Search")).toBeNull();
+    expect(screen.queryByText("Keyword Search")).toBeNull();
+  });
+
+  it("names Keyword Search when the server replaces the chosen Semantic Search", async () => {
+    let sentRetriever: RetrieverName | undefined;
+    installFetch((url, init) => {
+      if (url.endsWith("/health/ready")) {
+        return jsonResponse(200, readinessWithDense("ready"));
+      }
+      if (url.endsWith("/api/v1/search")) {
+        const request = JSON.parse(String(init?.body ?? "{}")) as MethodRequest;
+        sentRetriever = request.retriever;
         return jsonResponse(
           200,
           makeSearchResponse({
             retriever: {
               requested: "dense",
-              used: "dense",
-              index_id: "dense-index",
-              fallback_reason: null,
+              used: "bm25",
+              index_id: "bm25-index",
+              fallback_reason: "model_missing",
             },
           }),
         );
@@ -733,35 +922,35 @@ describe("search method choice", () => {
       return undefined;
     });
     await renderWithRepositories();
+    await screen.findByRole("group", { name: "Search method" });
+    fillQuery("widget cache");
+    fireEvent.click(screen.getByRole("radio", { name: "Semantic Search" }));
+    await screen.findByRole("heading", { name: "Widget cache is not cleared" });
 
-    const group = await screen.findByRole("group", { name: "Search method" });
-    expect(within(group).getByRole("radio", { name: "By meaning" })).not.toBeChecked();
-    expect(within(group).getByRole("radio", { name: "Exact words" })).toBeChecked();
+    expect(sentRetriever).toBe("dense");
     expect(
-      screen.getByText(
-        "Use By meaning for a description in your own words; use Exact words when you know the error wording.",
+      await screen.findByText(
+        "Semantic Search was not available (model missing). These are Keyword Search results.",
       ),
     ).toBeInTheDocument();
+    expect(screen.queryByText("You chose Semantic Search.")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Semantic Search" })).toBeChecked();
+  });
 
-    fireEvent.click(within(group).getByRole("radio", { name: "By meaning" }));
+  it("finds no serious axe violation with the method group", async () => {
+    const requests: MethodRequest[] = [];
+    installFetch(methodRoute(requests));
+    await renderWithRepositories();
+    await screen.findByRole("group", { name: "Search method" });
+    expect(await seriousAxeViolations()).toEqual([]);
+
     fillQuery("widget cache");
     submitSearch();
     await screen.findByRole("heading", { name: "Widget cache is not cleared" });
-
-    expect(captured.retriever).toBe("dense");
-    expect(captured.limit).toBe(50);
+    expect(await seriousAxeViolations()).toEqual([]);
   });
 
-  it("shows no method choice when only BM25 is ready", async () => {
-    installFetch(searchRoute());
-    await renderWithRepositories();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(screen.queryByRole("group", { name: "Search method" })).toBeNull();
-    expect(screen.queryByText("By meaning")).toBeNull();
-  });
-
-  it("says when the server used a different method than requested or expected", async () => {
+  it("says when the server used a method different from the expected one", async () => {
     installFetch((url) => {
       if (url.endsWith("/api/v1/search")) {
         return jsonResponse(
@@ -784,7 +973,7 @@ describe("search method choice", () => {
 
     expect(
       await screen.findByText(
-        "The server used hybrid instead of the requested or expected bm25.",
+        "The server used Hybrid Search instead of the expected Keyword Search.",
       ),
     ).toBeInTheDocument();
   });
