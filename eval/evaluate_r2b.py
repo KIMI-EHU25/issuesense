@@ -199,6 +199,25 @@ def _filter_map(
     }
 
 
+def _metric_summary(
+    outcomes: dict[str, tuple[QueryOutcome, ...]],
+) -> dict[str, Any]:
+    """All reported metrics per repository, pooled, and equal-weight average."""
+
+    per_repository = {repo: aggregate_metrics(values) for repo, values in outcomes.items()}
+    pooled = aggregate_metrics(tuple(value for values in outcomes.values() for value in values))
+    average = {
+        metric: sum(float(per_repository[repo][metric]) for repo in sorted(outcomes))
+        / len(outcomes)
+        for metric in METRICS
+    }
+    return {
+        "per_repository": per_repository,
+        "pooled": pooled,
+        "average": average,
+    }
+
+
 def _system_value(
     outcomes: dict[tuple[int, str, str, str], tuple[QueryOutcome, ...]],
     *,
@@ -257,7 +276,20 @@ def _analysis_helpers(
         ("without_largest_cluster", without),
         ("first_query_of_each_cluster", first),
     ):
-        block: dict[str, Any] = {"n": len(allowed)}
+        block: dict[str, Any] = {
+            "n": len(allowed),
+            "counts": {
+                "pooled": len(allowed),
+                "per_repository": {
+                    repo: sum(
+                        1
+                        for query in dataset.queries
+                        if query.repository == repo and (query.repository, query.number) in allowed
+                    )
+                    for repo in repositories
+                },
+            },
+        }
         for system in ("dense", "hybrid"):
             tuned = dense_main if system == "dense" else hybrid_main
             block[system] = _comparison_for_metric(
@@ -332,7 +364,6 @@ def _analysis_helpers(
         reference_texts[(query.repository, query.number)] = document_text_at(
             corpora[query.repository].by_number[reference], issue.created_at
         )
-    token_groups: dict[str, dict[str, str]] = {}
     length_by_model: dict[str, dict[tuple[str, int], int]] = {}
     for spec in MODEL_SPECS.values():
         tokenizer = AutoTokenizer.from_pretrained(
@@ -342,29 +373,17 @@ def _analysis_helpers(
         )
         keys = list(reference_texts)
         values = [reference_texts[key] for key in keys]
-        lengths = [
-            len(ids)
-            for ids in tokenizer(values, truncation=False, padding=False, verbose=False)[
-                "input_ids"
-            ]
-        ]
+        lengths: list[int] = []
+        for start in range(0, len(values), 32):
+            encoded = tokenizer(
+                values[start : start + 32],
+                truncation=False,
+                padding=False,
+                verbose=False,
+            )
+            lengths.extend(len(ids) for ids in encoded["input_ids"])
         mapping = dict(zip(keys, lengths, strict=True))
         length_by_model[spec.key] = mapping
-        token_groups[spec.key] = {
-            "q" + str(i): key  # values are filled below
-            for i, key in enumerate(keys)
-        }
-        # Keep groups as explicit key lists in the result below.
-        token_groups[spec.key] = {
-            str((key[0], key[1])): (
-                "le_512"
-                if mapping[key] <= 512
-                else "513_2048"
-                if mapping[key] <= 2048
-                else "gt_2048"
-            )
-            for key in keys
-        }
 
     system_outcomes: dict[str, dict[tuple[str, int], QueryOutcome]] = {
         "bm25": baseline,
@@ -630,6 +649,58 @@ def main() -> int:
         repositories,
         corpora,
     )
+    aggregate_scopes: dict[str, Any] = {
+        "dense": {
+            str(setting): {
+                mode: {
+                    form: _metric_summary(
+                        {repo: dense[(setting, mode, form, repo)] for repo in repositories}
+                    )
+                    for form in FORMS
+                }
+                for mode in MODES
+            }
+            for setting in range(4)
+        },
+        "hybrid": {
+            str(setting): {
+                mode: {
+                    form: _metric_summary(
+                        {
+                            repo: hybrid_by_bm25[chosen_bm25[repo]][(setting, mode, form, repo)]
+                            for repo in repositories
+                        }
+                    )
+                    for form in FORMS
+                }
+                for mode in MODES
+            }
+            for setting in range(16)
+        },
+    }
+    descriptive_k60_d100 = []
+    for dense_index in range(4):
+        selected = next(
+            item
+            for item in hybrid_defs_final
+            if item.dense_index == dense_index and item.k == 60 and item.depth == 100
+        )
+        descriptive_k60_d100.append(
+            {
+                "dense_setting_index": dense_index,
+                "hybrid_setting_index": selected.index,
+                "k": 60,
+                "depth": 100,
+                "replay_title": _metric_summary(
+                    {
+                        repo: hybrid_by_bm25[chosen_bm25[repo]][
+                            (selected.index, "replay", "title", repo)
+                        ]
+                        for repo in repositories
+                    }
+                ),
+            }
+        )
 
     result: dict[str, Any] = {
         "protocol_sha256": hashlib.sha256(Path("eval/protocol-r2b.md").read_bytes()).hexdigest(),
@@ -693,6 +764,8 @@ def main() -> int:
         "final_hybrid_vs_bm25_60": final_vs_60_hybrid,
         "final_hybrid_vs_r0": final_vs_r0_hybrid,
         "analyses": analyses,
+        "aggregate_scopes": aggregate_scopes,
+        "fixed_hybrid_k60_depth100_descriptive": descriptive_k60_d100,
         "aggregates": {
             "dense": {
                 str(setting): {

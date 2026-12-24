@@ -81,6 +81,16 @@ class DenseRetriever:
         return True
 
     def readiness(self, repository: str) -> IndexReadiness:
+        cached = self._ready.get(repository)
+        if cached is not None:
+            return IndexReadiness(
+                repository=repository,
+                retriever=RetrieverName.DENSE,
+                status=IndexStatus.READY,
+                index_id=cached.index.index_key,
+                issue_count=cached.issue_count,
+            )
+
         def status(value: IndexStatus, issue_count: int | None = None) -> IndexReadiness:
             return IndexReadiness(
                 repository=repository,
@@ -157,12 +167,12 @@ class DenseRetriever:
         return projected
 
     def _ensure_ready(self, repository: str) -> _ReadyState:
+        cached = self._ready.get(repository)
+        if cached is not None:
+            return cached
         ready = self.readiness(repository)
         if ready.status is not IndexStatus.READY:
             raise RetrieverUnavailableError(ready)
-        state = self._ready.get(repository)
-        if state is not None:
-            return state
         config = self._config()
         index = load_dense_index(self.index_root, config)
         projection = self._snapshot_projection(repository)
