@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.engine import Engine
@@ -27,7 +27,6 @@ from issuesense.contracts import (
     ResolutionLabel,
 )
 from issuesense.evidence.rules import (
-    DISABLED_COMMENT_KINDS,
     RULES_VERSION,
     CommentAssessment,
     assess_comment,
@@ -73,7 +72,6 @@ class _IssueData:
     state: str
     state_reason: str | None
     url: str
-    closed_at: datetime | None
     repository: str
     state_row: IssueEvidenceState | None
 
@@ -175,7 +173,6 @@ class StoredEvidenceProvider:
                 Issue.state,
                 Issue.state_reason,
                 Issue.url,
-                Issue.closed_at,
                 Repository.owner,
                 Repository.name,
             )
@@ -199,8 +196,7 @@ class StoredEvidenceProvider:
                 state=row[3],
                 state_reason=row[4],
                 url=row[5],
-                closed_at=row[6],
-                repository=f"{row[7]}/{row[8]}",
+                repository=f"{row[6]}/{row[7]}",
                 state_row=states.get(int(row[0])),
             )
             for row in rows
@@ -251,7 +247,7 @@ class StoredEvidenceProvider:
                 comment_pull_requests[link.source_key].append(pull_request)
 
         comment_assessments: list[_CommentAssessment] = []
-        issue_closed_at = issue.closed_at or state.last_closed_at
+        issue_closed_at = state.last_closed_at
         for comment in sorted(comment_rows, key=lambda row: (row.created_at, row.node_id)):
             if comment.author_kind == "bot" or comment.is_minimized:
                 continue
@@ -291,7 +287,6 @@ class StoredEvidenceProvider:
                     mentioned_only_merged.append(pull_request)
 
         reopened_at = state.last_reopened_at
-        closed_time = issue.closed_at or state.last_closed_at
         qualifying_closing: list[PullRequest] = []
         for pull_request in closing_merged:
             if pull_request.merged_at is None:
@@ -303,12 +298,7 @@ class StoredEvidenceProvider:
                 and link.linked_at == state.last_closed_at
                 for link in links_by_pull_request.get(pull_request.node_id, [])
             )
-            completed_near_merge = (
-                issue.state_reason == "COMPLETED"
-                and closed_time is not None
-                and closed_time >= pull_request.merged_at - timedelta(days=1)
-            )
-            if last_event_names_it or completed_near_merge:
+            if last_event_names_it:
                 qualifying_closing.append(pull_request)
         closed_by_candidate = bool(issue.state == "CLOSED" and qualifying_closing)
 
@@ -502,7 +492,8 @@ class StoredEvidenceProvider:
             item
             for item in comment_assessments
             if item.assessment is not None
-            and item.assessment.kind in DISABLED_COMMENT_KINDS
+            and item.assessment.kind is not CommentKind.UNCLASSIFIED
+            and switched_comment_kind(item.assessment.kind) is CommentKind.UNCLASSIFIED
             and item not in unclassified_to_show
         ]
         unclassified_to_show.extend(switched_off_comments)

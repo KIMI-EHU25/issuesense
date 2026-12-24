@@ -137,6 +137,14 @@ def test_pull_request_in_another_repository(evidence_db: Engine) -> None:
         number=7,
     )
     seed_link(evidence_db, issue_id, pull_request_id)
+    seed_link(
+        evidence_db,
+        issue_id,
+        pull_request_id,
+        source="closed_event",
+        source_key="CE_other_repo",
+        linked_at=T2,
+    )
     evidence = _evidence(evidence_db, 1)
     assert ResolutionLabel.CLOSED_BY_MERGED_PR in evidence.labels
     assert evidence.items[0].pull_request is not None
@@ -310,6 +318,14 @@ def test_closing_reference_and_comment_name_the_same_pull_request(
     seed_state(evidence_db, issue_id, last_closed_at=T2)
     pull_request_id = seed_pull_request(evidence_db, "PR_same", number=30)
     seed_link(evidence_db, issue_id, pull_request_id)
+    seed_link(
+        evidence_db,
+        issue_id,
+        pull_request_id,
+        source="closed_event",
+        source_key="CE_same",
+        linked_at=T2,
+    )
     seed_link(
         evidence_db,
         issue_id,
@@ -780,7 +796,7 @@ def test_completed_close_more_than_one_day_before_merge_is_related(
     assert ResolutionLabel.RELATED_MERGED_PR in evidence.labels
 
 
-def test_completed_close_within_one_day_of_merge_is_closed_by(
+def test_completed_close_within_one_day_of_merge_without_naming_event_is_related(
     evidence_db: Engine,
 ) -> None:
     repository_id = seed_repository(evidence_db)
@@ -796,7 +812,8 @@ def test_completed_close_within_one_day_of_merge_is_closed_by(
     pull_request_id = seed_pull_request(evidence_db, "PR_same_day", number=30, merged_at=T4)
     seed_link(evidence_db, issue_id, pull_request_id)
     evidence = _evidence(evidence_db, 1)
-    assert ResolutionLabel.CLOSED_BY_MERGED_PR in evidence.labels
+    assert ResolutionLabel.CLOSED_BY_MERGED_PR not in evidence.labels
+    assert ResolutionLabel.RELATED_MERGED_PR in evidence.labels
 
 
 def test_last_closing_event_naming_pr_or_commit_is_closed_by(

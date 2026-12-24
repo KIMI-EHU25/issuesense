@@ -18,13 +18,14 @@ from issuesense.contracts import MAX_EXCERPT_CHARACTERS, AuthorRole, CommentKind
 RULES_VERSION = "1.2"
 
 # The audit policy agreed before the 1.2 audit: a comment kind that fails the
-# 90% precision gate is switched off for the Beta.  Switched-off comments are
-# still shown as unclassified source links but contribute no resolution label.
+# 90% precision gate, or would show a wrong "fixed" statement, is switched off
+# for the Beta.  Switched-off comments are still shown as unclassified source
+# links but contribute no resolution label.
 DISABLED_COMMENT_KINDS: frozenset[CommentKind] = frozenset(
     {
         CommentKind.FIX_REFERENCE,
         CommentKind.WORKAROUND,
-        CommentKind.DECLINED,
+        CommentKind.EXPLANATION,
     }
 )
 

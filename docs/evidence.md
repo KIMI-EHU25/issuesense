@@ -103,16 +103,16 @@ Comment kinds, in priority order:
 `DISABLED_COMMENT_KINDS` in `rules.py` is the one Beta switch: a comment kind
 whose audited precision is below 90% (unclear cases excluded) is listed
 there, and its comments become unclassified source links with no label. The
-current Beta value also removes `fix_reference` (so no unverified "fixed"
-statement is shown as a team label) and `workaround` (needed to keep the
-remaining audited labels above the overall target). Their comments remain
-visible as unclassified source links.
+current Beta value is `fix_reference`, `workaround` and `explanation`.
+`fix_reference` is off because one audited comment would have made a wrong
+"fixed" statement; `workaround` and `explanation` are below the 90% gate.
+`declined` remains on. The disabled comments remain visible as unclassified
+source links.
 
 ## Labels: what each one says and does not say
 
 * `closed_by_merged_pr`: the issue is closed, a closing PR is merged, the last
-  closing event names that PR or its commit (or the issue was closed as
-  completed within one day before the merge), and it was not reopened or
+  closing event names that PR or its commit, and it was not reopened or
   contradicted after the merge. It does not mean the PR actually fixes the
   reported problem or proves the cause.
 * `related_merged_pr`: a merged closing PR that does not meet the
