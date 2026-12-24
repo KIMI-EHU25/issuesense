@@ -143,3 +143,21 @@ ordered dense index, k, depth (k 20 then 60; depth 50 then 100). Tests live in
   only for file-score gaps below `0.000002` (those cases are listed separately).
 - Dense and hybrid retrieval are not enabled in the product until the R2b
   shipping gate is passed.
+
+## Frozen R2b settings and local gate result
+
+- R2a1 BM25 remains setting **60**.
+- Final dense setting **1** (granite, 2048). Both repositories selected dense 1
+  on the other repository, so the cross-scored dense result is the same.
+- Final hybrid setting **13** (dense 3/gte-2048, k=20, depth=100, BM25=60).
+  The cross-scored hybrid selections were setting 11 on ruff (the uv choice)
+  and setting 13 on uv (the ruff choice).
+- Main cross-scored Replay/title Hit@5: dense **0.4533** vs BM25 **0.4009**
+  (+0.0524, 95% CI [0.0045, 0.0989]); hybrid **0.4670** vs **0.4009**
+  (+0.0661, 95% CI [0.0268, 0.1040]).
+- The local shipping check passes all five conditions for dense. Hybrid passes
+  the retrieval, speed and rebuild conditions but fails the all-mode long-error
+  condition (Snapshot top-5 hit count 11 versus BM25 14; limit 12; Replay 12
+  passes). The conservative all-mode reading therefore selects **dense**.
+  The detailed report records the Replay-only reading as an explicit caveat
+  for Manager adjudication.

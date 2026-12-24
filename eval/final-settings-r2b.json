@@ -1,0 +1,27 @@
+{
+  "bm25": {
+    "config_hash": "543ce79cca2aada6b5f53a4085f9bd1f2ab575cc4b2ee6b41ee36f1319907fda",
+    "setting": {
+      "b": 0.75,
+      "index_mode": "title_body",
+      "k1": 1.6,
+      "method": "lucene",
+      "schema": "r2a-bm25-v1",
+      "title_weight": 4,
+      "tokenizer": "B2"
+    },
+    "setting_index": 60
+  },
+  "dense": {
+    "index_key": "10ff28ac2f316a0117fce04814412b3d257eae99881f0a51f62c806c3bd52389",
+    "setting_index": 1
+  },
+  "hybrid": {
+    "bm25_setting_index": 60,
+    "config_hash": "7b507b507c31d18a5e468fdd5c3eb6c79c71ce645adf34313f2772ddd1468abd",
+    "dense_index": 3,
+    "depth": 100,
+    "index": 13,
+    "k": 20
+  }
+}

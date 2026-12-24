@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 from sqlalchemy import insert, text
 from sqlalchemy.engine import Engine
@@ -63,7 +65,7 @@ def test_pgvector_cosine_matches_file_scores_and_ordered_candidates(clean_db: En
                 )
             ],
         )
-        rows = connection.execute(
+        rows: Any = connection.execute(
             text(
                 "SELECT i.number, 1.0 - (e.embedding <=> CAST(:q AS vector)) "
                 "FROM issue_embedding e JOIN issue i ON i.id = e.issue_id "

@@ -14,7 +14,7 @@ from issuesense.config import load_settings
 from issuesense.db import make_engine
 from issuesense.embeddings.index import DenseIndex, dense_index_config, load_dense_index
 from issuesense.embeddings.registry import DENSE_SETTINGS, MODEL_SPECS
-from issuesense.embeddings.texts import creation_query_text, text_digest
+from issuesense.embeddings.texts import creation_query_text
 from issuesense.evaluation.corpus import load_corpus
 from issuesense.evaluation.dataset import load_dataset
 from issuesense.evaluation.r2b import candidate_dense_documents
@@ -25,7 +25,7 @@ INDEX_ROOT = Path("data/embeddings")
 def _file_scores(
     index: DenseIndex, query_text: str, docs: Sequence[str | None], numbers: Sequence[int]
 ) -> tuple[np.ndarray, np.ndarray, list[int]]:
-    qrow = index.row_for_text(text_digest(query_text))
+    qrow = index.row_for_text(query_text)
     if qrow is None:
         raise RuntimeError("query text has no dense vector")
     rows = {digest: row for row, digest in enumerate(index.text_digests)}
@@ -122,7 +122,7 @@ def main() -> int:
                         if form not in query.eligible_forms:
                             continue
                         qtext = creation_query_text(issue, form)
-                        qrow = index.row_for_text(text_digest(qtext))
+                        qrow = index.row_for_text(qtext)
                         if qrow is None:
                             continue
                         vector_literal = (
@@ -142,6 +142,16 @@ def main() -> int:
                         file_top = [int(file_numbers[i]) for i in file_order[:100]]
                         file_rank = {
                             int(file_numbers[i]): rank for rank, i in enumerate(file_order, start=1)
+                        }
+                        file_rank_full = {
+                            int(file_numbers[i]): rank
+                            for rank, i in enumerate(
+                                np.lexsort((file_numbers, -np.round(file_scores, 6)))
+                            )
+                        }
+                        file_score_by_number = {
+                            int(number): float(score)
+                            for number, score in zip(file_numbers, file_scores, strict=True)
                         }
                         pg_rows = _pg_top(
                             session,
@@ -183,16 +193,18 @@ def main() -> int:
                                     )
                         totals["queries"] += 1
                         if pg_top != file_top:
-                            # Every order difference must be between a pair whose
-                            # file scores differ by <0.000002.
+                            # Every order difference (including a top-100 boundary
+                            # swap) must be between a pair whose file scores differ
+                            # by <0.000002.
                             pairs = []
                             positions_pg = {number: i for i, number in enumerate(pg_top)}
-                            for i, a in enumerate(file_top):
-                                for b in file_top[i + 1 :]:
-                                    if positions_pg.get(a, a) > positions_pg.get(b, b):
-                                        ia = int(np.flatnonzero(file_numbers == a)[0])
-                                        ib = int(np.flatnonzero(file_numbers == b)[0])
-                                        gap = abs(float(file_scores[ia] - file_scores[ib]))
+                            union = sorted(
+                                set(file_top) | set(pg_top), key=file_rank_full.__getitem__
+                            )
+                            for i, a in enumerate(union):
+                                for b in union[i + 1 :]:
+                                    if positions_pg.get(a, 10**6) > positions_pg.get(b, 10**6):
+                                        gap = abs(file_score_by_number[a] - file_score_by_number[b])
                                         pairs.append({"a": a, "b": b, "file_gap": gap})
                             if pairs and max(float(pair["file_gap"]) for pair in pairs) < 0.000002:
                                 totals["order_differences_within_tolerance"] += 1
@@ -202,6 +214,7 @@ def main() -> int:
                                         "repository": repo,
                                         "number": query.number,
                                         "form": form,
+                                        "same_top100_set": set(pg_top) == set(file_top),
                                         "pairs": pairs[:10],
                                     }
                                 )
@@ -237,7 +250,8 @@ def main() -> int:
         "order_differences_within_tolerance": totals["order_differences_within_tolerance"],
         "near_tie_order_cases": near_cases,
         "violations": violations,
-        "passed": not violations and max_abs_similarity <= 0.000001,
+        "passed": (not violations and max_abs_similarity <= 0.000001 and totals["queries"] > 0),
+        "coverage_guard": "queries_compared > 0",
     }
     Path("runs/r2b/pgvector-check.json").write_text(
         json.dumps(result, indent=2, sort_keys=True) + "\n"

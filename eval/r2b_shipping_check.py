@@ -146,6 +146,14 @@ def main() -> int:
         "gains": gains,
         "winner": winner,
         "decision": decision,
+        "condition_4_mode_policy": (
+            "requires both Replay and Snapshot to meet the top-5 count threshold "
+            "(the long-error result reports both modes per protocol D9)"
+        ),
+        "duplicate_configurations": [
+            "dense_main_panel equals final_dense_vs_bm25_60 (same dense setting 1 and BM25 60)",
+            "fixed_hybrid_vs_cross_bm25 equals fixed_hybrid_vs_bm25_60 (both repos chose BM25 60)",
+        ],
     }
     Path("runs/r2b/shipping-check.json").write_text(
         json.dumps(output, indent=2, sort_keys=True) + "\n"
@@ -154,10 +162,7 @@ def main() -> int:
         print(f"\n== {system} ==")
         for item in checks[system]:
             value = json.dumps(item["value"], sort_keys=True)
-            print(
-                f"cond {item['condition']} {item['verdict']}: "
-                f"{item['name']} value={value}"
-            )
+            print(f"cond {item['condition']} {item['verdict']}: {item['name']} value={value}")
         print("overall", "PASS" if passed[system] else "FAIL")
     print("\nDECISION", winner, "-", decision)
     return 0 if winner != "bm25" else 1

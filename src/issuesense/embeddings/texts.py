@@ -155,7 +155,7 @@ def all_r2b_texts(
     dataset: EvaluationDataset,
     corpora: dict[str, RepositoryCorpus],
 ) -> dict[str, str]:
-    """The 33,391-text digest map used by the dense vector build/replay."""
+    """The 33,424-text digest map used by the dense vector build/replay."""
 
     document_texts = all_document_texts(corpora.values())
     query_texts = all_query_texts(dataset, corpora).values()

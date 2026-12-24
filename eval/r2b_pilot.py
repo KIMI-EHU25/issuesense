@@ -280,7 +280,7 @@ def main() -> int:
         query_keys=query_keys,
     )
 
-    # Expected full time using the full 33,391-text set and measured MPS rates.
+    # Expected full time using the full 33,424-text set and measured MPS rates.
     full_counts = group_counts(lengths_all)
     expected: dict[str, object] = {"counts": full_counts}
     for budget in (512, 2048):
