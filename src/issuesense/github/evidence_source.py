@@ -6,7 +6,11 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-from issuesense.errors import GitHubSchemaError, GraphQLResponseError
+from issuesense.errors import (
+    GitHubSchemaError,
+    GraphQLResponseError,
+    RepositoryNotFoundError,
+)
 from issuesense.github.evidence_models import (
     Page,
     PageInfo,
@@ -314,7 +318,7 @@ class GraphQLEvidenceSource:
         query = evidence_pr_lookup_query(aliases)
         try:
             data = self._client.execute(query, {"owner": owner, "name": name})
-        except GraphQLResponseError:
+        except (GraphQLResponseError, RepositoryNotFoundError):
             if len(numbers) == 1:
                 return {(repository, numbers[0]): None}
             middle = len(numbers) // 2
