@@ -18,6 +18,7 @@ from issuesense.embeddings.registry import DENSE_SETTINGS, MODEL_SPECS
 from issuesense.embeddings.texts import snapshot_document_text, text_digest
 from issuesense.evaluation.corpus import load_corpus
 from issuesense.evaluation.dataset import load_dataset
+from issuesense.evaluation.search import content_fingerprint_repository
 from issuesense.models import EmbeddingIndex, Issue, IssueEmbedding, Repository
 
 INDEX_ROOT = Path("data/embeddings")
@@ -82,7 +83,9 @@ def main() -> int:
                         index_key=index.index_key,
                         config=index.config,
                         dimensions=int(index.config["dimensions"]),
-                        content_fingerprint=dataset.repositories[repository].fingerprint,
+                        content_fingerprint=content_fingerprint_repository(
+                            engine, repository
+                        ).fingerprint,
                         issue_count=0,
                         status="building",
                     )
@@ -92,9 +95,9 @@ def main() -> int:
                     embedding_index = existing
                     embedding_index.config = index.config
                     embedding_index.dimensions = int(index.config["dimensions"])
-                    embedding_index.content_fingerprint = dataset.repositories[
-                        repository
-                    ].fingerprint
+                    embedding_index.content_fingerprint = content_fingerprint_repository(
+                        engine, repository
+                    ).fingerprint
                     embedding_index.status = "building"
                     embedding_index.issue_count = 0
                 session.execute(

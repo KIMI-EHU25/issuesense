@@ -31,6 +31,7 @@ from issuesense.evaluation.scoring import (
     query_text,
 )
 from issuesense.evaluation.tokenizer import cached_tokens
+from issuesense.retrieval.hybrid import rrf_fuse as rrf_fuse
 
 
 def _timeline(issue: IssueRecord) -> tuple[tuple[datetime, ...], tuple[str | None, ...]]:
@@ -270,23 +271,6 @@ def bm25_top_lists(
                         int(number) for number, _score in ranked
                     )
     return result
-
-
-def rrf_fuse(
-    bm25_numbers: Sequence[int],
-    dense_numbers: Sequence[int],
-    *,
-    k: int,
-    depth: int,
-) -> list[int]:
-    """Reciprocal Rank Fusion on two already-ranked lists."""
-
-    scores: dict[int, float] = {}
-    for rank, number in enumerate(bm25_numbers[:depth], start=1):
-        scores[int(number)] = scores.get(int(number), 0.0) + 1.0 / (k + rank)
-    for rank, number in enumerate(dense_numbers[:depth], start=1):
-        scores[int(number)] = scores.get(int(number), 0.0) + 1.0 / (k + rank)
-    return sorted(scores, key=lambda number: (-scores[number], number))
 
 
 @dataclass(frozen=True)

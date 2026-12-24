@@ -1,9 +1,10 @@
 # Retrieval
 
-IssueSense's R2b retrieval layer adds dense and hybrid retrieval beside the
-existing BM25 index. It is an evaluation/harness change first: the product
-search path is unchanged until the R2b shipping decision. The frozen
-experimental rules are in [`eval/protocol-r2b.md`](../eval/protocol-r2b.md).
+IssueSense's R2b evaluation added dense and hybrid retrieval beside the
+existing BM25 index; R2c makes the dense path ready for product use with
+current-text indices and `python -m issuesense.embeddings` commands. The
+frozen R2b evaluation rules remain in
+[`eval/protocol-r2b.md`](../eval/protocol-r2b.md).
 
 ## Texts and vectors
 
@@ -64,6 +65,26 @@ empty query returns no results. Snapshot retrieval uses current issue text and
 the issue must exist at the query's creation time. Replay uses the text state
 that was valid strictly before that time (and is used only by evaluation).
 
+## Product dense indices
+
+`python -m issuesense.embeddings build REPOSITORY` builds the frozen final
+dense setting (1, granite-2048) from the current issue `title`/`body` only —
+no history — into
+`data/embeddings-product/<owner>__<name>/<index_key>/`. It also writes the
+`embedding_index` row and one `issue_embedding` row per non-empty current
+issue. The stored `content_fingerprint` is the same
+`issue-number-content-digest-v1` fingerprint as the BM25 index (no
+`last_seen_at`). A repeat build reuses vectors by text digest and embeds only
+new/changed texts; deleted or changed digests are absent from the new
+manifest and their `issue_embedding` rows are replaced. Partial `parts/` plus
+`BUILDING.json` make an interrupted build resumable, and the DB row is
+`building` until the manifest and issue rows are complete. Progress output
+contains counts only, never issue text.
+
+The R2b evaluation indices live in `data/embeddings/<index_key>/` and are not
+the product indices. Pass an explicit `index_root` to use a non-default
+location.
+
 ## Hybrid
 
 Hybrid is reciprocal-rank fusion:
@@ -73,9 +94,11 @@ score(issue) = sum over lists containing it of 1 / (k + rank)
 ```
 
 with `k` in `{20, 60}` and list depth in `{50, 100}`. BM25 contributes only
-issues with a positive BM25 score. Missing from a list adds zero. Ties go to the
-lower issue number. R2b evaluates all 16 combinations per dense setting; the
-frozen final choice is in `eval/final-settings-r2b.json`.
+issues with a positive BM25 score. Missing from a list adds zero. Ranks are
+1-based and sums are rounded to 12 decimal places before sorting, so equal
+sums tie to the lower issue number; evaluation and `HybridRetriever` use the
+same `rrf_fuse` function. R2b evaluates all 16 combinations per dense
+setting; the frozen final choice is in `eval/final-settings-r2b.json`.
 
 ## Retriever contract
 
@@ -88,24 +111,53 @@ from issuesense.embeddings.registry import DENSE_SETTINGS
 from issuesense.retrieval.dense import DenseRetriever
 from issuesense.retrieval.hybrid import HybridRetriever
 
-dense = DenseRetriever(engine, DENSE_SETTINGS[dense_index], device="mps")
-ready = dense.readiness("astral-sh/ruff")
-# IndexReadiness.status is ready / model_missing / missing / loading / incompatible
+dense = DenseRetriever(engine, DENSE_SETTINGS[1])
+ready = dense.wait_until_ready("astral-sh/ruff")
+# status is ready / model_missing / missing / loading / incompatible
 result = dense.search("astral-sh/ruff", query_text, limit=10)
 ```
 
 `DenseRetriever.readiness` reports `model_missing` when the pinned files fail
 verification, `missing` when no index/registration exists, `loading` while the
-BUILDING marker is present, and `incompatible` for a malformed manifest, wrong
-config/dimensions, stale repository fingerprint, wrong issue count or missing
-vectors. A search raises `RetrieverUnavailableError` rather than answering from
-an unfit index. Readiness is cached once loaded. `HybridRetriever` only answers
-when both component retrievers are ready and returns RRF ranks with
-`RetrieverName.HYBRID`. Component output is requested at the configured depth.
-The contract `RetrievalResult` contains issue references/ranks and index ids,
-not document text.
+BUILDING marker is present or the background worker is loading, and
+`incompatible` for a malformed manifest, wrong config/dimensions, stale
+content fingerprint, wrong issue count or missing vectors. The first
+readiness starts loading in a background thread and returns `loading`; BM25
+can answer through `DefaultSearchService` meanwhile. `wait_until_ready` polls
+until loading ends. Once ready, each readiness/search call makes one
+content-fingerprint query and checks the manifest/vector stat signature, so a
+changed database or index invalidates the cached state without a restart. A
+search raises `RetrieverUnavailableError` rather than answering from an unfit
+index. `device` accepts `auto` (default), `mps` or `cpu`, and
+`ISSUESENSE_DENSE_DEVICE=cpu` can force CPU without changing code.
+`HybridRetriever` only answers when both component retrievers are ready and
+returns RRF ranks with `RetrieverName.HYBRID`. Component output is requested
+at the configured depth. The contract `RetrievalResult` contains issue
+references/ranks and index ids, not document text.
 
 ## Commands
+
+User commands (run from the repository root):
+
+```bash
+# download and verify the one pinned granite model revision (asks first; --yes skips)
+uv run python -m issuesense.embeddings download
+
+# build current-text product vectors for one repository; re-run after an update
+uv run python -m issuesense.embeddings build astral-sh/uv
+
+# show model and per-repository product index status
+uv run python -m issuesense.embeddings status
+```
+
+`download` uses resumable HTTP range downloads into `.part` files, checks
+size and SHA-256, rejects a bad file, and writes/merges `SHA256SUMS`. It never
+downloads the gte model. `build` uses the frozen final dense setting and
+supports `--device cpu|mps|auto`, `--batch-size`, `--index-root`; progress
+prints counts only. `status` checks the model, content fingerprint, DB row
+and index files without loading the model.
+
+Evaluation commands:
 
 ```bash
 # build the four indices (one model at a time; resumable)
@@ -141,7 +193,8 @@ ordered dense index, k, depth (k 20 then 60; depth 50 then 100). Tests live in
   time, so it ranks all current issues. The evaluation-only Snapshot candidate
   filter (created strictly before the query issue) is applied by the evaluator,
   not by this production-facing search interface.
-- A content change requires a new index under its new config/content check.
+- A content change invalidates the cached dense state (content fingerprint);
+  rerun `build` to re-embed only new/changed texts and refresh the index.
 - The PG mirror is optional for the R2b benchmark. pgvector is exact `<=>`
   cosine. Scores are compared before rounding within `0.000001`; order may differ
   only for file-score gaps below `0.000002` (those cases are listed separately).

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from issuesense.contracts import (
@@ -18,6 +19,28 @@ from issuesense.contracts import (
 
 def _rrf_index_id(first: str, second: str, *, k: int, depth: int) -> str:
     return f"hybrid:{first}:{second}:k{k}:d{depth}"
+
+
+def rrf_fuse(
+    bm25_numbers: Sequence[int],
+    dense_numbers: Sequence[int],
+    *,
+    k: int,
+    depth: int,
+) -> list[int]:
+    """Reciprocal-rank fusion on two ranked lists, shared with evaluation.
+
+    Ranks are 1-based.  Equal sums are ties after rounding to 12 decimal
+    places; ties go to the lower issue number.  A rank beyond ``depth`` adds
+    nothing and a number missing from one list still gets the other term.
+    """
+
+    scores: dict[int, float] = {}
+    for rank, number in enumerate(bm25_numbers[:depth], start=1):
+        scores[int(number)] = scores.get(int(number), 0.0) + 1.0 / (k + rank)
+    for rank, number in enumerate(dense_numbers[:depth], start=1):
+        scores[int(number)] = scores.get(int(number), 0.0) + 1.0 / (k + rank)
+    return sorted(scores, key=lambda number: (-round(scores[number], 12), number))
 
 
 @dataclass(frozen=True)
@@ -67,13 +90,13 @@ class HybridRetriever:
         bm25_result = self.bm25.search(repository, query, limit=self.depth)
         dense_items = {item.issue.number: item for item in dense_result.items}
         bm25_items = {item.issue.number: item for item in bm25_result.items}
-        scores: dict[int, float] = {}
-        for number, item in dense_items.items():
-            # Retriever items carry their own rank; trust the returned rank.
-            scores[number] = scores.get(number, 0.0) + 1.0 / (self.k + item.rank)
-        for number, item in bm25_items.items():
-            scores[number] = scores.get(number, 0.0) + 1.0 / (self.k + item.rank)
-        ordered_numbers = sorted(scores, key=lambda number: (-scores[number], number))[:limit]
+        dense_numbers = [
+            number for number, _item in sorted(dense_items.items(), key=lambda pair: pair[1].rank)
+        ]
+        bm25_numbers = [
+            number for number, _item in sorted(bm25_items.items(), key=lambda pair: pair[1].rank)
+        ]
+        ordered_numbers = rrf_fuse(bm25_numbers, dense_numbers, k=self.k, depth=self.depth)[:limit]
         items: list[RankedIssue] = []
         for rank, number in enumerate(ordered_numbers, start=1):
             ref: IssueRef | None = None

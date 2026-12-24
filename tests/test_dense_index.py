@@ -205,3 +205,26 @@ def test_d8_choices_use_only_other_labels_and_wrong_mix_differs() -> None:
     assert cross_select(dense)["ruff"] == 0
     assert cross_select(hybrid)["ruff"] == 0
     assert hybrid_choices[before[1]["uv"]] == {"dense": 1, "k": 60, "depth": 100}
+
+
+def test_rrf_equal_sums_are_a_tie_after_12_decimal_rounding() -> None:
+    # Two distinct rank pairs both sum to exactly 13/210, but the two float
+    # sums differ in the last bits.  Rounding to 12 decimals makes them a tie;
+    # the lower issue number must then win (20 before 30).
+    bm25 = [1000 + index for index in range(50)]
+    dense = [2000 + index for index in range(50)]
+    bm25[0] = 20
+    bm25[9] = 30
+    dense[49] = 20
+    dense[14] = 30
+    assert rrf_fuse(bm25, dense, k=20, depth=100)[:2] == [20, 30]
+
+
+def test_rrf_ranks_are_one_based() -> None:
+    # With 1-based ranks both sums are exactly 1/12, so 20 beats 30 on the
+    # number tie.  Starting ranks at zero gives 30 the larger weight instead.
+    fill = [100, 101, 102, 103, 104, 105, 106, 107]
+    dense = [30, fill[0], fill[1], 20, fill[2], fill[3], fill[4], fill[5]]
+    bm25 = [fill[0], fill[1], fill[2], 20, fill[3], fill[4], fill[5], 30]
+    order = rrf_fuse(bm25, dense, k=20, depth=100)
+    assert order.index(20) < order.index(30)

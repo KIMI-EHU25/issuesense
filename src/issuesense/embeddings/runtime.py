@@ -64,7 +64,33 @@ class ModelRuntime:
         return np.concatenate(outputs, axis=0).astype(np.float32, copy=False)
 
 
-def load_runtime(spec: ModelSpec, *, device: str = "mps") -> ModelRuntime:
+def _mps_available() -> bool:
+    """Return whether this machine has a usable Mac MPS device."""
+
+    try:
+        import torch
+    except Exception:
+        return False
+    return bool(torch.backends.mps.is_available())
+
+
+def resolve_device(requested: str | None = None) -> str:
+    """Resolve ``auto``/``None`` to mps or cpu; an explicit choice wins."""
+
+    choice = requested
+    if choice is None:
+        choice = os.environ.get("ISSUESENSE_DENSE_DEVICE", "").strip() or None
+    if choice is None or choice.lower() == "auto":
+        return "mps" if _mps_available() else "cpu"
+    choice = choice.lower()
+    if choice not in {"cpu", "mps"}:
+        raise IssueSenseError("dense device must be auto, cpu or mps")
+    if choice == "mps" and not _mps_available():
+        raise IssueSenseError("MPS was requested but is not available")
+    return choice
+
+
+def load_runtime(spec: ModelSpec, *, device: str | None = None) -> ModelRuntime:
     """Verify local files, then load the tokenizer/model offline with no remote code."""
 
     import torch
@@ -74,8 +100,7 @@ def load_runtime(spec: ModelSpec, *, device: str = "mps") -> ModelRuntime:
     verify_model_files(get_models_dir(), spec)
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
     os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-    if device == "mps" and not torch.backends.mps.is_available():
-        raise IssueSenseError("MPS was requested but is not available")
+    device = resolve_device(device)
     model_dir = get_models_dir() / spec.folder
     tokenizer = AutoTokenizer.from_pretrained(
         str(model_dir), local_files_only=True, trust_remote_code=False
@@ -99,4 +124,4 @@ def load_runtime(spec: ModelSpec, *, device: str = "mps") -> ModelRuntime:
 
 
 def get_device(name: str) -> str:
-    return name
+    return resolve_device(name)

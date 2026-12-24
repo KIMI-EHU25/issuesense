@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import numpy as np
+import pytest
 
 from issuesense.embeddings.index import DenseIndex
 from issuesense.embeddings.texts import all_r2b_texts, document_text, text_digest
@@ -194,3 +195,39 @@ def test_empty_query_returns_no_results_and_counts_as_a_miss() -> None:
     assert empty.top10 == ()
     assert empty.first_correct_rank is None
     assert empty.direct_target_rank is None
+
+
+def test_dense_rounds_scores_to_six_decimals_before_ranking() -> None:
+    corpus, dataset = _fixture()
+    index = _index(dataset, corpus)
+    # All three candidate scores are 0.123456 after rounding.  On exact raw
+    # scores issue 2 (and the equal-text issue 5) beat issue 1; on the rounded
+    # tie lower issue number 1 must come first.
+    query_row = index.row_for_text("gamma")
+    assert query_row is not None
+    index.vectors[query_row] = np.asarray([1.0, 0.0], dtype=np.float32)
+    for text, score in (
+        ("alpha\none", 0.1234561),
+        ("beta\ntwo", 0.1234564),
+    ):
+        row = index.row_for_text(text)
+        assert row is not None
+        index.vectors[row] = np.asarray([score, np.sqrt(1.0 - score * score)], dtype=np.float32)
+    outcomes, _tops = dense_outcomes({REPO: corpus}, dataset, {0: index})
+    replay = outcomes[(0, "replay", "title", REPO)][0]
+    assert replay.top10 == (1, 2, 5)
+
+
+def test_dense_refuses_a_required_text_without_a_vector() -> None:
+    corpus, dataset = _fixture()
+    index = _index(dataset, corpus)
+    missing = text_digest(document_text("alpha", "one"))
+    keep = [i for i, digest in enumerate(index.text_digests) if digest != missing]
+    incomplete = DenseIndex(
+        config=index.config,
+        index_key=index.index_key,
+        text_digests=tuple(index.text_digests[i] for i in keep),
+        vectors=index.vectors[keep],
+    )
+    with pytest.raises(KeyError, match="required dense text"):
+        dense_outcomes({REPO: corpus}, dataset, {0: incomplete})

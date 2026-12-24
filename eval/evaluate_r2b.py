@@ -482,7 +482,7 @@ def _analysis_helpers(
     }
 
 
-def main() -> int:
+def main(output: Path = Path("runs/r2b"), *, write_final_settings: bool = True) -> int:
     dataset = load_dataset(Path("eval/datasets/dev-v1.json"))
     engine = make_engine(load_settings().evaluation_database_url)
     repositories = sorted(dataset.repositories)
@@ -844,7 +844,6 @@ def main() -> int:
 
     # Dump deterministic files.  Objects with tuple keys are converted through
     # plain list-keyed representations below.
-    output = Path("runs/r2b")
     output.mkdir(parents=True, exist_ok=True)
     final_settings_payload = {
         "bm25": json.loads(Path("eval/final-setting-r2a1.json").read_text()),
@@ -857,9 +856,10 @@ def main() -> int:
             "bm25_setting_index": FINAL_BM25,
         },
     }
-    Path("eval/final-settings-r2b.json").write_text(
-        json.dumps(final_settings_payload, indent=2, sort_keys=True) + "\n"
-    )
+    if write_final_settings:
+        Path("eval/final-settings-r2b.json").write_text(
+            json.dumps(final_settings_payload, indent=2, sort_keys=True) + "\n"
+        )
     (output / "results.json").write_text(
         json.dumps(_jsonable(result), indent=2, sort_keys=True) + "\n"
     )
@@ -892,4 +892,12 @@ def _jsonable(value: Any) -> Any:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output-dir", type=Path, default=Path("runs/r2b"))
+    parser.add_argument(
+        "--write-final-settings", action=argparse.BooleanOptionalAction, default=True
+    )
+    args = parser.parse_args()
+    raise SystemExit(main(output=args.output_dir, write_final_settings=args.write_final_settings))

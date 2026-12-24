@@ -134,7 +134,7 @@ def main() -> int:
             device=args.device,
         )
         for repo in repositories:
-            retriever._ensure_ready(repo)  # pre-load index, runtime and projections
+            retriever.wait_until_ready(repo)  # pre-load index, runtime and projections
         dense_load[index] = {"total_seconds": time.perf_counter() - t}
         cache[index] = retriever
     # Build per-repository adapters for the hybrid too (the readiness/search

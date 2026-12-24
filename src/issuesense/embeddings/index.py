@@ -207,6 +207,7 @@ def build_dense_index(
     precomputed: DenseIndex | None = None,
     precomputed_digests: set[str] | None = None,
     sort_key: Callable[[str], int] | None = None,
+    allow_changed_texts: bool = False,
 ) -> DenseIndex:
     """Build/resume an index. ``texts`` maps digest -> text, never persisted."""
 
@@ -219,9 +220,10 @@ def build_dense_index(
     dimensions = int(config["dimensions"])
     if (directory / MANIFEST_NAME).is_file():
         existing = load_dense_index(index_root, config)
-        if set(existing.text_digests) != set(texts):
+        if set(existing.text_digests) == set(texts):
+            return existing
+        if not allow_changed_texts:
             raise DenseIndexError("existing dense index covers different texts")
-        return existing
 
     directory.mkdir(parents=True, exist_ok=True)
     (directory / PARTS_DIR).mkdir(exist_ok=True)
