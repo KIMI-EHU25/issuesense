@@ -38,11 +38,11 @@ class Tokenizer:
             word = word.strip(".-")
             if not word:
                 continue
-            tokens.append(_STEMMER.stemWord(word.lower()))
+            tokens.append(_stem(word.lower()))
             if self.version == "B" and not _VERSION_RE.fullmatch(word):
                 parts = _IDENTIFIER_PART_RE.findall(word)
                 if len(parts) > 1:
-                    tokens.extend(_STEMMER.stemWord(part.lower()) for part in parts)
+                    tokens.extend(_stem(part.lower()) for part in parts)
         return tokens
 
     def clean(self, text: str | None) -> str:
@@ -52,6 +52,11 @@ class Tokenizer:
 
 # PyStemmer exposes one English stemmer; its stemWord call is deterministic.
 _STEMMER = Stemmer.Stemmer("english")
+
+
+@cache
+def _stem(lowered_word: str) -> str:
+    return str(_STEMMER.stemWord(lowered_word))
 
 
 def tokenizer(version: str) -> Tokenizer:

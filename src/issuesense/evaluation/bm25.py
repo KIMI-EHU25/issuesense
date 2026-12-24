@@ -7,6 +7,7 @@ import json
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 import bm25s  # type: ignore[import-untyped]
@@ -37,7 +38,7 @@ class BM25Setting:
             "b": self.b,
         }
 
-    @property
+    @cached_property
     def config_hash(self) -> str:
         encoded = json.dumps(self.as_dict(), sort_keys=True, separators=(",", ":")).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()

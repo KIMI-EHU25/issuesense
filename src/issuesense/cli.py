@@ -176,7 +176,7 @@ def _run_evaluate(dataset_path: str, output_dir: str) -> int:
     dataset = load_dataset(Path(dataset_path))
     engine = make_engine(settings.database_url)
     try:
-        result = run_evaluation(engine, dataset, Path(output_dir))
+        result = run_evaluation(engine, dataset, Path(output_dir), workers=4)
     finally:
         engine.dispose()
     selection = result["selection"]
