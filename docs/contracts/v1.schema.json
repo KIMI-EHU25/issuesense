@@ -1,0 +1,945 @@
+{
+  "$defs": {
+    "AuthorRole": {
+      "enum": [
+        "owner",
+        "member",
+        "collaborator",
+        "contributor",
+        "other",
+        "bot",
+        "unknown"
+      ],
+      "title": "AuthorRole",
+      "type": "string"
+    },
+    "ChangedFileRef": {
+      "additionalProperties": false,
+      "properties": {
+        "additions": {
+          "minimum": 0,
+          "title": "Additions",
+          "type": "integer"
+        },
+        "change_type": {
+          "title": "Change Type",
+          "type": "string"
+        },
+        "deletions": {
+          "minimum": 0,
+          "title": "Deletions",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "change_type",
+        "additions",
+        "deletions"
+      ],
+      "title": "ChangedFileRef",
+      "type": "object"
+    },
+    "CommentEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "author_role": {
+          "$ref": "#/$defs/AuthorRole"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "excerpt": {
+          "maxLength": 400,
+          "title": "Excerpt",
+          "type": "string"
+        },
+        "excerpt_truncated": {
+          "default": false,
+          "title": "Excerpt Truncated",
+          "type": "boolean"
+        },
+        "is_issue_author": {
+          "title": "Is Issue Author",
+          "type": "boolean"
+        },
+        "kind": {
+          "$ref": "#/$defs/CommentKind"
+        },
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        },
+        "referenced_pull_requests": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Referenced Pull Requests",
+          "type": "array"
+        }
+      },
+      "required": [
+        "node_id",
+        "kind",
+        "author_role",
+        "is_issue_author",
+        "created_at",
+        "excerpt"
+      ],
+      "title": "CommentEvidence",
+      "type": "object"
+    },
+    "CommentKind": {
+      "enum": [
+        "workaround",
+        "explanation",
+        "declined",
+        "fix_reference",
+        "unclassified"
+      ],
+      "title": "CommentKind",
+      "type": "string"
+    },
+    "DuplicateEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Number"
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Repository"
+        }
+      },
+      "title": "DuplicateEvidence",
+      "type": "object"
+    },
+    "ErrorCode": {
+      "enum": [
+        "invalid_request",
+        "empty_query",
+        "query_too_long",
+        "repository_not_found",
+        "issue_not_found",
+        "index_missing",
+        "index_incompatible",
+        "index_loading",
+        "model_missing",
+        "database_unavailable",
+        "internal_error"
+      ],
+      "title": "ErrorCode",
+      "type": "string"
+    },
+    "ErrorDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "request_id"
+      ],
+      "title": "ErrorDetail",
+      "type": "object"
+    },
+    "ErrorResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "api_version": {
+          "default": "v1",
+          "title": "Api Version",
+          "type": "string"
+        },
+        "error": {
+          "$ref": "#/$defs/ErrorDetail"
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "title": "ErrorResponse",
+      "type": "object"
+    },
+    "EvidenceAvailability": {
+      "enum": [
+        "complete",
+        "incomplete",
+        "failed",
+        "not_fetched"
+      ],
+      "title": "EvidenceAvailability",
+      "type": "string"
+    },
+    "EvidenceCategory": {
+      "enum": [
+        "pull_request",
+        "comment",
+        "duplicate"
+      ],
+      "title": "EvidenceCategory",
+      "type": "string"
+    },
+    "EvidenceItem": {
+      "additionalProperties": false,
+      "description": "One claim with one source. Exactly one of the three detail fields is set.",
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/EvidenceCategory"
+        },
+        "comment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommentEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "duplicate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DuplicateEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pull_request": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PullRequestEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source_url": {
+          "title": "Source Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "source_url"
+      ],
+      "title": "EvidenceItem",
+      "type": "object"
+    },
+    "IndexReadiness": {
+      "additionalProperties": false,
+      "properties": {
+        "index_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Index Id"
+        },
+        "issue_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Issue Count"
+        },
+        "repository": {
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "title": "Repository",
+          "type": "string"
+        },
+        "retriever": {
+          "$ref": "#/$defs/RetrieverName"
+        },
+        "status": {
+          "$ref": "#/$defs/IndexStatus"
+        }
+      },
+      "required": [
+        "repository",
+        "retriever",
+        "status"
+      ],
+      "title": "IndexReadiness",
+      "type": "object"
+    },
+    "IndexStatus": {
+      "enum": [
+        "ready",
+        "loading",
+        "missing",
+        "incompatible",
+        "model_missing"
+      ],
+      "title": "IndexStatus",
+      "type": "string"
+    },
+    "IssueDetail": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Body"
+        },
+        "body_truncated": {
+          "default": false,
+          "title": "Body Truncated",
+          "type": "boolean"
+        },
+        "summary": {
+          "$ref": "#/$defs/IssueSummary"
+        }
+      },
+      "required": [
+        "summary"
+      ],
+      "title": "IssueDetail",
+      "type": "object"
+    },
+    "IssueEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "availability": {
+          "$ref": "#/$defs/EvidenceAvailability"
+        },
+        "fetched_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fetched At"
+        },
+        "issue_node_id": {
+          "title": "Issue Node Id",
+          "type": "string"
+        },
+        "items": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EvidenceItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "items_total": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Items Total",
+          "type": "integer"
+        },
+        "labels": {
+          "items": {
+            "$ref": "#/$defs/ResolutionLabel"
+          },
+          "minItems": 1,
+          "title": "Labels",
+          "type": "array"
+        },
+        "rules_version": {
+          "title": "Rules Version",
+          "type": "string"
+        },
+        "truncated": {
+          "default": false,
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "issue_node_id",
+        "availability",
+        "labels",
+        "rules_version"
+      ],
+      "title": "IssueEvidence",
+      "type": "object"
+    },
+    "IssueRef": {
+      "additionalProperties": false,
+      "properties": {
+        "node_id": {
+          "minLength": 1,
+          "title": "Node Id",
+          "type": "string"
+        },
+        "number": {
+          "minimum": 1,
+          "title": "Number",
+          "type": "integer"
+        },
+        "repository": {
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "title": "Repository",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "repository",
+        "number"
+      ],
+      "title": "IssueRef",
+      "type": "object"
+    },
+    "IssueState": {
+      "enum": [
+        "OPEN",
+        "CLOSED"
+      ],
+      "title": "IssueState",
+      "type": "string"
+    },
+    "IssueSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "closed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Closed At"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "labels": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Labels",
+          "type": "array"
+        },
+        "ref": {
+          "$ref": "#/$defs/IssueRef"
+        },
+        "state": {
+          "$ref": "#/$defs/IssueState"
+        },
+        "state_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "State Reason"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref",
+        "title",
+        "state",
+        "created_at",
+        "url"
+      ],
+      "title": "IssueSummary",
+      "type": "object"
+    },
+    "PullRequestEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "changed_files": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ChangedFileRef"
+          },
+          "title": "Changed Files",
+          "type": "array"
+        },
+        "changed_files_total": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Changed Files Total"
+        },
+        "merged_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Merged At"
+        },
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        },
+        "number": {
+          "minimum": 1,
+          "title": "Number",
+          "type": "integer"
+        },
+        "relation": {
+          "$ref": "#/$defs/PullRequestRelation"
+        },
+        "repository": {
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "title": "Repository",
+          "type": "string"
+        },
+        "same_repository": {
+          "title": "Same Repository",
+          "type": "boolean"
+        },
+        "state": {
+          "$ref": "#/$defs/PullRequestState"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "repository",
+        "number",
+        "title",
+        "state",
+        "relation",
+        "same_repository"
+      ],
+      "title": "PullRequestEvidence",
+      "type": "object"
+    },
+    "PullRequestRelation": {
+      "enum": [
+        "closing",
+        "mentioned"
+      ],
+      "title": "PullRequestRelation",
+      "type": "string"
+    },
+    "PullRequestState": {
+      "enum": [
+        "OPEN",
+        "CLOSED",
+        "MERGED"
+      ],
+      "title": "PullRequestState",
+      "type": "string"
+    },
+    "RankedIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "issue": {
+          "$ref": "#/$defs/IssueRef"
+        },
+        "rank": {
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        },
+        "retriever": {
+          "$ref": "#/$defs/RetrieverName"
+        }
+      },
+      "required": [
+        "issue",
+        "rank",
+        "retriever"
+      ],
+      "title": "RankedIssue",
+      "type": "object"
+    },
+    "ReadinessResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "api_version": {
+          "default": "v1",
+          "title": "Api Version",
+          "type": "string"
+        },
+        "database": {
+          "title": "Database",
+          "type": "boolean"
+        },
+        "indexes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/IndexReadiness"
+          },
+          "title": "Indexes",
+          "type": "array"
+        },
+        "ready": {
+          "title": "Ready",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ready",
+        "database"
+      ],
+      "title": "ReadinessResponse",
+      "type": "object"
+    },
+    "RepositorySummary": {
+      "additionalProperties": false,
+      "properties": {
+        "issue_count": {
+          "minimum": 0,
+          "title": "Issue Count",
+          "type": "integer"
+        },
+        "last_synced_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Synced At"
+        },
+        "slug": {
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "title": "Slug",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug",
+        "issue_count"
+      ],
+      "title": "RepositorySummary",
+      "type": "object"
+    },
+    "ResolutionLabel": {
+      "enum": [
+        "closed_by_merged_pr",
+        "related_merged_pr",
+        "fix_reported_by_team",
+        "documented_workaround",
+        "documented_explanation",
+        "declined",
+        "duplicate",
+        "reopened",
+        "closed_without_verified_fix",
+        "open_without_evidence",
+        "not_checked"
+      ],
+      "title": "ResolutionLabel",
+      "type": "string"
+    },
+    "RetrievalResult": {
+      "additionalProperties": false,
+      "properties": {
+        "index_id": {
+          "title": "Index Id",
+          "type": "string"
+        },
+        "items": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/RankedIssue"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "query_truncated": {
+          "default": false,
+          "title": "Query Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "index_id"
+      ],
+      "title": "RetrievalResult",
+      "type": "object"
+    },
+    "RetrieverName": {
+      "enum": [
+        "bm25",
+        "dense",
+        "hybrid"
+      ],
+      "title": "RetrieverName",
+      "type": "string"
+    },
+    "RetrieverUse": {
+      "additionalProperties": false,
+      "properties": {
+        "fallback_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IndexStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "index_id": {
+          "title": "Index Id",
+          "type": "string"
+        },
+        "requested": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RetrieverName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "used": {
+          "$ref": "#/$defs/RetrieverName"
+        }
+      },
+      "required": [
+        "used",
+        "index_id"
+      ],
+      "title": "RetrieverUse",
+      "type": "object"
+    },
+    "SearchRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "default": 10,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "query": {
+          "maxLength": 20000,
+          "minLength": 1,
+          "title": "Query",
+          "type": "string"
+        },
+        "repository": {
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "title": "Repository",
+          "type": "string"
+        },
+        "retriever": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RetrieverName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "repository",
+        "query"
+      ],
+      "title": "SearchRequest",
+      "type": "object"
+    },
+    "SearchResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "api_version": {
+          "default": "v1",
+          "title": "Api Version",
+          "type": "string"
+        },
+        "evidence_available": {
+          "default": true,
+          "title": "Evidence Available",
+          "type": "boolean"
+        },
+        "is_fixture": {
+          "default": false,
+          "title": "Is Fixture",
+          "type": "boolean"
+        },
+        "query_truncated": {
+          "default": false,
+          "title": "Query Truncated",
+          "type": "boolean"
+        },
+        "repository": {
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "title": "Repository",
+          "type": "string"
+        },
+        "results": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SearchResult"
+          },
+          "title": "Results",
+          "type": "array"
+        },
+        "retriever": {
+          "$ref": "#/$defs/RetrieverUse"
+        },
+        "timing": {
+          "$ref": "#/$defs/SearchTiming"
+        }
+      },
+      "required": [
+        "repository",
+        "retriever",
+        "timing"
+      ],
+      "title": "SearchResponse",
+      "type": "object"
+    },
+    "SearchResult": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "$ref": "#/$defs/IssueEvidence"
+        },
+        "issue": {
+          "$ref": "#/$defs/IssueSummary"
+        },
+        "rank": {
+          "minimum": 1,
+          "title": "Rank",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rank",
+        "issue",
+        "evidence"
+      ],
+      "title": "SearchResult",
+      "type": "object"
+    },
+    "SearchTiming": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_ms": {
+          "minimum": 0,
+          "title": "Evidence Ms",
+          "type": "number"
+        },
+        "retrieval_ms": {
+          "minimum": 0,
+          "title": "Retrieval Ms",
+          "type": "number"
+        },
+        "total_ms": {
+          "minimum": 0,
+          "title": "Total Ms",
+          "type": "number"
+        }
+      },
+      "required": [
+        "total_ms",
+        "retrieval_ms",
+        "evidence_ms"
+      ],
+      "title": "SearchTiming",
+      "type": "object"
+    }
+  },
+  "title": "IssueSense contract 1.0"
+}
