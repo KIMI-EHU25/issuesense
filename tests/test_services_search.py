@@ -359,6 +359,19 @@ def test_no_results_with_present_provider_keeps_evidence_available() -> None:
     assert provider.calls == []
 
 
+def test_provider_that_returns_only_not_fetched_evidence_is_not_available() -> None:
+    provider = RecordingEvidence(
+        {node_id: not_fetched_evidence(node_id) for node_id in fixture_summaries()}
+    )
+    service = DefaultSearchService(FakeRetriever(), MemoryRepository(fixture_summaries()), provider)
+    response = service.search(SearchRequest(repository=FIXTURE_REPOSITORY, query=QUERY))
+    assert len(response.results) == 8
+    assert response.evidence_available is False
+    for result in response.results:
+        assert result.evidence.availability is EvidenceAvailability.NOT_FETCHED
+        assert result.evidence.labels == (ResolutionLabel.NOT_CHECKED,)
+
+
 def test_evidence_for_handles_absent_ready_and_failing_providers() -> None:
     evidence = _fixture_evidence()
     node_id = next(iter(evidence))

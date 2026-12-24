@@ -1,0 +1,13 @@
+{
+  "closed_by_merged_pr": "Closed by merged PR",
+  "related_merged_pr": "Related merged PR",
+  "fix_reported_by_team": "Project team points to a merged PR",
+  "documented_workaround": "Documented workaround",
+  "documented_explanation": "Documented explanation",
+  "declined": "Declined, with a reason",
+  "duplicate": "Duplicate of another issue",
+  "reopened": "Reopened after closing",
+  "closed_without_verified_fix": "Closed without verified fix",
+  "open_without_evidence": "Open, no resolution evidence found",
+  "not_checked": "Evidence not checked"
+}

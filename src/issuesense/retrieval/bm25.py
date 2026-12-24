@@ -31,6 +31,7 @@ from issuesense.errors import IssueSenseError
 from issuesense.evaluation.bm25 import BM25Setting
 from issuesense.evaluation.final_setting import load_final_setting
 from issuesense.evaluation.search import (
+    CONTENT_FINGERPRINT_VERSION,
     INDEX_ROOT,
     INDEX_SCHEMA,
     MANIFEST_NAME,
@@ -273,12 +274,13 @@ class BM25Retriever:
             or raw.get("config_hash") != self._setting.config_hash
             or raw.get("tokenizer") != self._setting.tokenizer
             or raw.get("setting") != self._setting.as_dict()
+            or raw.get("content_fingerprint_version") != CONTENT_FINGERPRINT_VERSION
         ):
             return None, self._status(repository, IndexStatus.INCOMPATIBLE)
 
         issue_count = raw.get("issue_count")
         numbers_raw = raw.get("issue_numbers")
-        data_fingerprint = raw.get("data_fingerprint")
+        data_fingerprint = raw.get("content_fingerprint")
         if (
             not isinstance(issue_count, int)
             or issue_count < 0

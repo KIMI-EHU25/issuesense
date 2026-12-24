@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from time import perf_counter
 
 from issuesense.contracts import (
+    EvidenceAvailability,
     EvidenceProvider,
     IndexReadiness,
     IndexStatus,
@@ -27,6 +28,7 @@ from issuesense.services.errors import (
 from issuesense.services.evidence import not_fetched_evidence, unavailable_evidence
 
 _TEST_MODULES = frozenset({"tests", "test"})
+_FETCHED = frozenset({EvidenceAvailability.COMPLETE, EvidenceAvailability.INCOMPLETE})
 
 
 def _marked_as_fixture(part: object) -> bool:
@@ -177,12 +179,15 @@ class DefaultSearchService:
             return {node_id: not_fetched_evidence(node_id) for node_id in node_ids}, False
 
         evidence_by_id: dict[str, IssueEvidence] = {}
-        available = True
+        complete = True
+        any_fetched = False
         for node_id in node_ids:
             evidence = received.get(node_id)
             if evidence is None or evidence.issue_node_id != node_id:
                 evidence_by_id[node_id] = not_fetched_evidence(node_id)
-                available = False
+                complete = False
                 continue
             evidence_by_id[node_id] = evidence
-        return evidence_by_id, available
+            if evidence.availability in _FETCHED:
+                any_fetched = True
+        return evidence_by_id, complete and any_fetched
