@@ -137,6 +137,10 @@ ordered dense index, k, depth (k 20 then 60; depth 50 then 100). Tests live in
 ## Boundaries
 
 - Dense search uses snapshot/current text; Replay exists only in evaluation.
+- The contract `Retriever.search(repository, query, limit)` has no query-issue
+  time, so it ranks all current issues. The evaluation-only Snapshot candidate
+  filter (created strictly before the query issue) is applied by the evaluator,
+  not by this production-facing search interface.
 - A content change requires a new index under its new config/content check.
 - The PG mirror is optional for the R2b benchmark. pgvector is exact `<=>`
   cosine. Scores are compared before rounding within `0.000001`; order may differ
