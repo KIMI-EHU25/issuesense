@@ -19,6 +19,10 @@ class IngestBusyError(IssueSenseError):
     """Another ingestion process already owns the repository lock."""
 
 
+class IngestPausedError(IssueSenseError):
+    """Retry exhaustion left an unfinished sync resumable."""
+
+
 class IssueIsolationError(IssueSenseError):
     """A failing page could not be reduced to an identified single issue."""
 

@@ -25,6 +25,7 @@ from issuesense.errors import (
     GitHubSchemaError,
     GraphQLResponseError,
     IngestBusyError,
+    IngestPausedError,
     InvalidCursorError,
     IssueIsolationError,
     IssueSenseError,
@@ -155,7 +156,10 @@ class IngestService:
         owner, name = parse_repository_slug(repository_slug)
 
         with self._repository_lock(repository_slug):
-            overview = self._source.repository_overview(owner, name)
+            try:
+                overview = self._source.repository_overview(owner, name)
+            except RetryLimitError as exc:
+                raise _paused_error() from exc
             canonical_owner, canonical_name = _split_name_with_owner(overview)
             repository_id, watermark = self._ensure_repository(overview)
             requested_mode = "full" if full else "incremental"
@@ -173,6 +177,11 @@ class IngestService:
                         owner=canonical_owner,
                         name=canonical_name,
                     )
+                except RetryLimitError as exc:
+                    # Network, 5xx and rate-limit exhaustion is not a failed
+                    # run. The committed cursor stays intact for the next
+                    # invocation to resume.
+                    raise _paused_error() from exc
                 except InvalidCursorError:
                     self._mark_run_failed(snapshot.id, "invalid_cursor")
                     if restart_used:
@@ -299,62 +308,93 @@ class IngestService:
         since = snapshot.since_at
 
         while not paging_complete:
-            limit = self._page_size
-            page: IssuePage | None = None
-            failure_error_type = "unexpected_error"
-            while True:
-                try:
-                    page = self._source.fetch_issue_page(
-                        owner,
-                        name,
-                        cursor=cursor,
-                        since=since,
-                        page_size=limit,
-                    )
-                except (GraphQLResponseError, RetryLimitError) as exc:
-                    if limit > 1:
-                        limit = max(1, limit // 2)
-                        continue
-                    failure_error_type = (
-                        exc.error_type
-                        if isinstance(exc, GraphQLResponseError)
-                        else "retry_exhausted"
-                    )
-                    page = None
-                    break
-                else:
-                    self._persist_page(snapshot.id, page)
-                    cursor = page.end_cursor
-                    paging_complete = not page.has_next_page
-                    break
-
+            page, cursor, paging_complete = self._fetch_next_page(
+                snapshot.id,
+                owner=owner,
+                name=name,
+                cursor=cursor,
+                since=since,
+            )
             if page is not None:
-                continue
+                self._persist_page(snapshot.id, page)
 
-            identifiers = self._source.fetch_issue_identifiers(
+        self._finalize_run(snapshot.id, owner=owner, name=name)
+
+    def _fetch_next_page(
+        self,
+        run_id: int,
+        *,
+        owner: str,
+        name: str,
+        cursor: str | None,
+        since: datetime | None,
+    ) -> tuple[IssuePage | None, str | None, bool]:
+        limit = self._page_size
+        while True:
+            try:
+                page = self._source.fetch_issue_page(
+                    owner,
+                    name,
+                    cursor=cursor,
+                    since=since,
+                    page_size=limit,
+                )
+            except (GraphQLResponseError, RetryLimitError):
+                if limit > 1:
+                    limit = max(1, limit // 2)
+                    continue
+                return self._isolate_page_failure(
+                    run_id,
+                    owner=owner,
+                    name=name,
+                    cursor=cursor,
+                    since=since,
+                )
+            return page, page.end_cursor, not page.has_next_page
+
+    def _isolate_page_failure(
+        self,
+        run_id: int,
+        *,
+        owner: str,
+        name: str,
+        cursor: str | None,
+        since: datetime | None,
+    ) -> tuple[IssuePage | None, str | None, bool]:
+        identifiers = self._source.fetch_issue_identifiers(
+            owner,
+            name,
+            cursor=cursor,
+            since=since,
+            page_size=1,
+        )
+        if not identifiers.issues:
+            raise IssueIsolationError("A failing page could not be isolated to an identified issue")
+        try:
+            # A short outage can exhaust six page attempts but clear before the
+            # lightweight identifier request. Give the single issue one clean
+            # attempt before recording a failure.
+            retried_page = self._source.fetch_issue_page(
                 owner,
                 name,
                 cursor=cursor,
                 since=since,
                 page_size=1,
             )
-            if not identifiers.issues:
-                raise IssueIsolationError(
-                    "A failing page could not be isolated to an identified issue"
-                )
+        except RetryLimitError:
+            raise
+        except GraphQLResponseError as exc:
             identifier = identifiers.issues[0]
             self._record_failed_issue(
-                snapshot.id,
+                run_id,
                 cursor=identifiers.end_cursor,
                 paging_complete=not identifiers.has_next_page,
                 total_count=identifiers.total_count,
                 issue_number=identifier.number,
-                error_type=failure_error_type,
+                error_type=exc.error_type,
             )
-            cursor = identifiers.end_cursor
-            paging_complete = not identifiers.has_next_page
-
-        self._finalize_run(snapshot.id, owner=owner, name=name)
+            return None, identifiers.end_cursor, not identifiers.has_next_page
+        return retried_page, retried_page.end_cursor, not retried_page.has_next_page
 
     def _seed_usage(self, snapshot: _RunSnapshot) -> None:
         if self._usage is None:
@@ -583,7 +623,6 @@ class IngestService:
             final_total: int | None = final_overview.total_count
         except (
             GraphQLResponseError,
-            RetryLimitError,
             GitHubRequestError,
             GitHubSchemaError,
         ) as exc:
@@ -609,7 +648,6 @@ class IngestService:
                     lookup = self._source.lookup_node(str(node_id))
                 except (
                     GraphQLResponseError,
-                    RetryLimitError,
                     GitHubRequestError,
                     GitHubSchemaError,
                 ) as exc:
@@ -868,6 +906,12 @@ def _upstream_status(lookup: NodeLookup, repository_name: str) -> str:
     if lookup.repository_name is not None:
         return UpstreamStatus.TRANSFERRED.value
     return UpstreamStatus.NOT_ACCESSIBLE.value
+
+
+def _paused_error() -> IngestPausedError:
+    return IngestPausedError(
+        "GitHub is unavailable after retries; run the same ingest command again to resume."
+    )
 
 
 def _exception_error_type(exc: BaseException) -> str:

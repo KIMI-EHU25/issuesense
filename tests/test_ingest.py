@@ -10,8 +10,15 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from issuesense.config import Settings
-from issuesense.errors import ConfigurationError
-from issuesense.github.models import FetchProblem, IssueData, NodeLookup
+from issuesense.errors import ConfigurationError, IngestPausedError, RetryLimitError
+from issuesense.github.models import (
+    FetchProblem,
+    IssueData,
+    IssueIdentifierPage,
+    IssuePage,
+    NodeLookup,
+    RepositoryOverview,
+)
 from issuesense.history import issue_content_digest
 from issuesense.ingest import IngestService
 from issuesense.models import (
@@ -189,6 +196,105 @@ def _truncate(engine: Engine) -> None:
         )
 
 
+class _MidRunOutageSource(StubSource):
+    def __init__(self, issues: list[IssueData], *, outage_after_pages: int) -> None:
+        super().__init__(issues)
+        self.outage_active = True
+        self.outage_after_pages = outage_after_pages
+        self.page_successes = 0
+
+    def _outage_started(self) -> bool:
+        return self.outage_active and self.page_successes >= self.outage_after_pages
+
+    def fetch_issue_page(
+        self,
+        owner: str,
+        name: str,
+        *,
+        cursor: str | None,
+        since: datetime | None = None,
+        page_size: int | None = None,
+    ) -> IssuePage:
+        if self._outage_started():
+            raise RetryLimitError("simulated network outage")
+        page = super().fetch_issue_page(
+            owner,
+            name,
+            cursor=cursor,
+            since=since,
+            page_size=page_size,
+        )
+        self.page_successes += 1
+        return page
+
+    def fetch_issue_identifiers(
+        self,
+        owner: str,
+        name: str,
+        *,
+        cursor: str | None,
+        since: datetime | None = None,
+        page_size: int | None = None,
+    ) -> IssueIdentifierPage:
+        if self._outage_started():
+            raise RetryLimitError("simulated network outage")
+        return super().fetch_issue_identifiers(
+            owner,
+            name,
+            cursor=cursor,
+            since=since,
+            page_size=page_size,
+        )
+
+
+class _OverviewOutageSource(StubSource):
+    def __init__(self, issues: list[IssueData]) -> None:
+        super().__init__(issues)
+        self.fail_overview_calls: set[int] = set()
+        self.overview_attempts = 0
+
+    def repository_overview(
+        self,
+        owner: str,
+        name: str,
+        *,
+        since: datetime | None = None,
+    ) -> RepositoryOverview:
+        self.overview_attempts += 1
+        if self.overview_attempts in self.fail_overview_calls:
+            raise RetryLimitError("simulated overview outage")
+        return super().repository_overview(owner, name, since=since)
+
+
+class _ShortPageOutageSource(StubSource):
+    def __init__(self, issues: list[IssueData]) -> None:
+        super().__init__(issues)
+        self.outage_finished = False
+        self.failure_count = 0
+
+    def fetch_issue_page(
+        self,
+        owner: str,
+        name: str,
+        *,
+        cursor: str | None,
+        since: datetime | None = None,
+        page_size: int | None = None,
+    ) -> IssuePage:
+        if not self.outage_finished:
+            self.failure_count += 1
+            if page_size == 1:
+                self.outage_finished = True
+            raise RetryLimitError("simulated short network outage")
+        return super().fetch_issue_page(
+            owner,
+            name,
+            cursor=cursor,
+            since=since,
+            page_size=page_size,
+        )
+
+
 def test_full_ingest_handles_several_pages_and_last_page(clean_db: Engine) -> None:
     issues = _issues(5)
     source = StubSource(issues)
@@ -244,29 +350,100 @@ def test_page_level_errors_shrink_and_eventually_complete(
         assert session.scalar(select(func.count(Issue.id))) == 4
 
 
-@pytest.mark.parametrize(
-    ("failure_field", "expected_error"),
-    [
-        ("graphql_fail_numbers", "GRAPHQL_ERROR"),
-        ("retry_fail_numbers", "retry_exhausted"),
-    ],
-)
 def test_one_persistently_failing_issue_is_recorded_and_run_continues(
     clean_db: Engine,
-    failure_field: str,
-    expected_error: str,
 ) -> None:
     source = StubSource(_issues(3))
-    setattr(source, failure_field, {2})
+    source.graphql_fail_numbers = {2}
     result = _service(clean_db, source, page_size=2).ingest("owner/repo", full=True)
     assert result.status == "completed_with_errors"
     assert result.inserted == 2
     assert result.watermark is None
     assert result.error_count == 1
     run = _latest_run(clean_db)
-    assert run.error_list == [{"issue_number": 2, "error_type": expected_error}]
+    assert run.error_list == [{"issue_number": 2, "error_type": "GRAPHQL_ERROR"}]
+    assert [call.page_size for call in source.page_calls if call.cursor == "cursor:1"] == [2, 1, 1]
     with Session(clean_db) as session:
         assert list(session.scalars(select(Issue.number).order_by(Issue.number)).all()) == [1, 3]
+
+
+def test_short_outage_after_size_one_exhaustion_does_not_record_an_issue(
+    clean_db: Engine,
+) -> None:
+    source = _ShortPageOutageSource(_issues(4))
+    result = _service(clean_db, source, page_size=4).ingest("owner/repo", full=True)
+    assert source.failure_count == 3
+    assert result.status == "completed"
+    assert result.inserted == 4
+    assert result.error_count == 0
+    assert result.watermark == T4
+    assert _latest_run(clean_db).error_list == []
+
+
+def test_network_outage_keeps_run_resumable_and_matches_uninterrupted(
+    clean_db: Engine,
+) -> None:
+    issues = _issues(5)
+    source = _MidRunOutageSource(issues, outage_after_pages=1)
+    service = _service(clean_db, source, page_size=2)
+    with pytest.raises(IngestPausedError) as caught:
+        service.ingest("owner/repo", full=True)
+    assert "run the same ingest command again" in str(caught.value)
+
+    paused_run = _latest_run(clean_db)
+    paused_run_id = paused_run.id
+    assert paused_run.status == "running"
+    assert paused_run.cursor == "cursor:2"
+    assert paused_run.inserted_count == 2
+    assert paused_run.error_list == []
+    assert _snapshot(clean_db)["watermark"] is None
+
+    source.outage_active = False
+    resumed = service.ingest("owner/repo", full=True)
+    assert resumed.status == "completed"
+    assert resumed.resumed is True
+    assert resumed.inserted == 5
+    assert _latest_run(clean_db).id == paused_run_id
+    resumed_snapshot = _snapshot(clean_db)
+
+    _truncate(clean_db)
+    uninterrupted = _service(clean_db, StubSource(issues), page_size=2).ingest(
+        "owner/repo", full=True
+    )
+    assert uninterrupted.status == "completed"
+    assert resumed_snapshot == _snapshot(clean_db)
+
+
+def test_overview_retry_exhaustion_keeps_run_running_including_rerun(
+    clean_db: Engine,
+) -> None:
+    source = _OverviewOutageSource(_issues(2))
+    source.fail_overview_calls = {2}
+    service = _service(clean_db, source, page_size=2)
+    with pytest.raises(IngestPausedError):
+        service.ingest("owner/repo", full=True)
+
+    run = _latest_run(clean_db)
+    assert run.status == "running"
+    assert run.paging_complete is True
+    assert run.cursor == "cursor:2"
+    assert run.inserted_count == 2
+    assert run.error_list == []
+    assert len(source.page_calls) == 1
+
+    source.fail_overview_calls.add(3)
+    with pytest.raises(IngestPausedError):
+        service.ingest("owner/repo", full=True)
+    with Session(clean_db) as session:
+        assert session.scalar(select(func.count(SyncRun.id))) == 1
+    assert _latest_run(clean_db).status == "running"
+
+    source.fail_overview_calls.clear()
+    result = service.ingest("owner/repo", full=True)
+    assert result.status == "completed"
+    assert result.resumed is True
+    assert len(source.page_calls) == 1
+    assert _latest_run(clean_db).status == "completed"
 
 
 def test_issue_with_nested_fetch_problem_is_stored_as_incomplete_without_watermark(
