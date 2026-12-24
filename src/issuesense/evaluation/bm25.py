@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -14,6 +15,8 @@ import bm25s  # type: ignore[import-untyped]
 import numpy as np
 
 from issuesense.evaluation.tokenizer import tokenizer
+
+logging.getLogger("bm25s").setLevel(logging.WARNING)
 
 SETTING_SCHEMA = "r2a-bm25-v1"
 INDEX_MODES = ("title_body", "title_only")

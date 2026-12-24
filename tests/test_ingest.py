@@ -457,6 +457,7 @@ def test_evaluation_dataset_fingerprint_rejects_changed_database(
     write_dataset(dataset, dataset_path)
     monkeypatch.setenv("ISSUESENSE_DATABASE_URL", test_settings.test_database_url)
     monkeypatch.setenv("ISSUESENSE_TEST_DATABASE_URL", test_settings.test_database_url)
+    monkeypatch.setenv("ISSUESENSE_EVAL_DATABASE_URL", test_settings.test_database_url)
     code = cli.main(
         [
             "evaluate",

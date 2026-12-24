@@ -42,6 +42,16 @@ export DOCKER_CONTEXT=colima-issuesense   # omit for other Docker installations
 docker compose up -d --wait
 uv sync --frozen
 uv run alembic upgrade head
+
+# Restore the separate evaluation database from the frozen snapshot.
+shasum -a 256 -c data/snapshots/dev-v1.dump.sha256
+DOCKER_CONTEXT=colima-issuesense docker compose exec -T postgres \
+  dropdb --if-exists --force -U issuesense issuesense_eval
+DOCKER_CONTEXT=colima-issuesense docker compose exec -T postgres \
+  createdb -U issuesense issuesense_eval
+DOCKER_CONTEXT=colima-issuesense docker compose exec -T postgres \
+  pg_restore -U issuesense -d issuesense_eval --no-owner \
+  < data/snapshots/dev-v1.dump
 ```
 
 With a Docker VM (including Colima), place the repository clone in a folder
@@ -75,7 +85,7 @@ DOCKER_CONTEXT=colima-issuesense docker tag \
 uv run issuesense ingest astral-sh/uv --full   # initial full scan
 uv run issuesense ingest astral-sh/uv          # incremental scan
 uv run issuesense verify astral-sh/uv          # live content-level spot check
-uv run issuesense evaluate                     # frozen 72-setting R2a benchmark
+uv run issuesense evaluate                     # frozen 72-setting R2a1 (B2) benchmark
 uv run issuesense index astral-sh/uv           # build the local bm25s index
 uv run issuesense search astral-sh/uv < query.txt
 uv run issuesense status                       # local counts and latest run
@@ -99,21 +109,31 @@ text is printed.
 
 ## Evaluation and local BM25 search
 
-`issuesense evaluate` runs the frozen protocol in `eval/protocol-r2a.md`
-against `eval/datasets/dev-v1.json`. It refuses to run if the database
-fingerprint no longer matches the dataset. Results are written to the
-git-ignored `runs/r2a/` directory: `results.json` for setting selection,
-aggregates, comparisons and bootstrap intervals, and `per-query.jsonl` for
-ranks and top-10 numbers. Neither contains issue text. The chosen final
-setting is recorded in `eval/final-setting-r2a.json`.
+`issuesense evaluate` runs the corrected frozen protocol in
+`eval/protocol-r2a1.md` (tokenizers A and B2, 72 settings) against
+`eval/datasets/dev-v1.json`. The old r2a protocol and results remain frozen;
+both results are reported. Evaluation reads the separate
+`issuesense_eval` database named by `ISSUESENSE_EVAL_DB_NAME` (or an explicit
+`ISSUESENSE_EVAL_DATABASE_URL`), never the product database. Restore it from
+the verified `data/snapshots/dev-v1.dump` with the commands in Local setup.
+It refuses to run if the database fingerprint no longer matches the dataset.
+Results are written to the git-ignored `runs/r2a1/` directory: `results.json`
+for setting selection, aggregates, comparisons and bootstrap intervals, and
+`per-query.jsonl` for ranks and top-10 numbers. Neither contains issue text.
+The chosen final setting is recorded in `eval/final-setting-r2a1.json`.
 
 `issuesense index <repo>` builds a bm25s current-text index in the git-ignored
 `indexes/r2a/` directory with a manifest holding the tokenizer version,
-setting, config hash and database fingerprint. `issuesense search <repo>`
+setting, config hash and content fingerprint. The content fingerprint hashes
+sorted issue-number/content-digest pairs and does not include scan metadata
+such as `last_seen_at`, so a no-change rescan keeps the index valid while a
+content change through ingest invalidates it. `issuesense search <repo>`
 refuses an index whose manifest does not match the current data and final
 setting. Its output is tab-separated rank, issue number, title, state and
-link; titles have ANSI escapes, control characters and invisible/bidi
-characters removed. Prefer standard input for private query text because a
+link. Titles replace tabs and line breaks by spaces and remove ANSI/OSC
+control codes, other control characters and invisible/bidi characters,
+while keeping the visible text of OSC 8 terminal links. `--limit` accepts
+only 1 through 100. Prefer standard input for private query text because a
 query supplied as a command-line argument remains in shell history:
 
 ```bash

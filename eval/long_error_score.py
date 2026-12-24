@@ -112,7 +112,7 @@ def main() -> int:
     parser.add_argument("--dataset", type=Path, default=Path("eval/datasets/dev-v1.json"))
     parser.add_argument("--output", type=Path, default=Path("runs/r2a/long-error.json"))
     args = parser.parse_args()
-    engine = make_engine(load_settings().database_url)
+    engine = make_engine(load_settings().evaluation_database_url)
     dataset = load_dataset(args.dataset)
     setting_index, setting = load_final_setting()
     corpora = {slug: load_corpus(engine, slug) for slug in sorted(dataset.repositories)}

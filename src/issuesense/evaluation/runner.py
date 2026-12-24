@@ -59,6 +59,7 @@ def run_evaluation(
     settings: Sequence[BM25Setting] | None = None,
     write: bool = True,
     workers: int = 1,
+    protocol_path: Path = PROTOCOL_PATH,
 ) -> dict[str, Any]:
     """Validate the frozen data and compute every result without text output."""
 
@@ -108,8 +109,8 @@ def run_evaluation(
             "Everything except the prespecified main comparison is exploratory.",
         ],
     }
-    if PROTOCOL_PATH.exists():
-        result["protocol_sha256"] = hashlib.sha256(PROTOCOL_PATH.read_bytes()).hexdigest()
+    if protocol_path.exists():
+        result["protocol_sha256"] = hashlib.sha256(protocol_path.read_bytes()).hexdigest()
     if write:
         _write_artifacts(output_dir, outcomes, settings, result)
     return result

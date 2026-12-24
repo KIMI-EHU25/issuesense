@@ -7,27 +7,23 @@ import logging
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-
-from sqlalchemy.exc import SQLAlchemyError
+from typing import TYPE_CHECKING
 
 from issuesense import __version__
-from issuesense.config import load_settings
-from issuesense.db import make_engine
 from issuesense.errors import IssueSenseError
-from issuesense.evaluation.dataset import load_dataset
-from issuesense.evaluation.final_setting import load_final_setting
-from issuesense.evaluation.runner import run_evaluation
-from issuesense.evaluation.search import (
-    build_search_index,
-    format_search_hits,
-    index_directory,
-    search_repository,
-)
-from issuesense.github.client import GraphQLClient, resolve_github_token
-from issuesense.github.source import GitHubSource
-from issuesense.ingest import IngestResult, IngestService
-from issuesense.status import collect_status, format_failure_list, format_status
-from issuesense.verify import TARGETED_CATEGORIES, verify_repository
+
+if TYPE_CHECKING:
+    from issuesense.ingest import IngestResult
+
+
+def _search_limit(raw: str) -> int:
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("limit must be an integer from 1 to 100") from exc
+    if not 1 <= value <= 100:
+        raise argparse.ArgumentTypeError("limit must be an integer from 1 to 100")
+    return value
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -49,7 +45,9 @@ def build_parser() -> argparse.ArgumentParser:
     verify = subparsers.add_parser("verify", help="re-fetch and compare sampled issues")
     verify.add_argument("repository", help="ingested GitHub owner/name")
 
-    evaluate = subparsers.add_parser("evaluate", help="run the frozen R2a evaluation")
+    evaluate = subparsers.add_parser(
+        "evaluate", help="run the frozen R2a1 evaluation with tokenizer B2"
+    )
     evaluate.add_argument(
         "--dataset",
         default="eval/datasets/dev-v1.json",
@@ -57,7 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     evaluate.add_argument(
         "--output-dir",
-        default="runs/r2a",
+        default="runs/r2a1",
         help="ignored directory for deterministic evaluation artifacts",
     )
 
@@ -71,7 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="?",
         help="query text; omit it and pipe the query on standard input for private text",
     )
-    search_command.add_argument("--limit", type=int, default=10)
+    search_command.add_argument("--limit", type=_search_limit, default=10)
 
     subparsers.add_parser("status", help="show local ingestion status")
     return parser
@@ -84,6 +82,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help()
         return 2
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
+    from sqlalchemy.exc import SQLAlchemyError
+
     try:
         if args.command == "ingest":
             return _run_ingest(args.repository, full=args.full)
@@ -117,6 +117,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _run_ingest(repository: str, *, full: bool) -> int:
+    from issuesense.config import load_settings
+    from issuesense.db import make_engine
+    from issuesense.github.client import GraphQLClient, resolve_github_token
+    from issuesense.github.source import GitHubSource
+    from issuesense.ingest import IngestService
+
     settings = load_settings()
     client = GraphQLClient(resolve_github_token())
     source = GitHubSource(client)
@@ -131,6 +137,8 @@ def _run_ingest(repository: str, *, full: bool) -> int:
 
 
 def format_ingest_result(result: IngestResult) -> str:
+    from issuesense.status import format_failure_list
+
     summary = (
         f"run={result.run_id} mode={result.mode} status={result.status} "
         f"resumed={str(result.resumed).lower()} inserted={result.inserted} "
@@ -144,6 +152,12 @@ def format_ingest_result(result: IngestResult) -> str:
 
 
 def _run_verify(repository: str) -> int:
+    from issuesense.config import load_settings
+    from issuesense.db import make_engine
+    from issuesense.github.client import GraphQLClient, resolve_github_token
+    from issuesense.github.source import GitHubSource
+    from issuesense.verify import TARGETED_CATEGORIES, verify_repository
+
     settings = load_settings()
     if not settings.repository_is_allowed(repository):
         raise IssueSenseError("Repository is not in the configured allow-list")
@@ -172,11 +186,24 @@ def _run_verify(repository: str) -> int:
 
 
 def _run_evaluate(dataset_path: str, output_dir: str) -> int:
+    from issuesense.config import load_settings
+    from issuesense.db import make_engine
+    from issuesense.evaluation.bm25 import all_settings
+    from issuesense.evaluation.dataset import load_dataset
+    from issuesense.evaluation.runner import run_evaluation
+
     settings = load_settings()
     dataset = load_dataset(Path(dataset_path))
-    engine = make_engine(settings.database_url)
+    engine = make_engine(settings.evaluation_database_url)
     try:
-        result = run_evaluation(engine, dataset, Path(output_dir), workers=4)
+        result = run_evaluation(
+            engine,
+            dataset,
+            Path(output_dir),
+            settings=all_settings(("A", "B2")),
+            workers=4,
+            protocol_path=Path("eval/protocol-r2a1.md"),
+        )
     finally:
         engine.dispose()
     selection = result["selection"]
@@ -193,6 +220,11 @@ def _run_evaluate(dataset_path: str, output_dir: str) -> int:
 
 
 def _run_index(repository: str) -> int:
+    from issuesense.config import load_settings
+    from issuesense.db import make_engine
+    from issuesense.evaluation.final_setting import load_final_setting
+    from issuesense.evaluation.search import build_search_index, index_directory
+
     settings = load_settings()
     if not settings.repository_is_allowed(repository):
         raise IssueSenseError("Repository is not in the configured allow-list")
@@ -211,6 +243,11 @@ def _run_index(repository: str) -> int:
 
 
 def _run_search(repository: str, query: str, *, limit: int) -> int:
+    from issuesense.config import load_settings
+    from issuesense.db import make_engine
+    from issuesense.evaluation.final_setting import load_final_setting
+    from issuesense.evaluation.search import format_search_hits, search_repository
+
     settings = load_settings()
     engine = make_engine(settings.database_url)
     try:
@@ -225,6 +262,10 @@ def _run_search(repository: str, query: str, *, limit: int) -> int:
 
 
 def _run_status() -> int:
+    from issuesense.config import load_settings
+    from issuesense.db import make_engine
+    from issuesense.status import collect_status, format_status
+
     settings = load_settings()
     engine = make_engine(settings.database_url)
     try:
