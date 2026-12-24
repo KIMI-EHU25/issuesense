@@ -75,6 +75,9 @@ DOCKER_CONTEXT=colima-issuesense docker tag \
 uv run issuesense ingest astral-sh/uv --full   # initial full scan
 uv run issuesense ingest astral-sh/uv          # incremental scan
 uv run issuesense verify astral-sh/uv          # live content-level spot check
+uv run issuesense evaluate                     # frozen 72-setting R2a benchmark
+uv run issuesense index astral-sh/uv           # build the local bm25s index
+uv run issuesense search astral-sh/uv < query.txt
 uv run issuesense status                       # local counts and latest run
 ```
 
@@ -93,6 +96,31 @@ The ingest summary prints `failed_issues=...`, and `status` prints
 error types as `issue_number:error_type` entries (`global` when a run-level
 error has no issue number). Only numbers and error types are shown; no issue
 text is printed.
+
+## Evaluation and local BM25 search
+
+`issuesense evaluate` runs the frozen protocol in `eval/protocol-r2a.md`
+against `eval/datasets/dev-v1.json`. It refuses to run if the database
+fingerprint no longer matches the dataset. Results are written to the
+git-ignored `runs/r2a/` directory: `results.json` for setting selection,
+aggregates, comparisons and bootstrap intervals, and `per-query.jsonl` for
+ranks and top-10 numbers. Neither contains issue text. The chosen final
+setting is recorded in `eval/final-setting-r2a.json`.
+
+`issuesense index <repo>` builds a bm25s current-text index in the git-ignored
+`indexes/r2a/` directory with a manifest holding the tokenizer version,
+setting, config hash and database fingerprint. `issuesense search <repo>`
+refuses an index whose manifest does not match the current data and final
+setting. Its output is tab-separated rank, issue number, title, state and
+link; titles have ANSI escapes, control characters and invisible/bidi
+characters removed. Prefer standard input for private query text because a
+query supplied as a command-line argument remains in shell history:
+
+```bash
+uv run issuesense search astral-sh/uv < query.txt
+# or, for non-private text:
+uv run issuesense search astral-sh/uv "query words"
+```
 
 ## Persistence model
 
