@@ -89,3 +89,26 @@ def test_built_page_is_committed_and_has_no_inline_script() -> None:
     assert "https://" not in html
     assert list((static / "assets").glob("*.js"))
     assert list((static / "assets").glob("*.css"))
+
+
+def test_default_app_serves_the_committed_page_and_assets() -> None:
+    from fastapi.testclient import TestClient
+
+    from issuesense.api import create_app
+    from issuesense.config import load_settings
+
+    app = create_app(load_settings(ROOT / ".env"))
+    with TestClient(app, base_url="http://127.0.0.1:8010") as client:
+        page = client.get("/")
+        assert page.status_code == 200
+        assert page.headers["content-type"].startswith("text/html")
+        script = re.search(r'src="(/assets/[^"]+\.js)"', page.text)
+        stylesheet = re.search(r'href="(/assets/[^"]+\.css)"', page.text)
+        assert script is not None
+        assert stylesheet is not None
+        script_response = client.get(script.group(1))
+        style_response = client.get(stylesheet.group(1))
+        assert script_response.status_code == 200
+        assert style_response.status_code == 200
+        assert script_response.headers["x-content-type-options"] == "nosniff"
+        assert "script-src 'self'" in script_response.headers["content-security-policy"]
