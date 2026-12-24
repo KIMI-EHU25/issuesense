@@ -13,10 +13,10 @@ from sqlalchemy.orm import Session
 
 from issuesense import cli, update
 from issuesense.config import Settings
-from issuesense.errors import AuthenticationError, IssueSenseError
+from issuesense.errors import AuthenticationError, ConfigurationError, IssueSenseError
 from issuesense.ingest import IngestService
-from issuesense.models import Issue, IssueEvidenceState
-from tests.factories import make_issue
+from issuesense.models import EmbeddingIndex, Issue, IssueEvidenceState
+from tests.factories import T4, make_issue
 from tests.stub_source import StubSource
 from tests.test_evidence_fetch import FakeEvidenceSource, _raw_issue
 
@@ -47,9 +47,15 @@ def _evidence_ok() -> SimpleNamespace:
 
 
 class _IssueService:
-    def __init__(self, calls: list[str], fail: bool) -> None:
+    def __init__(
+        self,
+        calls: list[str],
+        fail: bool,
+        result: SimpleNamespace | None = None,
+    ) -> None:
         self.calls = calls
         self.fail = fail
+        self.result = result if result is not None else _ingest_ok()
 
     def __call__(self, *args: object, **kwargs: object) -> _IssueService:
         self.calls.append("issues")
@@ -58,13 +64,19 @@ class _IssueService:
     def ingest(self, repository: str) -> SimpleNamespace:
         if self.fail:
             raise IssueSenseError("issues failed")
-        return _ingest_ok()
+        return self.result
 
 
 class _EvidenceService:
-    def __init__(self, calls: list[str], fail: bool) -> None:
+    def __init__(
+        self,
+        calls: list[str],
+        fail: bool,
+        result: SimpleNamespace | None = None,
+    ) -> None:
         self.calls = calls
         self.fail = fail
+        self.result = result if result is not None else _evidence_ok()
 
     def __call__(self, *args: object, **kwargs: object) -> _EvidenceService:
         return self
@@ -74,7 +86,13 @@ class _EvidenceService:
         self.calls.append("evidence")
         if self.fail:
             raise IssueSenseError("evidence failed")
-        return _evidence_ok()
+        return self.result
+
+
+def _with_changes(result: SimpleNamespace, **changes: object) -> SimpleNamespace:
+    values = vars(result).copy()
+    values.update(changes)
+    return SimpleNamespace(**values)
 
 
 def _step_stub(
@@ -139,7 +157,7 @@ def test_update_normal_run_has_one_timed_numeric_line_per_step(
         out=lines.append,
         clock=lambda: 0.0,
     )
-    assert calls == ["issues", "evidence", "keyword", "vectors"]
+    assert calls == ["issues", "keyword", "vectors", "evidence"]
     assert [step.name for step in report.steps] == calls
     assert len(lines) == 4
     assert lines[0].startswith("issues: inserted=1 ")
@@ -188,9 +206,11 @@ def test_update_stops_at_every_step_with_a_continuation_message(
         )
     message = str(caught.value)
     assert f"update stopped at {target}" in message
-    assert "still usable: completed steps" in message
+    assert "search now:" in message
+    assert "Keyword Search" in message
+    assert "Semantic Search" in message
     assert "rerun: uv run python -m issuesense update astral-sh/uv" in message
-    order = ["issues", "evidence", "keyword", "vectors"]
+    order = ["issues", "keyword", "vectors", "evidence"]
     assert calls == order[: order.index(target) + 1]
     assert len(lines) == order.index(target)
 
@@ -328,9 +348,9 @@ def test_update_runs_with_stub_github_sources_and_then_skips_unchanged_indexes(
         models_dir=tmp_path / "models",
         out=lines.append,
     )
-    assert [step.name for step in first.steps] == ["issues", "evidence", "keyword", "vectors"]
-    assert first.steps[1].numbers[0] == ("selected", 1)
-    assert first.steps[2].numbers[1] == ("changed", 1)
+    assert [step.name for step in first.steps] == ["issues", "keyword", "vectors", "evidence"]
+    assert first.steps[3].numbers[0] == ("selected", 1)
+    assert first.steps[1].numbers[1] == ("changed", 1)
     keyword_manifest = tmp_path / "keyword" / "owner__repo" / "manifest.json"
     assert keyword_manifest.is_file()
     before = keyword_manifest.stat().st_mtime_ns
@@ -350,6 +370,203 @@ def test_update_runs_with_stub_github_sources_and_then_skips_unchanged_indexes(
         models_dir=tmp_path / "models",
         out=lines.append,
     )
-    assert second.steps[1].numbers[0] == ("selected", 0)
-    assert second.steps[2].numbers[1] == ("changed", 0)
+    assert second.steps[3].numbers[0] == ("selected", 0)
+    assert second.steps[1].numbers[1] == ("changed", 0)
     assert keyword_manifest.stat().st_mtime_ns == before
+
+
+def test_update_rejects_an_empty_token_before_any_step(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+    _patch_success(monkeypatch, calls)
+    with pytest.raises(ConfigurationError):
+        update.update_repository(
+            "astral-sh/uv",
+            settings=_settings_for_update(),
+            engine=_unused_engine(),
+            token="   ",
+            out=lambda _line: None,
+        )
+    assert calls == []
+
+
+def test_update_rejects_a_repository_that_is_not_allowed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+    _patch_success(monkeypatch, calls)
+    with pytest.raises(ConfigurationError):
+        update.update_repository(
+            "owner/not-allowed",
+            settings=_settings_for_update(),
+            engine=_unused_engine(),
+            token="test-token",
+            out=lambda _line: None,
+        )
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        _with_changes(_ingest_ok(), error_count=1),
+        _with_changes(_ingest_ok(), status="incomplete"),
+    ],
+    ids=["errors", "not-completed"],
+)
+def test_update_does_not_ignore_errors_from_the_issues_step(
+    monkeypatch: pytest.MonkeyPatch,
+    result: SimpleNamespace,
+) -> None:
+    calls: list[str] = []
+    _patch_success(monkeypatch, calls)
+    monkeypatch.setattr(update, "IngestService", _IssueService(calls, False, result))
+    with pytest.raises(update.UpdateStopped) as caught:
+        update.update_repository(
+            "astral-sh/uv",
+            settings=_settings_for_update(),
+            engine=_unused_engine(),
+            token="test-token",
+            issue_source=object(),
+            evidence_source=object(),
+            out=lambda _line: None,
+        )
+    assert "update stopped at issues" in str(caught.value)
+    assert "keyword" not in calls
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        _with_changes(_evidence_ok(), interrupted=True),
+        _with_changes(_evidence_ok(), incomplete=1),
+        _with_changes(_evidence_ok(), failed=1),
+    ],
+    ids=["interrupted", "incomplete", "failed"],
+)
+def test_update_does_not_ignore_a_nonclean_evidence_result(
+    monkeypatch: pytest.MonkeyPatch,
+    result: SimpleNamespace,
+) -> None:
+    calls: list[str] = []
+    _patch_success(monkeypatch, calls)
+    monkeypatch.setattr(update, "EvidenceFetchService", _EvidenceService(calls, False, result))
+    with pytest.raises(update.UpdateStopped) as caught:
+        update.update_repository(
+            "astral-sh/uv",
+            settings=_settings_for_update(),
+            engine=_unused_engine(),
+            token="test-token",
+            issue_source=object(),
+            evidence_source=object(),
+            out=lambda _line: None,
+        )
+    assert "update stopped at evidence" in str(caught.value)
+    assert calls == ["issues", "keyword", "vectors", "evidence"]
+
+
+def test_update_does_not_print_the_text_of_an_unknown_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+    _patch_success(monkeypatch, calls)
+    secret = "https://user:super-secret@example.invalid/index"
+
+    def exploding_issue_service(*args: object, **kwargs: object) -> object:
+        raise RuntimeError(secret)
+
+    monkeypatch.setattr(update, "IngestService", exploding_issue_service)
+    with pytest.raises(update.UpdateStopped) as caught:
+        update.update_repository(
+            "astral-sh/uv",
+            settings=_settings_for_update(),
+            engine=_unused_engine(),
+            token="test-token",
+            issue_source=object(),
+            evidence_source=object(),
+            out=lambda _line: None,
+        )
+    assert "RuntimeError" in str(caught.value)
+    assert secret not in str(caught.value)
+
+
+def _ready_dense(root: Path, clean_db: Engine) -> object:
+    from issuesense.embeddings.product import build_product_dense
+    from issuesense.embeddings.registry import DENSE_SETTINGS
+    from tests.test_embeddings_product import _embedder, _seed
+
+    _seed(clean_db)
+    setting = DENSE_SETTINGS[0]
+    embed, _calls = _embedder()
+    build_product_dense(clean_db, "org/repo", setting, embed, index_root=root, batch_size=2)
+    return setting
+
+
+def test_vectors_of_old_texts_are_not_accepted_as_current(
+    clean_db: Engine,
+    tmp_path: Path,
+) -> None:
+    from sqlalchemy import update as sql_update
+
+    root = tmp_path / "vectors"
+    setting = _ready_dense(root, clean_db)
+    assert update._dense_index_is_current(clean_db, "org/repo", setting, root)[0] is True
+    with clean_db.begin() as connection:
+        connection.execute(
+            sql_update(Issue)
+            .where(Issue.number == 1)
+            .values(title="alpha changed", content_digest="a" * 64)
+        )
+    assert update._dense_index_is_current(clean_db, "org/repo", setting, root)[0] is False
+
+
+def test_an_embedding_index_row_that_is_not_ready_is_not_current(
+    clean_db: Engine,
+    tmp_path: Path,
+) -> None:
+    from sqlalchemy import update as sql_update
+
+    root = tmp_path / "vectors"
+    setting = _ready_dense(root, clean_db)
+    with clean_db.begin() as connection:
+        connection.execute(sql_update(EmbeddingIndex).values(status="building"))
+    assert update._dense_index_is_current(clean_db, "org/repo", setting, root)[0] is False
+
+
+def test_after_an_issue_change_a_stop_in_evidence_reports_keyword_search_ready(
+    clean_db: Engine,
+    test_settings: Settings,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from issuesense.evaluation.final_setting import load_final_setting
+    from issuesense.evaluation.search import build_search_index
+
+    settings = replace(test_settings, allowed_repositories=("owner/repo",))
+    issue = make_issue(node_id="I_readiness_1", number=1)
+    IngestService(clean_db, StubSource([issue]), settings).ingest("owner/repo", full=True)
+    build_search_index(
+        clean_db,
+        "owner/repo",
+        load_final_setting()[1],
+        index_root=tmp_path / "keyword",
+    )
+    changed = replace(issue, title="Changed title", updated_at=T4)
+    monkeypatch.setattr(update, "EvidenceFetchService", _EvidenceService([], True))
+    with pytest.raises(update.UpdateStopped) as caught:
+        update.update_repository(
+            "owner/repo",
+            settings=settings,
+            engine=clean_db,
+            token="test-token",
+            issue_source=StubSource([changed], repo_name="owner/repo"),
+            evidence_source=object(),
+            keyword_index_root=tmp_path / "keyword",
+            vector_index_root=tmp_path / "vectors",
+            models_dir=tmp_path / "missing-models",
+            out=lambda _line: None,
+        )
+    message = str(caught.value)
+    assert "update stopped at evidence" in message
+    assert "Keyword Search is ready" in message

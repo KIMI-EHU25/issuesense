@@ -1,17 +1,18 @@
 {
- "excluded_issues": 1157,
+ "distinct_issues": 120,
+ "excluded_issues": 1464,
  "quotas": {
-  "closed_by_merged_pr": 50,
-  "duplicate": 15,
-  "related_merged_pr": 40,
-  "reopened": 15
+  "closed_by_merged_pr": 30,
+  "duplicate": 30,
+  "related_merged_pr": 30,
+  "reopened": 30
  },
- "seed": 20261227,
+ "seed": 20261229,
  "selected": {
-  "closed_by_merged_pr": 50,
-  "duplicate": 15,
-  "related_merged_pr": 40,
-  "reopened": 15
+  "closed_by_merged_pr": 30,
+  "duplicate": 30,
+  "related_merged_pr": 30,
+  "reopened": 30
  },
  "verdicts": null
 }

@@ -93,11 +93,13 @@ def _stop(
     step: str,
     detail: str,
     completed: Sequence[str],
+    search_usability: str,
 ) -> UpdateStopped:
     kept = ", ".join(completed) if completed else "none"
     return UpdateStopped(
         f"update stopped at {step}: {detail}. "
-        f"still usable: completed steps ({kept}); the database is intact. "
+        f"search now: {search_usability}. "
+        f"completed steps: {kept}; the database is intact. "
         "Completed steps are safe to repeat. Fix the cause, then rerun: "
         f"uv run python -m issuesense update {repository}"
     )
@@ -130,8 +132,8 @@ def _keyword_step(
                 clock() - started,
                 (("issues", int(manifest["issue_count"])), ("changed", 1)),
             )
-    except Exception as exc:
-        raise _stop(repository, "keyword", _detail(exc), completed) from exc
+    except Exception:
+        raise
     out(report.line())
     completed.append("keyword")
     return report
@@ -139,6 +141,55 @@ def _keyword_step(
 
 def _detail(exc: BaseException) -> str:
     return str(exc) if isinstance(exc, IssueSenseError) else type(exc).__name__
+
+
+def _search_usability(
+    engine: Engine,
+    repository: str,
+    *,
+    keyword_index_root: Path | None,
+    vector_index_root: Path | None,
+    models_dir: Path | None,
+    device: str | None,
+) -> str:
+    """Ask the real retriever readiness instead of inferring from completed steps."""
+
+    from issuesense.embeddings.__main__ import final_dense_setting
+    from issuesense.embeddings.product import PRODUCT_INDEX_ROOT, product_index_root
+    from issuesense.retrieval.bm25 import BM25Retriever
+    from issuesense.retrieval.dense import DenseRetriever
+
+    try:
+        keyword = BM25Retriever(
+            engine,
+            index_root=keyword_index_root or INDEX_ROOT,
+        ).readiness(repository)
+        keyword_phrase = (
+            "Keyword Search is ready"
+            if keyword.status.value == "ready"
+            else f"Keyword Search is not ready ({keyword.status.value})"
+        )
+    except Exception:
+        keyword_phrase = "Keyword Search readiness could not be checked"
+    try:
+        dense = DenseRetriever(
+            engine,
+            final_dense_setting(),
+            index_root=product_index_root(
+                repository,
+                vector_index_root or PRODUCT_INDEX_ROOT,
+            ),
+            models_dir=models_dir,
+            device=device,
+        ).readiness(repository)
+        dense_phrase = (
+            "Semantic Search is ready"
+            if dense.status.value == "ready"
+            else f"Semantic Search is not ready ({dense.status.value})"
+        )
+    except Exception:
+        dense_phrase = "Semantic Search readiness could not be checked"
+    return f"{keyword_phrase}; {dense_phrase}"
 
 
 def _dense_index_is_current(
@@ -208,8 +259,8 @@ def _vector_step(
     started = clock()
     try:
         setting = final_dense_setting()
-    except Exception as exc:
-        raise _stop(repository, "vectors", _detail(exc), completed) from exc
+    except Exception:
+        raise
     try:
         model_path = models_dir if models_dir is not None else get_models_dir()
         verify_model_files(model_path, setting.model_spec)
@@ -281,8 +332,8 @@ def _vector_step(
                 ("changed", int(not result.already_complete or result.db_rows_written > 0)),
             ),
         )
-    except Exception as exc:
-        raise _stop(repository, "vectors", _detail(exc), completed) from exc
+    except Exception:
+        raise
     out(report.line())
     completed.append("vectors")
     return report
@@ -320,11 +371,21 @@ def update_repository(
     completed: list[str] = []
     reports: list[StepReport] = []
 
+    def usability() -> str:
+        return _search_usability(
+            engine,
+            repository,
+            keyword_index_root=keyword_index_root,
+            vector_index_root=vector_index_root,
+            models_dir=models_dir,
+            device=device,
+        )
+
     started = clock()
     try:
         result = IngestService(engine, issue_source, settings, usage=client).ingest(repository)
     except Exception as exc:
-        raise _stop(repository, "issues", _detail(exc), completed) from exc
+        raise _stop(repository, "issues", _detail(exc), completed, usability()) from exc
     issues = StepReport("issues", clock() - started, _issue_numbers(result))
     out(issues.line())
     reports.append(issues)
@@ -334,30 +395,9 @@ def update_repository(
             "issues",
             f"status={result.status} errors={result.error_count}",
             completed,
+            usability(),
         )
     completed.append("issues")
-
-    started = clock()
-    try:
-        evidence_result = EvidenceFetchService(
-            engine,
-            evidence_source,
-            usage=client,
-        ).fetch(repository, retry_incomplete=True)
-    except Exception as exc:
-        raise _stop(repository, "evidence", _detail(exc), completed) from exc
-    evidence = StepReport("evidence", clock() - started, _evidence_numbers(evidence_result))
-    out(evidence.line())
-    reports.append(evidence)
-    if evidence_result.interrupted or evidence_result.incomplete or evidence_result.failed:
-        raise _stop(
-            repository,
-            "evidence",
-            f"interrupted={int(bool(evidence_result.interrupted))} "
-            f"incomplete={evidence_result.incomplete} failed={evidence_result.failed}",
-            completed,
-        )
-    completed.append("evidence")
 
     try:
         keyword = _keyword_step(
@@ -368,10 +408,8 @@ def update_repository(
             clock=clock,
             completed=completed,
         )
-    except UpdateStopped:
-        raise
     except Exception as exc:
-        raise _stop(repository, "keyword", _detail(exc), completed) from exc
+        raise _stop(repository, "keyword", _detail(exc), completed, usability()) from exc
     reports.append(keyword)
     try:
         vectors = _vector_step(
@@ -384,9 +422,30 @@ def update_repository(
             clock=clock,
             completed=completed,
         )
-    except UpdateStopped:
-        raise
     except Exception as exc:
-        raise _stop(repository, "vectors", _detail(exc), completed) from exc
+        raise _stop(repository, "vectors", _detail(exc), completed, usability()) from exc
     reports.append(vectors)
+
+    started = clock()
+    try:
+        evidence_result = EvidenceFetchService(
+            engine,
+            evidence_source,
+            usage=client,
+        ).fetch(repository, retry_incomplete=True)
+    except Exception as exc:
+        raise _stop(repository, "evidence", _detail(exc), completed, usability()) from exc
+    evidence = StepReport("evidence", clock() - started, _evidence_numbers(evidence_result))
+    out(evidence.line())
+    reports.append(evidence)
+    if evidence_result.interrupted or evidence_result.incomplete or evidence_result.failed:
+        raise _stop(
+            repository,
+            "evidence",
+            f"interrupted={int(bool(evidence_result.interrupted))} "
+            f"incomplete={evidence_result.incomplete} failed={evidence_result.failed}",
+            completed,
+            usability(),
+        )
+    completed.append("evidence")
     return UpdateReport(repository=repository, steps=tuple(reports))

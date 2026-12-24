@@ -97,10 +97,15 @@ Comment kinds, in priority order:
   says it is intended. Plans, implementation advice, "we do not support X
   yet" without a reason, and guesses such as "I do not know if" do not count.
 * `unclassified`: comments are no longer labelled in the Beta. At most three
-  comments per issue are shown as plain source links: first comments where a
-  1.2 rule found something (newest first), then the latest team comments.
-  Comments that say nothing after removing a leading greeting are omitted
-  unless they contain a link or code block. The order is not a label.
+  comments per issue are shown as plain source links: the latest eligible
+  comments, newest first, with ties broken by `created_at` and then node ID.
+  Eligible means a stored public comment that is not by a bot, not minimized,
+  and not empty after quoted lines and HTML comments are removed. The
+  author's role does not matter, and there is no length or greeting filter.
+  The excerpt starts at the beginning of the cleaned comment. The order is
+  not a label. If fewer comments than `comments_total` are stored, the
+  evidence availability is `incomplete` rather than `complete`, so the page
+  can say the newest comment might not be the latest.
 
 `DISABLED_COMMENT_KINDS` in `rules.py` is the one Beta switch: a comment kind
 whose audited precision is below 90% (unclear cases excluded) is listed
@@ -113,8 +118,11 @@ the 90% gate. For `declined` every one of the 83 uv comments was checked:
 The disabled comments remain visible as unclassified source links, so in the
 Beta a resolution label only comes from GitHub's own records.
 Every comment is returned as `unclassified`; their position gives no kind
-label. A later contradicting team comment counts as a rule signal for the
-neutral ordering.
+label. A later contradicting team comment still withholds
+`closed_by_merged_pr`; that is a label caution, not a reason to choose which
+comments appear. The stored comment rules and all four switched-off kinds
+remain in `rules.py` for later research, but the displayed comment list is
+the same no matter what the classifier returns.
 
 ## Labels: what each one says and does not say
 

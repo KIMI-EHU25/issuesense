@@ -1,4 +1,4 @@
-"""Draw the R3.2 uv confirmation-audit selection (seed 20261227)."""
+"""Draw the final R3.2 uv confirmation-audit selection (seed 20261229)."""
 
 from __future__ import annotations
 
@@ -8,17 +8,17 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SEED = 20261227
+SEED = 20261229
 QUOTAS = {
-    "closed_by_merged_pr": 50,
-    "related_merged_pr": 40,
-    "duplicate": 15,
-    "reopened": 15,
+    "closed_by_merged_pr": 30,
+    "related_merged_pr": 30,
+    "duplicate": 30,
+    "reopened": 30,
 }
 
 
 def main() -> None:
-    excluded = set(json.loads((HERE / "excluded_issues_before_r3_2.json").read_text()))
+    excluded = set(json.loads((HERE / "excluded_issues_before_final.json").read_text()))
     claims = [
         json.loads(line)
         for line in (HERE / "all_claims_uv.jsonl").read_text().splitlines()
@@ -28,9 +28,21 @@ def main() -> None:
     print("eligible", len(eligible), "by category", dict(Counter(c["category"] for c in eligible)))
     rng = random.Random(SEED)
     selected: list[dict[str, object]] = []
+    used_issues: set[int] = set()
     for category, quota in QUOTAS.items():
-        candidates = [claim for claim in eligible if claim["category"] == category]
-        picked = rng.sample(candidates, min(quota, len(candidates)))
+        candidates = sorted(
+            (claim for claim in eligible if claim["category"] == category),
+            key=lambda claim: (int(claim["issue"]), str(claim["source_url"])),
+        )
+        rng.shuffle(candidates)
+        picked: list[dict[str, object]] = []
+        for claim in candidates:
+            if int(claim["issue"]) in used_issues:
+                continue
+            picked.append(claim)
+            used_issues.add(int(claim["issue"]))
+            if len(picked) == quota:
+                break
         selected.extend(picked)
         print(category, "pool", len(candidates), "selected", len(picked))
     selected.sort(
@@ -50,6 +62,7 @@ def main() -> None:
                 "quotas": QUOTAS,
                 "selected": dict(Counter(str(row["category"]) for row in selected)),
                 "excluded_issues": len(excluded),
+                "distinct_issues": len({int(row["issue"]) for row in selected}),
                 "verdicts": None,
             },
             indent=1,

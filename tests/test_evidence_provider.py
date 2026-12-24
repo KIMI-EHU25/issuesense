@@ -17,6 +17,7 @@ from issuesense.contracts import (
     PullRequestState,
     ResolutionLabel,
 )
+from issuesense.evidence import provider as evidence_provider
 from issuesense.evidence import rules
 from issuesense.evidence.provider import StoredEvidenceProvider
 from issuesense.models import IssuePullRequestLink, PullRequest
@@ -539,13 +540,20 @@ def test_more_than_eight_items_is_truncated(evidence_db: Engine) -> None:
     issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
     seed_state(evidence_db, issue_id)
     for index in range(10):
-        seed_comment(
+        pull_request_id = seed_pull_request(
+            evidence_db,
+            f"PR_many_{index}",
+            number=10 + index,
+            state="OPEN",
+        )
+        seed_link(
             evidence_db,
             issue_id,
-            node_id=f"C_{index}",
-            body=f"As a workaround, run `uv pip install pkg=={index}.0.0`.",
-            author_association="NONE",
-            created_at=datetime(2025, 1, 1, 0, index, tzinfo=UTC),
+            pull_request_id,
+            relation="mentioned",
+            source="cross_reference",
+            source_key=f"XREF_{index}",
+            linked_at=T0,
         )
     evidence = _evidence(evidence_db, 1)
     assert evidence.items_total == 10
@@ -972,7 +980,7 @@ def _disable_all_comment_kinds(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-def test_neutral_comments_put_rule_matches_before_the_latest_team_comment(
+def test_latest_neutral_comments_are_shown_newest_first_regardless_of_a_rule_match(
     evidence_db: Engine,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -998,11 +1006,11 @@ def test_neutral_comments_put_rule_matches_before_the_latest_team_comment(
     )
     evidence = _evidence(evidence_db, 1)
     comments = [item for item in evidence.items if item.comment is not None]
-    assert [item.comment.node_id for item in comments if item.comment] == ["C_rule", "C_team"]
+    assert [item.comment.node_id for item in comments if item.comment] == ["C_team", "C_rule"]
     assert all(item.comment.kind is CommentKind.UNCLASSIFIED for item in comments if item.comment)
 
 
-def test_neutral_comments_keep_at_most_three_latest_team_fallbacks(
+def test_latest_neutral_comments_keep_at_most_three(
     evidence_db: Engine,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1031,18 +1039,23 @@ def test_neutral_comments_keep_at_most_three_latest_team_fallbacks(
 
 
 @pytest.mark.parametrize(
-    ("body", "shown"),
+    ("body", "author_association", "author_kind", "is_minimized", "shown"),
     [
-        ("Thanks for following up!", False),
-        ("Thank you for the report.", False),
-        ("Thanks, see https://example.com/the-details", True),
-        ("Thanks, this is the missing detail about the path.", True),
+        ("Thanks for following up!", "NONE", "user", False, True),
+        ("", "MEMBER", "user", False, False),
+        ("> quoted\n<!-- hidden HTML -->", "MEMBER", "user", False, False),
+        ("> quoted\nA real detail follows.", "NONE", "user", False, True),
+        ("This is a bot comment.", "MEMBER", "bot", False, False),
+        ("This comment was minimized.", "MEMBER", "user", True, False),
     ],
 )
-def test_neutral_comment_substance_filter(
+def test_neutral_comment_eligibility_does_not_use_length_or_author_role(
     evidence_db: Engine,
     monkeypatch: pytest.MonkeyPatch,
     body: str,
+    author_association: str,
+    author_kind: str,
+    is_minimized: bool,
     shown: bool,
 ) -> None:
     _disable_all_comment_kinds(monkeypatch)
@@ -1054,8 +1067,139 @@ def test_neutral_comment_substance_filter(
         issue_id,
         node_id="C_substance",
         body=body,
-        author_association="MEMBER",
+        author_association=author_association,
+        author_kind=author_kind,
+        is_minimized=is_minimized,
     )
     evidence = _evidence(evidence_db, 1)
     assert any(item.comment is not None for item in evidence.items) is shown
     assert evidence.items_total == (1 if shown else 0)
+
+
+def test_latest_neutral_comments_break_created_at_ties_by_node_id(
+    evidence_db: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _disable_all_comment_kinds(monkeypatch)
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id)
+    seed_comment(evidence_db, issue_id, node_id="C_a", body="Older comment.", created_at=T1)
+    seed_comment(evidence_db, issue_id, node_id="C_c", body="Matching time.", created_at=T2)
+    seed_comment(evidence_db, issue_id, node_id="C_b", body="Matching time.", created_at=T2)
+    evidence = _evidence(evidence_db, 1)
+    assert [item.comment.node_id for item in evidence.items if item.comment is not None] == [
+        "C_b",
+        "C_c",
+        "C_a",
+    ]
+
+
+def test_latest_neutral_comments_do_not_depend_on_classification(
+    evidence_db: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _disable_all_comment_kinds(monkeypatch)
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id)
+    for index in range(4):
+        seed_comment(
+            evidence_db,
+            issue_id,
+            node_id=f"C_{index}",
+            body=f"As a workaround, run `uv pip install pkg=={index}.0.0`.",
+            created_at=datetime(2025, 1, 1, 0, index, tzinfo=UTC),
+        )
+
+    def shown(evidence: IssueEvidence) -> list[tuple[str, str, bool]]:
+        return [
+            (item.comment.node_id, item.comment.excerpt, item.comment.excerpt_truncated)
+            for item in evidence.items
+            if item.comment is not None
+        ]
+
+    before = shown(_evidence(evidence_db, 1))
+
+    def other_assessment(*args: object, **kwargs: object) -> rules.CommentAssessment:
+        return rules.CommentAssessment(
+            kind=CommentKind.DECLINED,
+            excerpt="a different excerpt",
+            excerpt_truncated=True,
+            problem_remains=True,
+        )
+
+    monkeypatch.setattr(evidence_provider, "assess_comment", other_assessment)
+    assert shown(_evidence(evidence_db, 1)) == before
+
+
+@pytest.mark.parametrize("long", [False, True])
+def test_neutral_comment_excerpt_starts_at_the_beginning(
+    evidence_db: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    long: bool,
+) -> None:
+    _disable_all_comment_kinds(monkeypatch)
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id)
+    body = "The opening sentence must be shown. As a workaround, run `uv pip install pkg==1.0.0`."
+    if long:
+        body += " " + "x" * 700
+    seed_comment(evidence_db, issue_id, node_id="C_start", body=body)
+    evidence = _evidence(evidence_db, 1)
+    comment = next(item.comment for item in evidence.items if item.comment is not None)
+    assert comment.excerpt.startswith("The opening sentence must be shown.")
+    assert comment.excerpt_truncated is long
+    assert len(comment.excerpt) <= 400
+
+
+def test_complete_state_is_incomplete_when_not_all_comments_are_stored(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id, comments_total=3, comments_stored=2)
+    evidence = _evidence(evidence_db, 1)
+    assert evidence.availability is EvidenceAvailability.INCOMPLETE
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Yup, the issue is resolved. You should open a new issue "
+        "if you're facing the same problem.",
+        "I would expect it to be fixed by #30 too, but let me know "
+        "if it's not resolved in the next release.",
+    ],
+    ids=["11406", "14860"],
+)
+def test_documented_later_team_contradiction_withholds_closed_by(
+    evidence_db: Engine,
+    body: str,
+) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(
+        evidence_db,
+        repository_id=repository_id,
+        number=1,
+        state="CLOSED",
+        state_reason="COMPLETED",
+    )
+    seed_state(evidence_db, issue_id, last_closed_at=T2)
+    pull_request_id = seed_pull_request(evidence_db, "PR_fix", number=30, merged_at=T2)
+    seed_link(
+        evidence_db,
+        issue_id,
+        pull_request_id,
+        relation="closing",
+        source="closed_event",
+        source_key="CE_fix",
+        linked_at=T2,
+    )
+    assert ResolutionLabel.CLOSED_BY_MERGED_PR in _evidence(evidence_db, 1).labels
+    seed_comment(evidence_db, issue_id, node_id="C_contradicts", body=body, created_at=T3)
+    evidence = _evidence(evidence_db, 1)
+    assert ResolutionLabel.CLOSED_BY_MERGED_PR not in evidence.labels
+    assert ResolutionLabel.CLOSED_WITHOUT_VERIFIED_FIX in evidence.labels
+    assert any(item.comment is not None for item in evidence.items)
