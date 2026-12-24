@@ -16,12 +16,12 @@ final text and freeze record below.
   that time. The dataset stores seconds and timezone, per-repository
   fingerprints and all row/exclusion counts. No later refresh enters. The
   data freeze happens before any R6 ranking is run (§6).
-- **Code:** the exact R2c review commit recorded in the approval/freeze
-  record, together with the SHA-256 of this protocol and the data freeze.
-  (Draft candidate: `6ef322e`; docs or protocol updates may
-  follow before approval, so the approval record itself must contain the final
-  commit.) No code, setting or rule changes after that record except through
-  the defect rule in §8.
+- **Code:** the exact `integration-beta` commit recorded in the approval/freeze
+  record, together with the SHA-256 of this protocol and the data freeze. That
+  commit contains the R6 dataset builder and scorer, and both have reproduced
+  the known development results on uv and ruff in a rehearsal (the commit is
+  written here after the rehearsal). No code, setting or rule changes after
+  that record except through the defect rule in §8.
 - **Models (frozen, offline):** exactly those in `eval/r2b-models.json`; all
   six pinned file sizes/SHA-256 values, revisions and library versions are
   recorded there and rechecked before loading (`local_files_only=True`,
@@ -164,9 +164,9 @@ All other results are **information only**, reported together regardless of
 direction: hybrid, R0, Hit@1/3/5/10, MRR@10, direct Hit@5, Snapshot, both
 modes and both query forms, every repository and pooled and average scope,
 long errors if there are enough, sensitivity, query outcome wins/losses,
-answer/query lengths, speed, and any GitHub search reference under
-`eval/protocol-github.md`. (The live GitHub reference is not the same index
-and never affects the decision.) Long-error patterns are the frozen R2a
+answer/query lengths and speed. GitHub search is not part of this run; a later
+reference under `eval/protocol-github.md` never affects the decision.
+Long-error patterns are the frozen R2a
 patterns; if fewer than **20** eligible long-error queries exist, report only
 their count/issue numbers and make no hit-rate claim; at 20 or more, report
 their Hit@5 with the same systems.
@@ -187,27 +187,35 @@ confirmatory after seeing results.
 dense-minus-BM25 primary Hit@5 difference and `d_r` its value in each of the
 three repositories (unrounded proportions; −0.03 means exactly 3 percentage
 points worse).
-1. **Dense stays the default** if `d > 0` and no repository has
-   `d_r < -0.03` (no repository more than 3 points worse).
-2. **BM25 becomes the default** if `d <= 0`, or if at least two repositories
-   have `d_r < 0` (two repositories worse).
-3. **In all other cases** Advisor and Kimi decide after the numbers are
-   published (for example, one repository is more than 3 points worse but
-   fewer than two are worse).
+Check in this order; exactly one line applies.
+
+1. `d <= 0`: **BM25 becomes the default.**
+2. `d > 0` and no repository has `d_r < -0.03`: **dense stays the default.**
+3. `d > 0` and two or three repositories have `d_r < -0.03`: **BM25 becomes
+   the default.**
+4. `d > 0` and exactly one repository has `d_r < -0.03`: the Advisor and the
+   Product Owner decide after all numbers are published.
+
+A repository has about 100 queries, so 3 points are about three queries. In a
+simulation with the uv and ruff outcomes (`d` about +5 points), line 4 applies
+in about 9% of runs and BM25 becomes the default in about 4%; with a true gain
+of half a point they apply in about 14% and 46%.
 This rule uses the fixed point estimates only; the intervals are reported
 with them. There is no tuning, no alternative metric or subset, and no
 setting chosen on these data. The default itself is the only decision it
-changes (dense→BM25 if rule 2 fires); the frozen settings are not changed.
+changes (dense to BM25 under line 1 or 3); the frozen settings are not changed.
 
 **If a 95% interval includes zero:** report exactly that the interval
 includes zero, that R6 shows no clear difference at that prespecified
 contrast, and that it does not prove equivalence (both directions remain in
-the interval). If rule 1 still applies because the point estimate is
-positive and no repository is over 3 points worse, state plainly that dense
-stays the default by the pre-written point rule and **not** claim
-statistical superiority. If rule 2 applies, state BM25 becomes default by
-the rule. No retry or reanalysis follows from the interval; no selection on
-R6 is permitted.
+the interval). If line 2 applies, state plainly that dense stays the default
+by the pre-written point rule and do **not** claim statistical superiority. If
+line 1 or 3 applies, state that BM25 becomes the default by the rule. No retry
+or reanalysis follows from the interval; no selection on R6 is permitted.
+
+**Known limit, stated with every result:** the encoders were trained by others
+on public data. Whether issues of these three repositories were part of it is
+unknown. BM25 cannot have this advantage.
 
 ## 5. Statistics and reporting
 
