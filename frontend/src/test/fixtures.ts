@@ -136,3 +136,59 @@ export function makeSearchResponse(
 }
 
 export const searchResponse = makeSearchResponse();
+
+export function makeManyResults(count = 50): SearchResult[] {
+  return Array.from({ length: count }, (_, index) => {
+    const number = 1000 + index;
+    const open = index % 2 === 1;
+    const closedAt = open ? null : "2025-12-01T00:00:00Z";
+    const createdAt =
+      index < 25 ? "2024-06-15T00:00:00Z" : "2025-06-15T00:00:00Z";
+    const issue: IssueSummary = {
+      ref: { node_id: `I_many_${number}`, repository: "example/widgets", number },
+      title: `Invented result ${index + 1}`,
+      state: open ? "OPEN" : "CLOSED",
+      state_reason: open ? null : "COMPLETED",
+      labels: index % 2 === 0 ? ["bug"] : ["question"],
+      created_at: createdAt,
+      closed_at: closedAt,
+      url: `https://github.com/example/widgets/issues/${number}`,
+    };
+
+    let evidence: IssueEvidence;
+    if (index % 5 === 0) {
+      evidence = {
+        ...evidenceOne,
+        issue_node_id: issue.ref.node_id,
+        labels: ["documented_workaround"],
+        items: [commentItem],
+        items_total: 1,
+      };
+    } else if (index % 5 === 1) {
+      evidence = {
+        ...evidenceOne,
+        issue_node_id: issue.ref.node_id,
+        labels: ["documented_explanation"],
+        items: [
+          {
+            ...commentItem,
+            comment: commentItem.comment
+              ? { ...commentItem.comment, kind: "explanation" }
+              : null,
+          },
+        ],
+        items_total: 1,
+      };
+    } else {
+      evidence = {
+        ...evidenceOne,
+        issue_node_id: issue.ref.node_id,
+        labels: open ? ["open_without_evidence"] : ["closed_without_verified_fix"],
+        items: [],
+        items_total: 0,
+      };
+    }
+
+    return { rank: index + 1, issue, evidence };
+  });
+}

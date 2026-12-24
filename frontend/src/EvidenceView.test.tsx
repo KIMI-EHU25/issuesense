@@ -96,6 +96,7 @@ describe("evidence items", () => {
 
     expect(screen.getByText("Kind: Workaround")).toBeInTheDocument();
     expect(screen.getByText("Role: member, as listed by GitHub")).toBeInTheDocument();
+    expect(screen.getByText("Comment author: Project team")).toBeInTheDocument();
     expect(
       screen.getByText("Set WIDGET_CACHE=always before starting the widget service."),
     ).toBeInTheDocument();
@@ -115,6 +116,7 @@ describe("evidence items", () => {
     renderEvidence({ ...evidenceOne, items: [otherItem], items_total: 1 });
 
     expect(screen.getByText("Role: User, as listed by GitHub")).toBeInTheDocument();
+    expect(screen.getByText("Comment author: GitHub user")).toBeInTheDocument();
     expect(screen.queryByText("Role: other, as listed by GitHub")).toBeNull();
   });
 

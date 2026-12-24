@@ -10,6 +10,7 @@ import type {
 } from "./contracts";
 import {
   authorRoleText,
+  authorGroupLabel,
   commentKindLabel,
   formatDate,
   pullRequestStateLabel,
@@ -95,6 +96,9 @@ function CommentDetail({ comment }: { readonly comment: CommentEvidence }) {
       <p className="evidence-heading">Comment</p>
       <p className="evidence-title">Kind: {commentKindLabel(comment.kind)}</p>
       <p className="evidence-meta">Role: {authorRoleText(comment.author_role)}</p>
+      <p className="comment-author-class">
+        Comment author: {authorGroupLabel(comment.author_role)}
+      </p>
       {comment.is_issue_author ? (
         <p className="evidence-meta">Written by the issue author</p>
       ) : null}
@@ -160,7 +164,13 @@ function availabilityText(availability: EvidenceAvailability): string {
   }
 }
 
-export default function EvidenceView({ evidence }: { readonly evidence: IssueEvidence }) {
+export default function EvidenceView({
+  evidence,
+  showAvailability = true,
+}: {
+  readonly evidence: IssueEvidence;
+  readonly showAvailability?: boolean;
+}) {
   const items = evidence.items ?? [];
   const total = evidence.items_total ?? items.length;
   const labels = (evidence.labels ?? []).filter(
@@ -175,9 +185,11 @@ export default function EvidenceView({ evidence }: { readonly evidence: IssueEvi
           </li>
         ))}
       </ul>
-      <p className={`availability availability-${evidence.availability}`}>
-        {availabilityText(evidence.availability)}
-      </p>
+      {showAvailability ? (
+        <p className={`availability availability-${evidence.availability}`}>
+          {availabilityText(evidence.availability)}
+        </p>
+      ) : null}
       {evidence.availability === "not_fetched" ? (
         <p className="evidence-note">
           Evidence has not been fetched for this issue. Its history may still contain a resolution.

@@ -176,19 +176,35 @@ and `src/labels.json` is checked against `LABEL_TEXT` by a Python test.
 
 The page offers repository choice (astral-sh/uv is selected by default when it
 is stored, otherwise the first stored repository), a large query field and a
-Search button; Ctrl+Enter and Cmd+Enter submit. After a search the result
-region is scrolled into view and receives focus. It has start, loading,
-no-results, error and evidence-not-available states. Result cards show rank,
-title, number, open/closed state with reason, dates, issue labels, resolution
-labels and evidence items. Pull requests show repository, number and merged /
-closed-without-merge / open state; the first five changed files are shown and
-"and N more files" opens the full list. Comments show kind, role wording "as
-listed by GitHub" (GitHub's "other" role is shown as "User, as listed by
-GitHub"), the excerpt and a source link. Duplicate links are displayed too.
-A cut evidence list or changed-file list says so explicitly. "Evidence not
-checked" is shown once for `not_fetched` and does not imply that no resolution
-exists. The `complete` evidence state reads "All linked pull requests and
-comments were read."
+Search button; Ctrl+Enter and Cmd+Enter submit. The first visit shows three
+example problems that can be clicked to search. After a search the result
+region is scrolled into view and receives focus, and the query field is compact
+until it is focused again.
+
+The page requests the 50 best results and shows 10 per page. Filters over those
+loaded results cover state, evidence label, issue label and created date; each
+filter option shows how many results it would leave, the summary shows the
+current count, and one Clear filters button removes them all. The page states
+"Filters apply to the 50 best results." Typing and filtering are local and do
+not call the network. If `/health/ready` lists both dense and BM25 as ready, a
+Search method group offers "By meaning" (dense) and "Exact words" (BM25) with a
+short hint; only BM25 ready means no method control is shown. If the server used
+another method than the requested or expected one, the result note says so.
+
+Each result is short at first: rank, title, state with reason, the opened date
+and one line of best evidence (closing merged PR, team fix reference, workaround,
+explanation, declined, duplicate, related PR, in that order). The rest opens on
+demand from a keyboard-reachable Details button: issue labels, full resolution
+labels, evidence items and the GitHub link. Pull requests show repository,
+number and merged / closed-without-merge / open state; the first five changed
+files are shown and "and N more files" opens the full list. Comments show kind,
+role wording "as listed by GitHub" (GitHub's "other" role is shown as "User, as
+listed by GitHub"), an explicit "Comment author: Project team / GitHub user"
+text, the excerpt and a source link. Duplicate links are displayed too. A cut
+evidence list or changed-file list says so explicitly. "Evidence not checked" is
+shown once for `not_fetched` and does not imply that no resolution exists. The
+`complete` evidence state reads "All linked pull requests and comments were
+read."
 
 `is_fixture` shows a clear "Test data" banner. The used retriever is shown,
 and a fallback names the unavailable default state. Issue text is rendered as
@@ -198,10 +214,22 @@ React text (never HTML); an `<a>` is created only for parsed
 stays text. No scores or percentages are shown, and "Fixed" is not used as a
 status wording.
 
-The detail button loads both `/api/v1/issues/...` and its `/evidence` endpoint
-and shows the title, state, dates, labels, body as plain text, all evidence and
-the GitHub link. The result area is a labelled live region (`aria-live="polite"`)
-with a `role="status"` line, and every input has a label.
+The Issue view button changes the address to
+`#/issue/owner/repo/number` without putting query text in the address or browser
+storage. Browser back, forward and reload work; the issue view loads
+`/api/v1/issues/...` and its `/evidence` endpoint, shows the title, state, dates,
+labels, body as plain text with fenced code blocks, all evidence, the GitHub
+link and a Copy GitHub link button. The body parser only creates text and code
+elements; no HTML from issue text is inserted. The result area is a labelled
+live region (`aria-live="polite"`) with a `role="status"` line, and every input
+has a label.
+
+The page uses one system font stack, one accent colour, system light/dark
+colours, `prefers-reduced-motion`-aware short transitions, visible focus and a
+single-column narrow layout with no sideways scrolling at 375 px or at 200%
+zoom. `axe-core` runs in the page tests (development dependency only;
+MPL-2.0); real Chrome checks run it with colour contrast enabled in light and
+dark. The built JS/CSS/HTML total is checked to be under 300 KB gzip-compressed.
 
 ## Wiring the retrieval comparison and evidence later
 
