@@ -432,6 +432,60 @@ def test_second_run_changes_nothing(evidence_db: Engine) -> None:
     assert _snapshot(evidence_db) == before
 
 
+def test_changed_files_are_capped_at_one_hundred(evidence_db: Engine) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(
+        evidence_db,
+        repository_id=repository_id,
+        number=1,
+        state="CLOSED",
+        state_reason="COMPLETED",
+    )
+    first = tuple(
+        RawChangedFile(
+            path=f"a/{index}.py",
+            change_type="MODIFIED",
+            additions=1,
+            deletions=1,
+        )
+        for index in range(20)
+    )
+    second = tuple(
+        RawChangedFile(
+            path=f"b/{index}.py",
+            change_type="ADDED",
+            additions=2,
+            deletions=0,
+        )
+        for index in range(80)
+    )
+    source = FakeEvidenceSource(
+        [
+            _raw_issue(
+                1,
+                state="CLOSED",
+                state_reason="COMPLETED",
+                closing=_page((_pr("PR_many", 10),)),
+            )
+        ]
+    )
+    source.file_pages[("PR_many", None)] = _page(first, next_cursor="file-page-2", total=105)
+    source.file_pages[("PR_many", "file-page-2")] = _page(
+        second, next_cursor="file-page-3", total=105
+    )
+    result = _service(evidence_db, source).fetch("astral-sh/uv")
+    assert result.complete == 1
+    with Session(evidence_db) as session:
+        state = session.get(IssueEvidenceState, issue_id)
+        assert state is not None
+        assert state.status == "complete"
+        assert session.scalar(select(func.count()).select_from(ChangedFile)) == 100
+        pull_request = session.scalar(select(PullRequest).where(PullRequest.node_id == "PR_many"))
+        assert pull_request is not None
+        assert pull_request.changed_file_count == 105
+        assert pull_request.files_complete is False
+
+
 def test_resume_after_interruption(evidence_db: Engine) -> None:
     repository_id = seed_repository(evidence_db)
     for number in (1, 2, 3):
