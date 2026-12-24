@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 import bm25s  # type: ignore[import-untyped]
 import numpy as np
 
 from issuesense.evaluation.tokenizer import tokenizer
+
+logging.getLogger("bm25s").setLevel(logging.WARNING)
 
 SETTING_SCHEMA = "r2a-bm25-v1"
 INDEX_MODES = ("title_body", "title_only")
@@ -37,17 +41,19 @@ class BM25Setting:
             "b": self.b,
         }
 
-    @property
+    @cached_property
     def config_hash(self) -> str:
         encoded = json.dumps(self.as_dict(), sort_keys=True, separators=(",", ":")).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()
 
 
-def all_settings() -> tuple[BM25Setting, ...]:
-    """Return the frozen 72-setting list in protocol order."""
+def all_settings(
+    tokenizers: Sequence[str] = ("A", "B"),
+) -> tuple[BM25Setting, ...]:
+    """Return the 72-setting list in protocol order for the chosen tokenizers."""
 
     settings: list[BM25Setting] = []
-    for tokenizer_name in ("A", "B"):
+    for tokenizer_name in tokenizers:
         for index_mode, title_weight in (
             ("title_body", 1),
             ("title_body", 2),

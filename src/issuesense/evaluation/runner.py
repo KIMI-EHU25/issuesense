@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import multiprocessing
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
@@ -32,7 +33,7 @@ from issuesense.evaluation.metrics import (
     reciprocal_rank_at_10,
 )
 from issuesense.evaluation.scoring import (
-    replay_outcomes_for_settings,
+    replay_outcomes_for_settings_forms,
     snapshot_outcomes_for_settings,
 )
 from issuesense.evaluation.selection import cross_scored_choices, select_setting
@@ -40,6 +41,14 @@ from issuesense.evaluation.selection import cross_scored_choices, select_setting
 MODES = ("replay", "snapshot")
 METRICS = ("hit_at_1", "hit_at_3", "hit_at_5", "hit_at_10", "mrr_at_10", "direct_hit_at_5")
 PROTOCOL_PATH = Path("eval/protocol-r2a.md")
+_PARALLEL_INPUT: (
+    tuple[
+        dict[str, RepositoryCorpus],
+        dict[str, tuple[Any, ...]],
+        tuple[BM25Setting, ...],
+    ]
+    | None
+) = None
 
 
 def run_evaluation(
@@ -49,6 +58,8 @@ def run_evaluation(
     *,
     settings: Sequence[BM25Setting] | None = None,
     write: bool = True,
+    workers: int = 1,
+    protocol_path: Path = PROTOCOL_PATH,
 ) -> dict[str, Any]:
     """Validate the frozen data and compute every result without text output."""
 
@@ -62,7 +73,7 @@ def run_evaluation(
         slug: tuple(query for query in dataset.queries if query.repository == slug)
         for slug in repositories
     }
-    outcomes = _compute_outcomes(corpora, queries_by_repository, settings)
+    outcomes = _compute_outcomes(corpora, queries_by_repository, settings, workers=workers)
     aggregates = _aggregate_table(outcomes, settings, repositories)
     aggregate_lookup = {
         (row["mode"], row["repository"], row["query_form"], row["setting_index"]): row["metrics"]
@@ -98,8 +109,8 @@ def run_evaluation(
             "Everything except the prespecified main comparison is exploratory.",
         ],
     }
-    if PROTOCOL_PATH.exists():
-        result["protocol_sha256"] = hashlib.sha256(PROTOCOL_PATH.read_bytes()).hexdigest()
+    if protocol_path.exists():
+        result["protocol_sha256"] = hashlib.sha256(protocol_path.read_bytes()).hexdigest()
     if write:
         _write_artifacts(output_dir, outcomes, settings, result)
     return result
@@ -109,24 +120,88 @@ def _compute_outcomes(
     corpora: dict[str, RepositoryCorpus],
     queries_by_repository: dict[str, tuple[Any, ...]],
     settings: Sequence[BM25Setting],
+    *,
+    workers: int = 1,
+) -> dict[tuple[str, str, str, int], tuple[QueryOutcome, ...]]:
+    workers = min(max(workers, 1), 4)
+    tasks = [(repository, mode) for repository in sorted(corpora) for mode in MODES]
+    if workers > 1 and len(tasks) > 1:
+        try:
+            context = multiprocessing.get_context("fork")
+        except ValueError:  # pragma: no cover - non-POSIX-only fallback
+            context = None
+        if context is not None:
+            return _compute_outcomes_in_parallel(
+                corpora,
+                queries_by_repository,
+                tuple(settings),
+                tasks,
+                context,
+                workers=workers,
+            )
+    return _compute_outcomes_sequential(corpora, queries_by_repository, settings, tasks)
+
+
+def _compute_outcomes_sequential(
+    corpora: dict[str, RepositoryCorpus],
+    queries_by_repository: dict[str, tuple[Any, ...]],
+    settings: Sequence[BM25Setting],
+    tasks: Sequence[tuple[str, str]],
 ) -> dict[tuple[str, str, str, int], tuple[QueryOutcome, ...]]:
     outcomes: dict[tuple[str, str, str, int], tuple[QueryOutcome, ...]] = {}
-    for repository in sorted(corpora):
-        corpus = corpora[repository]
-        queries = queries_by_repository[repository]
-        for form in QUERY_FORMS:
-            replay = replay_outcomes_for_settings(corpus, queries, settings, form)
-            for index, values in replay.items():
-                outcomes[("replay", repository, form, index)] = tuple(
-                    sorted(values, key=lambda outcome: outcome.issue_number)
-                )
-        snapshot = snapshot_outcomes_for_settings(corpus, queries, settings)
-        for index, by_form in snapshot.items():
-            for form, values in by_form.items():
-                outcomes[("snapshot", repository, form, index)] = tuple(
-                    sorted(values, key=lambda outcome: outcome.issue_number)
-                )
+    for task in tasks:
+        outcomes.update(_compute_outcome_task(task, corpora, queries_by_repository, settings))
     return outcomes
+
+
+def _compute_outcome_task(
+    task: tuple[str, str],
+    corpora: dict[str, RepositoryCorpus] | None = None,
+    queries_by_repository: dict[str, tuple[Any, ...]] | None = None,
+    settings: Sequence[BM25Setting] | None = None,
+) -> dict[tuple[str, str, str, int], tuple[QueryOutcome, ...]]:
+    if corpora is None or queries_by_repository is None or settings is None:
+        assert _PARALLEL_INPUT is not None
+        corpora, queries_by_repository, settings = _PARALLEL_INPUT
+    repository, mode = task
+    corpus = corpora[repository]
+    queries = queries_by_repository[repository]
+    outcomes: dict[tuple[str, str, str, int], tuple[QueryOutcome, ...]] = {}
+    if mode == "replay":
+        by_index = replay_outcomes_for_settings_forms(corpus, queries, settings, QUERY_FORMS)
+    else:
+        by_index = snapshot_outcomes_for_settings(corpus, queries, settings)
+    for index, by_form in by_index.items():
+        for form, values in by_form.items():
+            outcomes[(mode, repository, form, index)] = tuple(
+                sorted(values, key=lambda outcome: outcome.issue_number)
+            )
+    return outcomes
+
+
+def _compute_outcomes_in_parallel(
+    corpora: dict[str, RepositoryCorpus],
+    queries_by_repository: dict[str, tuple[Any, ...]],
+    settings: tuple[BM25Setting, ...],
+    tasks: list[tuple[str, str]],
+    context: Any,
+    *,
+    workers: int,
+) -> dict[tuple[str, str, str, int], tuple[QueryOutcome, ...]]:
+    global _PARALLEL_INPUT
+    _PARALLEL_INPUT = (corpora, queries_by_repository, settings)
+    worker_count = min(workers - 1, len(tasks) - 1)
+    pool = context.Pool(processes=worker_count)
+    try:
+        pending = [pool.apply_async(_compute_outcome_task, (task,)) for task in tasks[1:]]
+        outcomes = _compute_outcome_task(tasks[0], corpora, queries_by_repository, settings)
+        for item in pending:
+            outcomes.update(item.get())
+        return outcomes
+    finally:
+        pool.close()
+        pool.join()
+        _PARALLEL_INPUT = None
 
 
 def _aggregate_table(
