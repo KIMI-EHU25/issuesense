@@ -6,6 +6,7 @@ import argparse
 import logging
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -13,6 +14,8 @@ from issuesense import __version__
 from issuesense.config import load_settings
 from issuesense.db import make_engine
 from issuesense.errors import IssueSenseError
+from issuesense.evaluation.dataset import load_dataset
+from issuesense.evaluation.runner import run_evaluation
 from issuesense.github.client import GraphQLClient, resolve_github_token
 from issuesense.github.source import GitHubSource
 from issuesense.ingest import IngestResult, IngestService
@@ -39,6 +42,18 @@ def build_parser() -> argparse.ArgumentParser:
     verify = subparsers.add_parser("verify", help="re-fetch and compare sampled issues")
     verify.add_argument("repository", help="ingested GitHub owner/name")
 
+    evaluate = subparsers.add_parser("evaluate", help="run the frozen R2a evaluation")
+    evaluate.add_argument(
+        "--dataset",
+        default="eval/datasets/dev-v1.json",
+        help="frozen numbers-only development dataset",
+    )
+    evaluate.add_argument(
+        "--output-dir",
+        default="runs/r2a",
+        help="ignored directory for deterministic evaluation artifacts",
+    )
+
     subparsers.add_parser("status", help="show local ingestion status")
     return parser
 
@@ -55,6 +70,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_ingest(args.repository, full=args.full)
         if args.command == "verify":
             return _run_verify(args.repository)
+        if args.command == "evaluate":
+            return _run_evaluate(args.dataset, args.output_dir)
         if args.command == "status":
             return _run_status()
     except KeyboardInterrupt:
@@ -128,6 +145,27 @@ def _run_verify(repository: str) -> int:
     for mismatch in result.mismatches:
         print(f"mismatch issue={mismatch.issue_number} area={mismatch.area}")
     return 1 if result.mismatches else 0
+
+
+def _run_evaluate(dataset_path: str, output_dir: str) -> int:
+    settings = load_settings()
+    dataset = load_dataset(Path(dataset_path))
+    engine = make_engine(settings.database_url)
+    try:
+        result = run_evaluation(engine, dataset, Path(output_dir))
+    finally:
+        engine.dispose()
+    selection = result["selection"]
+    chosen = ",".join(
+        f"{repository}={selection['chosen_on'][repository]['setting_index']}"
+        for repository in sorted(selection["chosen_on"])
+    )
+    print(
+        f"evaluate dataset={dataset.name} queries={len(dataset.queries)} "
+        f"settings={len(result['settings'])} chosen_on={chosen} "
+        f"final_setting={selection['final_setting_index']} output={output_dir}"
+    )
+    return 0
 
 
 def _run_status() -> int:

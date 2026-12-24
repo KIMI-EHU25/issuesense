@@ -6,7 +6,12 @@ from datetime import UTC, datetime, timedelta
 import numpy as np
 import pytest
 
-from issuesense.evaluation.bm25 import BM25Setting, SnapshotIndex, rank_scores
+from issuesense.evaluation.bm25 import (
+    BM25Setting,
+    SnapshotIndex,
+    all_settings,
+    rank_scores,
+)
 from issuesense.evaluation.bootstrap import (
     BOOTSTRAP_SAMPLES,
     BOOTSTRAP_SEED,
@@ -15,13 +20,14 @@ from issuesense.evaluation.bootstrap import (
     pooled_replicates,
 )
 from issuesense.evaluation.corpus import IssueRecord, RepositoryCorpus, TextState
-from issuesense.evaluation.dataset import DatasetQuery
+from issuesense.evaluation.dataset import DatasetQuery, EvaluationDataset
 from issuesense.evaluation.metrics import (
     QueryOutcome,
     aggregate_metrics,
     first_correct_rank,
 )
 from issuesense.evaluation.replay import ReplayState
+from issuesense.evaluation.runner import _selection
 from issuesense.evaluation.scoring import replay_outcomes, snapshot_outcomes
 from issuesense.evaluation.selection import cross_scored_choices, select_setting
 from issuesense.evaluation.tokenizer import cached_tokens, tokenizer
@@ -410,6 +416,37 @@ def test_selection_rule_ties() -> None:
     assert select_setting([(4, 0.5, 0.2), (2, 0.5, 0.2)]) == 2
     assert select_setting([(2, 0.5, 0.2), (1, 0.5, 0.3)]) == 1
     assert select_setting([(0, 0.5, 0.2), (1, 0.6, 0.1)]) == 1
+
+
+def test_cross_scoring_selection_used_setting_from_other_repository() -> None:
+    settings = all_settings()[:2]
+    outcomes: dict[tuple[str, str, str, int], tuple[QueryOutcome, ...]] = {}
+    aggregate_lookup: dict[tuple[str, str, str, int], dict[str, int | float]] = {}
+    ranks = {
+        "repo-a": ([1, 5, 2, None], [1, None, None, None]),
+        "repo-b": ([1, None, None, None], [1, 5, 2, None]),
+    }
+    for repository, (setting_zero, setting_one) in ranks.items():
+        for index, rank_list in enumerate((setting_zero, setting_one)):
+            values = tuple(
+                _outcome(rank, repository=repository, number=number)
+                for number, rank in enumerate(rank_list, start=1)
+            )
+            outcomes[("replay", repository, "title", index)] = values
+            aggregate_lookup[("replay", repository, "title", index)] = aggregate_metrics(values)
+    dataset = EvaluationDataset(
+        name="tiny",
+        extracted_at="2024-01-01T00:00:00+00:00",
+        fingerprint_version="x",
+        repositories={},
+        queries=(),
+        excluded_sources=(),
+    )
+    selection = _selection(dataset, settings, outcomes, aggregate_lookup, ("repo-a", "repo-b"))
+    assert selection["chosen_on"]["repo-a"]["setting_index"] == 0
+    assert selection["chosen_on"]["repo-b"]["setting_index"] == 1
+    assert selection["cross_scored"]["repo-a"]["setting_index"] == 1
+    assert selection["cross_scored"]["repo-b"]["setting_index"] == 0
 
 
 def test_snapshot_uses_whole_repository_statistics_but_filters_candidates() -> None:

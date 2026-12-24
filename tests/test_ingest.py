@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 from sqlalchemy import func, select, text
@@ -9,6 +10,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from issuesense import cli
 from issuesense.cli import format_ingest_result
 from issuesense.config import Settings
 from issuesense.errors import (
@@ -17,7 +19,11 @@ from issuesense.errors import (
     IssueSenseError,
     RetryLimitError,
 )
-from issuesense.evaluation.dataset import build_dataset, ensure_dataset_fingerprints
+from issuesense.evaluation.dataset import (
+    build_dataset,
+    ensure_dataset_fingerprints,
+    write_dataset,
+)
 from issuesense.github.models import (
     FetchProblem,
     IssueData,
@@ -426,7 +432,13 @@ def test_two_repositories_with_the_same_issue_numbers_do_not_mix(clean_db: Engin
     assert verification.mismatches == ()
 
 
-def test_evaluation_dataset_fingerprint_rejects_changed_database(clean_db: Engine) -> None:
+def test_evaluation_dataset_fingerprint_rejects_changed_database(
+    clean_db: Engine,
+    test_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
     _service(clean_db, StubSource(_issues(2)), page_size=2).ingest("owner/repo", full=True)
     dataset = build_dataset(clean_db, extracted_at=T4)
     assert dataset.repositories["owner/repo"].issue_count == 2
@@ -440,6 +452,23 @@ def test_evaluation_dataset_fingerprint_rejects_changed_database(clean_db: Engin
 
     with pytest.raises(IssueSenseError, match="fingerprint mismatch"):
         ensure_dataset_fingerprints(clean_db, dataset)
+
+    dataset_path = tmp_path / "changed-database.json"
+    write_dataset(dataset, dataset_path)
+    monkeypatch.setenv("ISSUESENSE_DATABASE_URL", test_settings.test_database_url)
+    monkeypatch.setenv("ISSUESENSE_TEST_DATABASE_URL", test_settings.test_database_url)
+    code = cli.main(
+        [
+            "evaluate",
+            "--dataset",
+            str(dataset_path),
+            "--output-dir",
+            str(tmp_path / "results"),
+        ]
+    )
+    assert code == 1
+    assert "fingerprint mismatch" in capsys.readouterr().err
+    assert not (tmp_path / "results" / "results.json").exists()
 
 
 def test_full_ingest_of_empty_repository_completes(clean_db: Engine) -> None:
