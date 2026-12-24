@@ -164,6 +164,32 @@ class ReplayState:
         scores = self.scores(query_terms, k1=k1, b=b)
         return [scores.get(number, 0.0) for number in self.document_numbers]
 
+    def scores_grid(
+        self,
+        query_terms: Sequence[str],
+        variants: Sequence[tuple[float, float]],
+    ) -> list[dict[int, float]]:
+        """Score the same postings for several (k1, b) pairs in one traversal."""
+
+        n_docs = self._document_count
+        avg_length = self.average_length
+        score_maps: list[dict[int, float]] = [{} for _ in variants]
+        if n_docs == 0 or avg_length == 0:
+            return score_maps
+        for term in dict.fromkeys(query_terms):
+            postings = self._postings.get(term)
+            if not postings:
+                continue
+            df = len(postings)
+            idf = math.log(1.0 + (n_docs - df + 0.5) / (df + 0.5))
+            for number, tf in postings.items():
+                length = self._doc_lengths[number]
+                for position, (k1, b) in enumerate(variants):
+                    denominator = tf + k1 * (1.0 - b + b * length / avg_length)
+                    scores = score_maps[position]
+                    scores[number] = scores.get(number, 0.0) + idf * tf / denominator
+        return score_maps
+
     def ranked(
         self,
         query_terms: Sequence[str],

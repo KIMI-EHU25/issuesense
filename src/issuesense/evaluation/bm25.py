@@ -5,10 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import bm25s  # type: ignore[import-untyped]
+import numpy as np
 
 from issuesense.evaluation.tokenizer import tokenizer
 
@@ -90,22 +92,54 @@ def distinct_query_terms(text: str, tokenizer_version: str) -> list[str]:
 
 
 def rank_scores(
-    numbers: Sequence[int],
-    scores: Sequence[float],
+    numbers: Sequence[int] | np.ndarray,
+    scores: Sequence[float] | np.ndarray,
     *,
     limit: int | None = None,
 ) -> list[tuple[int, float]]:
     """Round to 4 decimals, omit zero, sort score desc then issue number asc."""
 
-    values = [
-        (round(float(score), 4), int(number))
-        for number, score in zip(numbers, scores, strict=True)
-        if round(float(score), 4) > 0
-    ]
-    values.sort(key=lambda item: (-item[0], item[1]))
+    if len(numbers) != len(scores):
+        raise ValueError("numbers and scores must have equal length")
+    return _rank_arrays(
+        np.asarray(numbers, dtype=np.int64),
+        np.asarray(scores, dtype=np.float64),
+        limit,
+    )
+
+
+def rank_score_map(
+    scores: Mapping[int, float], *, limit: int | None = None
+) -> list[tuple[int, float]]:
+    """The same ranking rule for an already number-to-score mapping."""
+
+    if not scores:
+        return []
+    return _rank_arrays(
+        np.fromiter(scores.keys(), dtype=np.int64, count=len(scores)),
+        np.fromiter(scores.values(), dtype=np.float64, count=len(scores)),
+        limit,
+    )
+
+
+def _rank_arrays(
+    numbers: np.ndarray,
+    scores: np.ndarray,
+    limit: int | None,
+) -> list[tuple[int, float]]:
+    rounded = np.round(scores, 4)
+    positive = rounded > 0
+    filtered_numbers = numbers[positive]
+    filtered_scores = rounded[positive]
+    if not len(filtered_numbers):
+        return []
+    order = np.lexsort((filtered_numbers, -filtered_scores))
+    sorted_numbers = filtered_numbers[order]
+    sorted_scores = filtered_scores[order]
     if limit is not None:
-        values = values[:limit]
-    return [(number, score) for score, number in values]
+        sorted_numbers = sorted_numbers[:limit]
+        sorted_scores = sorted_scores[:limit]
+    return list(zip(sorted_numbers.tolist(), sorted_scores.tolist(), strict=True))
 
 
 def bm25_term_score(
@@ -165,14 +199,27 @@ class SnapshotIndex:
     def vocabulary_size(self) -> int:
         return self._vocab_size
 
-    def raw_scores(self, query_terms: Sequence[str]) -> list[float]:
+    def score_array(self, query_terms: Sequence[str]) -> np.ndarray:
         if self._index is None:
-            return []
+            return np.zeros(0, dtype=np.float64)
         query_ids = list(dict.fromkeys(term for term in query_terms if term in self._vocab))
         if not query_ids:
-            return [0.0] * len(self.numbers)
+            return np.zeros(len(self.numbers), dtype=np.float64)
         scores = self._index.get_scores_from_ids([self._vocab[term] for term in query_ids])
-        return [float(value) for value in scores]
+        return np.asarray(scores, dtype=np.float64)
+
+    def raw_scores(self, query_terms: Sequence[str]) -> list[float]:
+        return [float(value) for value in self.score_array(query_terms)]
 
     def ranked(self, query_terms: Sequence[str], *, limit: int = 10) -> list[tuple[int, float]]:
         return rank_scores(self.numbers, self.raw_scores(query_terms), limit=limit)
+
+    def save(self, directory: Path) -> None:
+        if self._index is None:
+            raise ValueError("cannot save an empty snapshot index")
+        directory.mkdir(parents=True, exist_ok=True)
+        self._index.save(
+            str(directory),
+            show_progress=False,
+            leave_progress=False,
+        )

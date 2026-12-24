@@ -5,7 +5,9 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 
-from issuesense.evaluation.bm25 import BM25Setting, SnapshotIndex, rank_scores
+import numpy as np
+
+from issuesense.evaluation.bm25 import BM25Setting, SnapshotIndex, rank_score_map, rank_scores
 from issuesense.evaluation.corpus import IssueRecord, RepositoryCorpus
 from issuesense.evaluation.dataset import DatasetQuery
 from issuesense.evaluation.metrics import (
@@ -128,9 +130,14 @@ def snapshot_outcomes(
             candidate_set = candidate_numbers(corpus, query)
         else:
             candidate_set = candidates[query.number]
-        all_scores = index.raw_scores(terms)
-        candidate_scores = [all_scores[positions[number]] for number in candidate_set]
-        ranked = rank_scores(candidate_set, candidate_scores)
+        all_scores = index.score_array(terms)
+        candidate_positions = np.fromiter(
+            (positions[number] for number in candidate_set),
+            dtype=np.int64,
+            count=len(candidate_set),
+        )
+        candidate_scores = all_scores[candidate_positions]
+        ranked = rank_scores(np.asarray(candidate_set, dtype=np.int64), candidate_scores)
         outcomes.append(_make_outcome(query, [number for number, _ in ranked], setting))
     return tuple(outcomes)
 
@@ -165,10 +172,11 @@ def replay_outcomes_for_settings(
             issue = by_number[query.number]
             state.advance_before(issue.created_at)
             terms = cached_tokens(variants[0][1].tokenizer, query_text(issue, form))
-            for index, setting in variants:
-                ranked = [
-                    number for number, _score in state.ranked(terms, k1=setting.k1, b=setting.b)
-                ]
+            score_maps = state.scores_grid(
+                terms, [(setting.k1, setting.b) for _, setting in variants]
+            )
+            for (index, setting), scores in zip(variants, score_maps, strict=True):
+                ranked = [number for number, _score in rank_score_map(scores)]
                 per_index[index].append(_make_outcome(query, ranked, setting))
         for index, outcomes in per_index.items():
             result[index] = tuple(outcomes)
@@ -184,6 +192,19 @@ def snapshot_outcomes_for_settings(
 
     candidates = candidate_map(corpus, queries)
     issues = corpus.issues
+    all_numbers = np.asarray([issue.number for issue in issues], dtype=np.int64)
+    positions = {number: position for position, number in enumerate(all_numbers.tolist())}
+    candidate_arrays = {
+        number: np.asarray(numbers, dtype=np.int64) for number, numbers in candidates.items()
+    }
+    candidate_positions = {
+        number: np.fromiter(
+            (positions[value] for value in numbers),
+            dtype=np.int64,
+            count=len(numbers),
+        )
+        for number, numbers in candidates.items()
+    }
     result: dict[int, dict[str, tuple[QueryOutcome, ...]]] = {}
     for index, setting in enumerate(settings):
         index_obj = SnapshotIndex(
@@ -196,7 +217,6 @@ def snapshot_outcomes_for_settings(
             ],
             setting=setting,
         )
-        positions = {number: position for position, number in enumerate(index_obj.numbers)}
         by_form: dict[str, list[QueryOutcome]] = {form: [] for form in QUERY_FORMS}
         for form in QUERY_FORMS:
             selected = [
@@ -208,12 +228,9 @@ def snapshot_outcomes_for_settings(
             for query in selected:
                 issue = corpus.by_number[query.number]
                 terms = cached_tokens(setting.tokenizer, query_text(issue, form))
-                all_scores = index_obj.raw_scores(terms)
-                candidates_for_query = candidates[query.number]
-                candidate_scores = [
-                    all_scores[positions[number]] for number in candidates_for_query
-                ]
-                ranked = rank_scores(candidates_for_query, candidate_scores)
+                all_scores = index_obj.score_array(terms)
+                candidate_scores = all_scores[candidate_positions[query.number]]
+                ranked = rank_scores(candidate_arrays[query.number], candidate_scores)
                 by_form[form].append(
                     _make_outcome(query, [number for number, _ in ranked], setting)
                 )

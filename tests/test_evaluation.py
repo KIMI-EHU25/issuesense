@@ -10,6 +10,7 @@ from issuesense.evaluation.bm25 import (
     BM25Setting,
     SnapshotIndex,
     all_settings,
+    rank_score_map,
     rank_scores,
 )
 from issuesense.evaluation.bootstrap import (
@@ -304,6 +305,7 @@ def test_ties_are_stable_and_independent_of_input_order() -> None:
     second = rank_scores([2, 3, 1], [0.5, 0.5, 0.5])
     assert first == second == [(1, 0.5), (2, 0.5), (3, 0.5)]
     assert rank_scores([2, 1], [0.50004, 0.50001]) == [(1, 0.5), (2, 0.5)]
+    assert rank_score_map({3: 0.5, 1: 0.5, 2: 0.5}) == first
 
 
 def test_hit_at_k_and_mrr_at_10() -> None:
@@ -349,6 +351,16 @@ def test_bm25_formula_uses_distinct_terms_and_lucene_idf() -> None:
         math.log(1 + (4 - 3 + 0.5) / (3 + 0.5)) * 4 / (4 + 1.2 * (1 - 0.75 + 0.75 * 4 / 3))
     )
     assert state.scores(["red"])[3] == pytest.approx(expected_doc_3)
+
+
+def test_scores_grid_matches_individual_scores_exactly() -> None:
+    state = ReplayState(_stats_corpus(), SETTING)
+    state.advance_before(T5)
+    terms = ("red", "blue", "green")
+    variants = ((1.2, 0.75), (0.9, 0.5), (1.6, 0.25), (0.9, 0.75))
+    grid = state.scores_grid(terms, variants)
+    for scores, (k1, b) in zip(grid, variants, strict=True):
+        assert scores == state.scores(terms, k1=k1, b=b)
 
 
 def test_bootstrap_clusters_stay_whole_fixed_seed_and_hand_checked() -> None:
