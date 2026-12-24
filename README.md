@@ -9,8 +9,10 @@ embeddings, comments and resolution discovery are not part of this scope.
 ## Requirements and isolation
 
 - Python 3.12 and [uv](https://docs.astral.sh/uv/).
-- A Docker daemon available through the dedicated `colima-issuesense` context.
-  This project uses port `127.0.0.1:55432` only and a named volume
+- A Docker daemon. This environment uses a dedicated Colima VM named
+  `issuesense`, with context `colima-issuesense`. Other Docker installations
+  work too: omit `DOCKER_CONTEXT` and use the usual Docker context. This
+  project uses port `127.0.0.1:55432` only and a named volume
   `issuesense_pgdata`.
 - `gh` authentication or `GITHUB_TOKEN`. The token is read into memory only;
   it is never logged, written or included in reports.
@@ -18,19 +20,16 @@ embeddings, comments and resolution discovery are not part of this scope.
   `pgvector/pgvector:1.0.0-pg18-bookworm@sha256:a4ef0e037c156e06c65a59e5633ef42cb70bf7c4008a48b2d36ebad76aa34784`.
   It contains PostgreSQL 18.7 and pgvector 1.0.0.
 
-Always set the dedicated Docker context for Docker commands. Do not switch the
-global Docker context:
+For the dedicated Colima VM, create and start only the IssueSense profile.
+Do not switch the global Docker context or change the default profile:
 
 ```bash
-export DOCKER_CONTEXT=colima-issuesense
+colima start issuesense --cpus 2 --memory 4 --disk 30 --activate=false
 ```
 
-The host `.cache` directory was not writable in the worker environment, so
-the commands below use a project-local, git-ignored uv cache:
-
-```bash
-export UV_CACHE_DIR="$PWD/.uv-cache"
-```
+When using that VM, set `DOCKER_CONTEXT=colima-issuesense` for Docker commands.
+If you use another Docker installation, omit that variable. The commands below
+show the dedicated context where needed.
 
 ## Local setup
 
@@ -39,13 +38,8 @@ cp .env.example .env
 # Edit .env and choose a local-only database password. Never commit .env.
 # If the existing named volume already exists, reuse its password.
 
-uv sync --frozen
-uv run alembic upgrade head
-DOCKER_CONTEXT=colima-issuesense docker compose up -d --wait
-```
-
-```bash
-DOCKER_CONTEXT=colima-issuesense docker compose up -d --wait
+export DOCKER_CONTEXT=colima-issuesense   # omit for other Docker installations
+docker compose up -d --wait
 uv sync --frozen
 uv run alembic upgrade head
 ```
@@ -136,9 +130,10 @@ re-fetched. Upserts make that overlap harmless.
 
 An invalid top-level cursor marks the run `failed` and starts a new full run
 from the beginning (or a new incremental run from the last successful
-watermark). A persistent page-level GraphQL error or exhausted retry budget
-halves the page size down to one issue. The remaining single issue is
-identified by a lightweight identifier query, recorded as
+watermark). Page fetch failures shrink the page size down to one issue after
+repeated GraphQL errors or exhausted retries. At size one, a lightweight
+identifier query finds the issue and the page is requested once more. If a
+GraphQL error still persists, the issue is recorded as
 `{"issue_number": ..., "error_type": ...}` and skipped; the run finishes as
 `completed_with_errors` without moving the watermark. Nested invalid cursors
 restart that one connection once from its first page; a second failure marks
@@ -151,7 +146,10 @@ attempts with exponential jitter bounded by 60 seconds. `Retry-After` takes
 priority over hourly reset; the hourly reset is used only when the reported
 remaining quota is zero. A secondary-rate-limit response without
 `Retry-After` waits at least 60 seconds. Authentication, permission and
-unknown-repository failures stop immediately.
+unknown-repository failures stop immediately. If retries run out because of
+network, 5xx or rate-limit errors (including overview or identifier queries),
+the command exits non-zero but leaves the sync `running` at its committed
+cursor; run the same ingest command again to resume.
 
 ## Text history and recovery
 
@@ -232,7 +230,6 @@ With the Compose database healthy:
 
 ```bash
 export DOCKER_CONTEXT=colima-issuesense
-export UV_CACHE_DIR="$PWD/.uv-cache"
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy
