@@ -513,11 +513,7 @@ def test_vectors_of_old_texts_are_not_accepted_as_current(
     setting = _ready_dense(root, clean_db)
     assert update._dense_index_is_current(clean_db, "org/repo", setting, root)[0] is True
     with clean_db.begin() as connection:
-        connection.execute(
-            sql_update(Issue)
-            .where(Issue.number == 1)
-            .values(title="alpha changed", content_digest="a" * 64)
-        )
+        connection.execute(sql_update(Issue).where(Issue.number == 1).values(title="alpha changed"))
     assert update._dense_index_is_current(clean_db, "org/repo", setting, root)[0] is False
 
 
