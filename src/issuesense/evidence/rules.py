@@ -15,7 +15,7 @@ from datetime import datetime
 
 from issuesense.contracts import MAX_EXCERPT_CHARACTERS, AuthorRole, CommentKind
 
-RULES_VERSION = "1.0"
+RULES_VERSION = "1.1"
 
 TEAM_ROLES = frozenset({AuthorRole.OWNER, AuthorRole.MEMBER, AuthorRole.COLLABORATOR})
 
@@ -32,6 +32,7 @@ _ASSOCIATION_ROLES = {
 
 _HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _SENTENCE_BOUNDARY = re.compile(r"[.!?]+(?=\s|$)|\n+")
+_LIST_ITEM_MARKER = re.compile(r"(?m)^[ \t]*\d+\.(?=[ \t]|$)")
 _EMAIL_CUT = re.compile(
     r"(?:on\s+.{1,250}?wrote:\s*|—?\s*reply to this email directly|"
     r"you are receiving this because|message id:)",
@@ -81,6 +82,7 @@ def clean_comment_text(body: str) -> str:
             continue
         if stripped.startswith("```") or stripped.startswith("~~~"):
             fence = stripped[:3]
+            kept.append("[code block]")
             continue
         if stripped.startswith(">"):
             continue
@@ -172,7 +174,7 @@ def extract_pr_references(
 
 def _sentences(text: str) -> Iterator[tuple[int, int, str]]:
     start = 0
-    for match in _SENTENCE_BOUNDARY.finditer(text):
+    for match in _sentence_boundaries(text):
         end = match.end()
         if end > start:
             yield start, end, text[start:end]
@@ -182,33 +184,36 @@ def _sentences(text: str) -> Iterator[tuple[int, int, str]]:
 
 
 def _sentence_span(text: str, start: int, end: int) -> tuple[int, int]:
+    boundaries = _sentence_boundaries(text)
     left = 0
-    for match in _SENTENCE_BOUNDARY.finditer(text[:start]):
-        left = match.end()
+    for match in boundaries:
+        if match.end() <= start:
+            left = match.end()
+        else:
+            break
     right = len(text)
-    found = _SENTENCE_BOUNDARY.search(text, end)
-    if found is not None:
-        right = found.end()
+    for match in boundaries:
+        if match.start() >= end:
+            right = match.end()
+            break
     return left, right
 
 
+def _sentence_boundaries(text: str) -> list[re.Match[str]]:
+    list_marker_dots = {match.end() - 1 for match in _LIST_ITEM_MARKER.finditer(text)}
+    return [
+        match
+        for match in _SENTENCE_BOUNDARY.finditer(text)
+        if not (match.start() in list_marker_dots and match.group(0).startswith("."))
+    ]
+
+
 def _window(text: str, start: int, end: int, limit: int) -> tuple[str, bool]:
-    left, right = _sentence_span(text, start, end)
-    sentence = _normalise_space(text[left:right]).strip()
-    if len(sentence) <= limit:
-        return sentence, False
-    sentence_text = text[left:right]
-    focus_start = max(0, start - left)
-    focus_end = min(len(sentence_text), end - left)
-    room = max(0, limit - (focus_end - focus_start))
-    window_start = max(0, focus_start - room // 2)
-    window_end = min(len(sentence_text), window_start + limit)
-    if window_end - window_start < limit:
-        window_start = max(0, window_end - limit)
-    excerpt = _normalise_space(sentence_text[window_start:window_end]).strip()
-    if len(excerpt) > limit:
-        excerpt = excerpt[:limit].rstrip()
-    return excerpt, True
+    left, _ = _sentence_span(text, start, end)
+    excerpt = _normalise_space(text[left:]).strip()
+    if len(excerpt) <= limit:
+        return excerpt, False
+    return excerpt[:limit].rstrip(), True
 
 
 def _normalise_space(text: str) -> str:
@@ -222,7 +227,7 @@ def excerpt_around(
     *,
     limit: int = MAX_EXCERPT_CHARACTERS,
 ) -> tuple[str, bool]:
-    """Return a <= limit excerpt around a matched span, flagging truncation."""
+    """Return the matched sentence and following text, up to ``limit`` chars."""
 
     if limit < 1:
         return "", True

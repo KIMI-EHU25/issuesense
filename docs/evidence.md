@@ -45,7 +45,10 @@ For a batch of stored issue node IDs, one GraphQL query asks for:
   never requested, stored or logged. Comment bodies go only to the database.
 * PR node ID, real repository, number, title, state, timestamps and URL. Every
   nested connection follows its cursor. Closing PRs also store up to 100
-  changed files; `files_complete` says whether 100 was all of them.
+  changed files; `files_complete` says whether 100 was all of them. A PR of
+  another repository that only mentions the issue stays stored, but it is not
+  shown as an item and gives no `related_merged_pr` label. Closing PRs of
+  other repositories remain visible.
 
 Comment text that names a PR is looked up by repository number for team
 comments. A merged referenced PR becomes a `comment_text` link (relation
@@ -87,8 +90,9 @@ reopened after that merge and no later team comment says the problem remains.
 Reopened-after-fix or a later contradiction removes `closed_by_merged_pr` and
 `fix_reported_by_team`; the contradicting source stays visible next to the
 fix. `related_merged_pr` covers a merged closing PR on an open/reopened issue
-or a merged PR that only mentions the issue. A closed issue without a merged
-closing PR, a team fix report, a duplicate or a reasoned decline is
+or a merged PR of the same repository that only mentions the issue. A closed
+issue without a merged closing PR, a team fix report, a duplicate or a
+reasoned decline is
 `closed_without_verified_fix`. An open issue with no other evidence is
 `open_without_evidence`. `not_checked` is the only label for `not_fetched` or
 `failed`.
@@ -99,6 +103,8 @@ closing PR, a team fix report, a duplicate or a reasoned decline is
 `IssueEvidence` per requested node ID even when the issue has no state row.
 It issues a fixed number of SQL queries independent of the number of issues.
 It returns at most eight evidence items, best first, with `items_total` and
-`truncated`; excerpts are at most 400 characters around the matching
-sentence, with control and invisible characters removed. Every source URL
+`truncated`; excerpts are at most 400 characters, start with the matched
+sentence and continue with the text after it. A numbered list marker such as
+`1.` does not end the sentence. A removed fenced code block is represented by
+`[code block]`. Control and invisible characters are removed. Every source URL
 starts with `https://github.com/`. No score or confidence number is exposed.

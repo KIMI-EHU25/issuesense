@@ -3,8 +3,9 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, func, select
 from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session
 
 from issuesense.contracts import (
     AuthorRole,
@@ -17,6 +18,7 @@ from issuesense.contracts import (
     ResolutionLabel,
 )
 from issuesense.evidence.provider import StoredEvidenceProvider
+from issuesense.models import IssuePullRequestLink, PullRequest
 from tests.factories import T1, T2, T3, T4
 from tests.test_evidence_support import (
     node_for,
@@ -132,6 +134,76 @@ def test_pull_request_in_another_repository(evidence_db: Engine) -> None:
     assert evidence.items[0].pull_request is not None
     assert evidence.items[0].pull_request.same_repository is False
     assert evidence.items[0].pull_request.repository == "elsewhere/project"
+
+
+def test_other_repository_merged_mention_gives_no_label_and_no_item(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id)
+    pull_request_id = seed_pull_request(
+        evidence_db,
+        "PR_other_mention",
+        repository="elsewhere/project",
+        number=8,
+    )
+    seed_link(
+        evidence_db,
+        issue_id,
+        pull_request_id,
+        relation="mentioned",
+        source="cross_reference",
+        source_key="XREF_other",
+    )
+    evidence = _evidence(evidence_db, 1)
+    assert ResolutionLabel.RELATED_MERGED_PR not in evidence.labels
+    assert evidence.items_total == 0
+    assert evidence.items == ()
+
+    with Session(evidence_db) as session:
+        assert (
+            session.scalar(
+                select(func.count())
+                .select_from(PullRequest)
+                .where(PullRequest.node_id == "PR_other_mention")
+            )
+            == 1
+        )
+        assert (
+            session.scalar(
+                select(func.count())
+                .select_from(IssuePullRequestLink)
+                .where(IssuePullRequestLink.issue_id == issue_id)
+            )
+            == 1
+        )
+
+
+def test_same_repository_merged_mention_keeps_label_and_item(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id)
+    pull_request_id = seed_pull_request(
+        evidence_db,
+        "PR_same_mention",
+        number=9,
+        state="MERGED",
+    )
+    seed_link(
+        evidence_db,
+        issue_id,
+        pull_request_id,
+        relation="mentioned",
+        source="cross_reference",
+        source_key="XREF_same",
+    )
+    evidence = _evidence(evidence_db, 1)
+    assert ResolutionLabel.RELATED_MERGED_PR in evidence.labels
+    assert evidence.items_total == 1
+    assert evidence.items[0].pull_request is not None
 
 
 def test_commit_as_closer(evidence_db: Engine) -> None:
@@ -588,7 +660,7 @@ def test_all_items_have_github_source_urls(evidence_db: Engine) -> None:
         assert item.source_url.startswith("https://github.com/")
         assert isinstance(item.category, EvidenceCategory)
     assert evidence.fetched_at == T4
-    assert evidence.rules_version == "1.0"
+    assert evidence.rules_version == "1.1"
 
 
 def test_changed_files_stored_for_closing_pr(evidence_db: Engine) -> None:

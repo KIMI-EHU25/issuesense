@@ -263,10 +263,11 @@ class StoredEvidenceProvider:
             relations = pull_request_relations[node_id]
             sources = pull_request_sources[node_id]
             is_actual_closing = "closing" in relations and bool(sources & _ACTUAL_CLOSING_SOURCES)
+            same_repository = pull_request.repository_full_name.lower() == issue.repository.lower()
             if pull_request.state == "MERGED":
                 if is_actual_closing:
                     closing_merged.append(pull_request)
-                elif "mentioned" in relations:
+                elif "mentioned" in relations and same_repository:
                     mentioned_only_merged.append(pull_request)
 
         reopened_at = state.last_reopened_at
@@ -376,6 +377,11 @@ class StoredEvidenceProvider:
             is_actual_closing = "closing" in pull_request_relations[node_id] and bool(
                 pull_request_sources[node_id] & _ACTUAL_CLOSING_SOURCES
             )
+            same_repository = pull_request.repository_full_name.lower() == issue.repository.lower()
+            # A PR of another repository that only mentions the issue is kept in
+            # the database for provenance, but it is not evidence shown here.
+            if not same_repository and not is_actual_closing:
+                continue
             if relation is PullRequestRelation.CLOSING:
                 file_refs = tuple(
                     ChangedFileRef(
@@ -398,8 +404,7 @@ class StoredEvidenceProvider:
                 state=PullRequestState(pull_request.state),
                 merged_at=pull_request.merged_at,
                 relation=relation,
-                same_repository=pull_request.repository_full_name.lower()
-                == issue.repository.lower(),
+                same_repository=same_repository,
                 changed_files=file_refs,
                 changed_files_total=changed_files_total,
             )

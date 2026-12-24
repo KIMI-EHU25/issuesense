@@ -31,7 +31,7 @@ def _assess(
 
 
 def test_rules_version_is_stable() -> None:
-    assert RULES_VERSION == "1.0"
+    assert RULES_VERSION == "1.1"
 
 
 def test_author_role_mapping_and_team_definition() -> None:
@@ -58,6 +58,7 @@ def test_clean_removes_quotes_code_and_html_comments() -> None:
     assert "because the code block" not in cleaned
     assert "hidden explanation" not in cleaned
     assert "A real sentence remains." in cleaned
+    assert "[code block]" in cleaned
 
 
 def test_question_about_workaround_is_not_a_workaround() -> None:
@@ -224,3 +225,35 @@ def test_excerpt_is_bounded() -> None:
     assert assessment is not None
     assert len(assessment.excerpt) <= 400
     assert assessment.excerpt_truncated
+
+
+def test_excerpt_continues_after_the_matched_sentence_into_list_steps() -> None:
+    body = (
+        "An unrelated introduction. My current workaround is\n"
+        "1. Download the installer\n"
+        "2. Run it in a clean directory\n"
+        "3. Restart the terminal."
+    )
+    assessment = _assess(body)
+    assert assessment is not None
+    assert assessment.kind is CommentKind.WORKAROUND
+    assert assessment.excerpt.startswith("My current workaround is")
+    assert "1. Download the installer" in assessment.excerpt
+    assert "2. Run it in a clean directory" in assessment.excerpt
+    assert "An unrelated introduction" not in assessment.excerpt
+
+
+def test_list_item_number_does_not_end_the_sentence() -> None:
+    assessment = _assess("1. As a workaround, try the older release.")
+    assert assessment is not None
+    assert assessment.excerpt.startswith("1. As a workaround")
+
+
+def test_removed_code_block_is_named_in_the_excerpt() -> None:
+    body = "As a workaround, run this:\n```sh\nuv venv\n```\nThen retry the command."
+    assessment = _assess(body)
+    assert assessment is not None
+    assert assessment.kind is CommentKind.WORKAROUND
+    assert "code block" in assessment.excerpt
+    assert "uv venv" not in assessment.excerpt
+    assert "Then retry the command." in assessment.excerpt
