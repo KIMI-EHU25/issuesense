@@ -114,6 +114,27 @@ def test_quoted_fix_text_is_removed_before_matching() -> None:
     assert assessment.kind is CommentKind.UNCLASSIFIED
 
 
+def test_email_reply_boilerplate_is_not_an_explanation() -> None:
+    body = (
+        "Thanks for the report.\n\n"
+        "On Tue, Jan 1, 2025 at 10:00 AM Someone wrote:\n"
+        "> quoted text\n\n"
+        "—Reply to this email directly, view it on GitHub.\n"
+        "You are receiving this because you were mentioned."
+    )
+    assessment = _assess(body)
+    assert assessment is not None
+    assert assessment.kind is CommentKind.UNCLASSIFIED
+
+
+def test_first_person_reflection_is_not_an_explanation() -> None:
+    assessment = _assess(
+        "I hadn't thought of that, because the error is coming from another package."
+    )
+    assert assessment is not None
+    assert assessment.kind is CommentKind.UNCLASSIFIED
+
+
 def test_bot_comment_is_ignored() -> None:
     assert _assess("As a workaround, do the thing.", role=AuthorRole.BOT) is None
 

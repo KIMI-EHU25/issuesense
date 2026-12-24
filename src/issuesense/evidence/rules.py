@@ -32,6 +32,11 @@ _ASSOCIATION_ROLES = {
 
 _HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _SENTENCE_BOUNDARY = re.compile(r"[.!?]+(?=\s|$)|\n+")
+_EMAIL_CUT = re.compile(
+    r"(?:on\s+.{1,250}?wrote:\s*|—?\s*reply to this email directly|"
+    r"you are receiving this because|message id:)",
+    re.IGNORECASE,
+)
 
 _GITHUB_PULL_URL = re.compile(
     r"https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pull/(\d+)\b",
@@ -63,6 +68,9 @@ def clean_comment_text(body: str) -> str:
     """
 
     text = _HTML_COMMENT.sub(" ", body.replace("\r\n", "\n").replace("\r", "\n"))
+    email_cut = _EMAIL_CUT.search(text)
+    if email_cut is not None:
+        text = text[: email_cut.start()]
     kept: list[str] = []
     fence: str | None = None
     for line in text.split("\n"):
@@ -278,8 +286,12 @@ _WORKAROUND_NEGATION = re.compile(
 _EXPLANATION_PATTERNS = tuple(
     re.compile(pattern, re.IGNORECASE)
     for pattern in (
-        r"\bbecause\b",
         r"\bdue to\b",
+        r"\b(?:we|uv)\b[^.\n]{0,100}\bbecause\b",
+        r"\b(?:it|this|that)\s+(?:is|was|'s|happens?|occurs?|comes?|results?)"
+        r"\b[^.\n]{0,80}\bbecause\b",
+        r"\b(?:expected|normal|intended|correct|ok|fine)\b[^.\n]{0,80}\bbecause\b",
+        r"\b(?:can'?t|cannot|don'?t|doesn'?t|won'?t|not)\b[^.\n]{0,80}\bbecause\b",
         r"\b(?:this|that|it)\s+(?:is|'s|was|happens?|occurs?)\s+(?:because|due to|when)\b",
         r"\bthe reason\b",
         r"\bthat'?s why\b",
