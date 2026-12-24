@@ -82,7 +82,7 @@ class GraphQLEvidenceSource:
         self,
         client: EvidenceGraphQLExecutor,
         *,
-        comment_page_size: int = 10,
+        comment_page_size: int = 25,
         closing_page_size: int = 2,
         auto_closing_page_size: int = 2,
         timeline_page_size: int = 5,
