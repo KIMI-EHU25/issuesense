@@ -44,6 +44,10 @@ uv sync --frozen
 uv run alembic upgrade head
 ```
 
+With a Docker VM (including Colima), place the repository clone in a folder
+the VM can see, such as your home folder. An unsupported location produces an
+empty init-script mount and `issuesense_test` is not created.
+
 Compose creates both `issuesense` and `issuesense_test`. The image's `PGDATA`
 is `/var/lib/postgresql/18/docker`, so the named volume is mounted at
 `/var/lib/postgresql` (not `/var/lib/postgresql/data`). Verify the running
