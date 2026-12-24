@@ -191,3 +191,26 @@ def test_product_build_resumes_after_interruption(clean_db: Engine, tmp_path: Pa
         assert session.query(EmbeddingIndex).one().status == "ready"
         assert session.query(IssueEmbedding).count() == 3
     assert not (index_directory(product_index_root(REPO, root), config) / "BUILDING.json").exists()
+
+
+def test_product_build_counts_issues_not_unique_texts(clean_db: Engine, tmp_path: Path) -> None:
+    ids = _seed(clean_db)
+    with clean_db.begin() as connection:
+        connection.execute(
+            update(Issue)
+            .where(Issue.id == ids["3"])
+            .values(
+                title="beta title",
+                body="beta body",
+                content_digest=hashlib.sha256(b"beta title").hexdigest(),
+            )
+        )
+    embed, _calls = _embedder()
+    result = build_product_dense(
+        clean_db, REPO, SETTING, embed, index_root=tmp_path / "product", batch_size=2
+    )
+    assert result.issue_count == 3
+    assert result.unique_texts == 2
+    with Session(clean_db) as session:
+        assert session.query(EmbeddingIndex).one().issue_count == 3
+        assert session.query(IssueEmbedding).count() == 3
