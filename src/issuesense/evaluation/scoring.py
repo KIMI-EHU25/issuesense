@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -79,22 +79,9 @@ def replay_outcomes(
     setting: BM25Setting,
     form: str,
 ) -> tuple[QueryOutcome, ...]:
-    selected = [
-        query
-        for query in queries
-        if query.repository == corpus.slug and form in query.eligible_forms
-    ]
-    by_number = corpus.by_number
-    selected.sort(key=lambda query: (by_number[query.number].created_at, query.number))
-    state = ReplayState(corpus, setting)
-    outcomes: list[QueryOutcome] = []
-    for query in selected:
-        issue = by_number[query.number]
-        state.advance_before(issue.created_at)
-        terms = cached_tokens(setting.tokenizer, query_text(issue, form))
-        ranked = [number for number, _score in state.ranked(terms)]
-        outcomes.append(_make_outcome(query, ranked, setting))
-    return tuple(outcomes)
+    """Compatibility wrapper; the benchmark path is the settings version."""
+
+    return replay_outcomes_for_settings(corpus, queries, (setting,), form)[0]
 
 
 def snapshot_outcomes(
@@ -102,44 +89,10 @@ def snapshot_outcomes(
     queries: Sequence[DatasetQuery],
     setting: BM25Setting,
     form: str,
-    *,
-    candidates: Mapping[int, Sequence[int]] | None = None,
 ) -> tuple[QueryOutcome, ...]:
-    selected = [
-        query
-        for query in queries
-        if query.repository == corpus.slug and form in query.eligible_forms
-    ]
-    selected.sort(key=lambda query: query.number)
-    issues = corpus.issues
-    index = SnapshotIndex(
-        numbers=[issue.number for issue in issues],
-        title_tokens=[cached_tokens(setting.tokenizer, issue.current_title) for issue in issues],
-        body_tokens=[
-            cached_tokens(setting.tokenizer, issue.current_body or "") for issue in issues
-        ],
-        setting=setting,
-    )
-    positions = {number: position for position, number in enumerate(index.numbers)}
-    outcomes: list[QueryOutcome] = []
-    for query in selected:
-        issue = corpus.by_number[query.number]
-        terms = cached_tokens(setting.tokenizer, query_text(issue, form))
-        candidate_set: Sequence[int]
-        if candidates is None:
-            candidate_set = candidate_numbers(corpus, query)
-        else:
-            candidate_set = candidates[query.number]
-        all_scores = index.score_array(terms)
-        candidate_positions = np.fromiter(
-            (positions[number] for number in candidate_set),
-            dtype=np.int64,
-            count=len(candidate_set),
-        )
-        candidate_scores = all_scores[candidate_positions]
-        ranked = rank_scores(np.asarray(candidate_set, dtype=np.int64), candidate_scores)
-        outcomes.append(_make_outcome(query, [number for number, _ in ranked], setting))
-    return tuple(outcomes)
+    """Compatibility wrapper; the benchmark path is the settings version."""
+
+    return snapshot_outcomes_for_settings(corpus, queries, (setting,))[0][form]
 
 
 def replay_outcomes_for_settings(
