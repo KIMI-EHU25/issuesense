@@ -205,6 +205,7 @@ def build_dense_index(
     *,
     batch_size: int = 8,
     precomputed: DenseIndex | None = None,
+    precomputed_digests: set[str] | None = None,
     sort_key: Callable[[str], int] | None = None,
 ) -> DenseIndex:
     """Build/resume an index. ``texts`` maps digest -> text, never persisted."""
@@ -240,10 +241,14 @@ def build_dense_index(
     if precomputed is not None:
         if precomputed.vectors.shape[1] != dimensions:
             raise DenseIndexError("precomputed index has the wrong dimensions")
+        allowed_precomputed = (
+            set(precomputed.text_digests) if precomputed_digests is None else precomputed_digests
+        )
         for digest in ordered:
-            row = precomputed.row_for_text(texts[digest])
-            if row is not None:
-                done[digest] = precomputed.vectors[row]
+            if digest in allowed_precomputed:
+                row = precomputed.row_for_text(texts[digest])
+                if row is not None:
+                    done[digest] = precomputed.vectors[row]
 
     for path in sorted((directory / PARTS_DIR).glob("part-*.npz")):
         part_digests, part_vectors = _read_part(path, dimensions)
