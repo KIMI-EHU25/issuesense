@@ -18,7 +18,9 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from issuesense.errors import IssueSenseError
+from issuesense.evaluation import runner as evaluation_runner
 from issuesense.evaluation.bm25 import BM25Setting, all_settings
+from issuesense.evaluation.bootstrap import BOOTSTRAP_SAMPLES, BOOTSTRAP_SEED
 from issuesense.evaluation.corpus import IssueRecord, RepositoryCorpus, load_corpus
 from issuesense.evaluation.dataset import (
     EvaluationDataset,
@@ -523,7 +525,7 @@ def _assert_close(actual: Any, expected: Any, path: str = "") -> None:
 
 
 def test_real_evaluation_pipeline_on_two_invented_repositories(
-    clean_db: Engine, tmp_path: Path
+    clean_db: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     corpora = _build_fixture(clean_db)
     assert sum(len(corpus.issues) for corpus in corpora.values()) == 28
@@ -533,7 +535,21 @@ def test_real_evaluation_pipeline_on_two_invented_repositories(
     assert {query.repository for query in dataset.queries} == set(REPOSITORIES)
 
     settings = all_settings()
+    bootstrap_calls: list[dict[str, Any]] = []
+    original_bootstrap = evaluation_runner.build_bootstrap_plans  # type: ignore[attr-defined]
+
+    def record_bootstrap(*args: Any, **kwargs: Any) -> Any:
+        bootstrap_calls.append({"args": args, "kwargs": kwargs})
+        return original_bootstrap(*args, **kwargs)
+
+    monkeypatch.setattr(evaluation_runner, "build_bootstrap_plans", record_bootstrap)
     result = run_evaluation(clean_db, dataset, tmp_path / "run", settings=settings)
+    assert bootstrap_calls
+    assert all(
+        call["kwargs"].get("seed", BOOTSTRAP_SEED) == BOOTSTRAP_SEED
+        and call["kwargs"].get("n_samples", BOOTSTRAP_SAMPLES) == BOOTSTRAP_SAMPLES
+        for call in bootstrap_calls
+    )
     assert len(result["aggregates"]) == len(settings) * 8
     assert len(result["selection"]["chosen_on"]) == 2
 
