@@ -64,3 +64,16 @@ export function authorRoleText(role: AuthorRole): string {
   }
   return `${role}, as listed by GitHub`;
 }
+
+export function authorGroupLabel(role: AuthorRole): string {
+  if (role === "owner" || role === "member" || role === "collaborator") {
+    return "Project team";
+  }
+  if (role === "bot") {
+    return "Bot";
+  }
+  if (role === "unknown") {
+    return "Unknown author";
+  }
+  return "GitHub user";
+}

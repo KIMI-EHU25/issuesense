@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import importlib.util
 import json
 import re
@@ -74,6 +75,7 @@ def test_page_sources_do_not_show_scores_percentages_or_fixed_status() -> None:
         sources.append(path.read_text(encoding="utf-8"))
     joined = "\n".join(sources)
     assert "Fixed" not in joined
+    assert "Solved" not in joined
     assert "score" not in joined.lower()
     assert "confidence" not in joined.lower()
 
@@ -112,3 +114,17 @@ def test_default_app_serves_the_committed_page_and_assets() -> None:
         assert style_response.status_code == 200
         assert script_response.headers["x-content-type-options"] == "nosniff"
         assert "script-src 'self'" in script_response.headers["content-security-policy"]
+
+
+def test_built_page_assets_are_under_300_kb_compressed() -> None:
+    static = ROOT / "src" / "issuesense" / "api" / "static"
+    assets = [path for path in static.rglob("*") if path.suffix in {".js", ".css", ".html"}]
+    assert assets
+    compressed = sum(len(gzip.compress(path.read_bytes(), compresslevel=9)) for path in assets)
+    assert compressed < 300 * 1024
+
+
+def test_frontend_licences_have_no_unknown_and_include_axe_core() -> None:
+    licences = (FRONTEND / "LICENSES.md").read_text(encoding="utf-8")
+    assert "| UNKNOWN |" not in licences
+    assert "| axe-core | 4.14.1 | MPL-2.0 | dev |" in licences

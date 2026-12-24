@@ -2,6 +2,7 @@ import type {
   ErrorResponse,
   IssueDetail,
   IssueEvidence,
+  ReadinessResponse,
   RepositorySummary,
   SearchRequest,
   SearchResponse,
@@ -85,6 +86,43 @@ export async function fetchRepositories(): Promise<RepositorySummary[]> {
     throw new ApiClientError("invalid_response", "The repository list is not readable.");
   }
   return payload as RepositorySummary[];
+}
+
+function isReadinessResponse(value: unknown): value is ReadinessResponse {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const candidate = value as { ready?: unknown; database?: unknown; indexes?: unknown };
+  return (
+    typeof candidate.ready === "boolean" &&
+    typeof candidate.database === "boolean" &&
+    (candidate.indexes === undefined || Array.isArray(candidate.indexes))
+  );
+}
+
+export async function fetchReadiness(): Promise<ReadinessResponse> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}/health/ready`);
+  } catch {
+    throw new ApiClientError(
+      "network_error",
+      "Could not reach the local API. Is the server running on 127.0.0.1:8010?",
+    );
+  }
+  if (response.status !== 200 && response.status !== 503) {
+    throw new ApiClientError("invalid_response", `The API returned HTTP ${response.status}.`);
+  }
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    throw new ApiClientError("invalid_response", "The readiness response is not readable.");
+  }
+  if (!isReadinessResponse(payload)) {
+    throw new ApiClientError("invalid_response", "The readiness response is not readable.");
+  }
+  return payload;
 }
 
 export function searchIssues(request: SearchRequest): Promise<SearchResponse> {

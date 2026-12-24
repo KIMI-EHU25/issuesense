@@ -26,6 +26,9 @@ for (const [key, entry] of Object.entries(packages)) {
   } catch {
     license = "UNKNOWN";
   }
+  if (license === "UNKNOWN" && typeof entry.license === "string") {
+    license = entry.license;
+  }
   const marker = "node_modules/";
   const fallbackName = key.slice(key.lastIndexOf(marker) + marker.length);
   rows.push({
