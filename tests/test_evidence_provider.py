@@ -702,9 +702,17 @@ def test_open_issue_with_merged_closing_pr_is_not_closed_by_merged_pr(
 ) -> None:
     repository_id = seed_repository(evidence_db)
     issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1, state="OPEN")
-    seed_state(evidence_db, issue_id)
+    seed_state(evidence_db, issue_id, last_closed_at=T2)
     pull_request_id = seed_pull_request(evidence_db, "PR_open_merged", number=30)
     seed_link(evidence_db, issue_id, pull_request_id)
+    seed_link(
+        evidence_db,
+        issue_id,
+        pull_request_id,
+        source="closed_event",
+        source_key="CE_open_reopened",
+        linked_at=T2,
+    )
     evidence = _evidence(evidence_db, 1)
     assert ResolutionLabel.CLOSED_BY_MERGED_PR not in evidence.labels
     assert ResolutionLabel.RELATED_MERGED_PR in evidence.labels
@@ -841,3 +849,35 @@ def test_beta_switch_off_shows_disabled_workaround_as_unclassified_link(
         item.comment is not None and item.comment.kind is CommentKind.UNCLASSIFIED
         for item in evidence.items
     )
+
+
+def test_unaudited_repository_is_not_checked_even_when_data_is_stored(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db, "astral-sh/ruff")
+    issue_id = seed_issue(
+        evidence_db,
+        repository_id=repository_id,
+        number=1,
+        node_id="I_ruff_1",
+    )
+    seed_state(evidence_db, issue_id)
+    seed_comment(
+        evidence_db,
+        issue_id,
+        body="This is intended because the cache is shared.",
+        author_association="MEMBER",
+    )
+    provider = StoredEvidenceProvider(evidence_db)
+    evidence = provider.get_many(["I_ruff_1"])["I_ruff_1"]
+    assert evidence.availability is EvidenceAvailability.NOT_FETCHED
+    assert evidence.labels == (ResolutionLabel.NOT_CHECKED,)
+    assert evidence.items == ()
+
+    audited_provider = StoredEvidenceProvider(
+        evidence_db,
+        audited_repositories=("astral-sh/uv", "astral-sh/ruff"),
+    )
+    audited = audited_provider.get_many(["I_ruff_1"])["I_ruff_1"]
+    assert audited.availability is EvidenceAvailability.COMPLETE
+    assert ResolutionLabel.DOCUMENTED_EXPLANATION in audited.labels

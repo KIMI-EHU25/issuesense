@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -47,6 +47,7 @@ from issuesense.models import (
 )
 
 MAX_ITEMS = 8
+DEFAULT_AUDITED_REPOSITORIES = ("astral-sh/uv",)
 
 # Lower is stronger.  The order is a presentation choice, not a confidence
 # score: no number is shown to a caller.
@@ -87,8 +88,16 @@ class _CommentAssessment:
 class StoredEvidenceProvider:
     """Read one IssueEvidence for every requested node ID from the database."""
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(
+        self,
+        engine: Engine,
+        *,
+        audited_repositories: Collection[str] = DEFAULT_AUDITED_REPOSITORIES,
+    ) -> None:
         self._engine = engine
+        self._audited_repositories = frozenset(
+            repository.lower() for repository in audited_repositories
+        )
 
     def get_many(self, issue_node_ids: Sequence[str]) -> Mapping[str, IssueEvidence]:
         requested = list(dict.fromkeys(issue_node_ids))
@@ -143,6 +152,9 @@ class StoredEvidenceProvider:
             for node_id in requested:
                 issue = by_id.get(node_id)
                 if issue is None:
+                    result[node_id] = _empty_not_fetched(node_id)
+                    continue
+                if issue.repository.lower() not in self._audited_repositories:
                     result[node_id] = _empty_not_fetched(node_id)
                     continue
                 result[node_id] = self._build_evidence(

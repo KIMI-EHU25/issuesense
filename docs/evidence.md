@@ -152,6 +152,10 @@ source stays visible next to the fix.
 
 `StoredEvidenceProvider.get_many` reads only the database. It returns one
 `IssueEvidence` per requested node ID even when the issue has no state row.
+It accepts `audited_repositories` (default `astral-sh/uv` only); issues in
+every other repository are returned as `not_fetched` with `not_checked`
+even when evidence rows exist, while they remain searchable. `ruff` evidence
+is therefore shown as not checked until it has its own audit.
 It issues a fixed number of SQL queries independent of the number of issues.
 It returns at most eight evidence items, best first, with `items_total` and
 `truncated`; excerpts are at most 400 characters, start with the matched
