@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
+from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 
-from issuesense.api.__main__ import build_application
+from issuesense.api.__main__ import RELEASE_DENSE_SETTING, build_application
 from issuesense.config import Settings
+from issuesense.contracts import RetrieverName
+from issuesense.embeddings.index import dense_index_config, index_key_for_config
 from tests.factories import T2, T4
 from tests.test_evidence_support import (
     evidence_db,
@@ -52,3 +57,41 @@ def test_the_started_application_reads_stored_evidence(
     assert answer["availability"] == "complete"
     assert "closed_by_merged_pr" in answer["labels"]
     assert answer["items"][0]["pull_request"]["number"] == 8
+
+
+def test_the_started_application_offers_both_methods_and_prefers_dense(
+    evidence_db: Engine,
+    test_settings: Settings,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ISSUESENSE_MODELS_DIR", str(tmp_path))
+    seed_repository(evidence_db)
+    settings = replace(test_settings, database_url=test_settings.test_database_url)
+    with TestClient(build_application(settings), base_url="http://127.0.0.1") as client:
+        ready = client.get("/health/ready").json()
+        answer = client.post(
+            "/api/v1/search",
+            json={"repository": "astral-sh/uv", "query": "lock file", "retriever": "dense"},
+        ).json()
+    methods = {entry["retriever"]: entry["status"] for entry in ready["indexes"]}
+    assert methods["dense"] == "model_missing"
+    assert "bm25" in methods
+    assert "hybrid" not in methods
+    assert answer["error"]["code"] == "model_missing"
+
+
+def test_the_started_application_uses_dense_when_no_method_is_chosen(
+    evidence_db: Engine,
+    test_settings: Settings,
+) -> None:
+    settings = replace(test_settings, database_url=test_settings.test_database_url)
+    context = build_application(settings).state.context
+    assert context.default_retriever is RetrieverName.DENSE
+    assert set(context.retrievers) == {RetrieverName.DENSE, RetrieverName.BM25}
+
+
+def test_the_released_dense_setting_is_the_frozen_final_setting() -> None:
+    final = json.loads(Path("eval/final-settings-r2b.json").read_text())
+    config = dense_index_config(RELEASE_DENSE_SETTING, RELEASE_DENSE_SETTING.model_spec)
+    assert index_key_for_config(config) == final["dense"]["index_key"]

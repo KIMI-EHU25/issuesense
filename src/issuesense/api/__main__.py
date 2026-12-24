@@ -9,18 +9,37 @@ from fastapi import FastAPI
 
 from issuesense.api.app import create_app
 from issuesense.config import Settings, load_settings
+from issuesense.contracts import Retriever, RetrieverName
 from issuesense.db import make_engine
+from issuesense.embeddings.registry import DENSE_SETTINGS
 from issuesense.evidence.provider import StoredEvidenceProvider
+from issuesense.retrieval.bm25 import BM25Retriever
+from issuesense.retrieval.dense import DenseRetriever
 
 HOST = "127.0.0.1"
 PORT = 8010
+RELEASE_DENSE_SETTING = DENSE_SETTINGS[1]
 
 
 def build_application(settings: Settings) -> FastAPI:
-    """The real application: stored issues, stored evidence and the BM25 index."""
+    """The real application: stored issues, stored evidence, both search methods.
+
+    Semantic Search is the default. While its model or index is missing, the
+    search service answers with BM25 and names the replacement.
+    """
 
     engine = make_engine(settings.database_url)
-    return create_app(settings, engine=engine, evidence_provider=StoredEvidenceProvider(engine))
+    retrievers: dict[RetrieverName, Retriever] = {
+        RetrieverName.DENSE: DenseRetriever(engine, RELEASE_DENSE_SETTING),
+        RetrieverName.BM25: BM25Retriever(engine),
+    }
+    return create_app(
+        settings,
+        engine=engine,
+        retrievers=retrievers,
+        default_retriever=RetrieverName.DENSE,
+        evidence_provider=StoredEvidenceProvider(engine),
+    )
 
 
 def main() -> int:
