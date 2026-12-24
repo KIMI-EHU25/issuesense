@@ -62,11 +62,17 @@ An empty cleaned text has no vector and is never returned.
 A text state exists for each issue at every distinct `valid_from` timestamp
 of its title/body versions. At a timestamp, use the latest title version and
 body version with `valid_from <= timestamp` (gaps and None are empty). This
-gives **33,141 raw state slots** and **32,921 distinct non-empty document
-texts**, matching the Manager's pilot counts. State-at-query-time for dense
+gives **33,141 raw state slots** and **32,921 distinct non-empty historical
+document texts**, matching the Manager's pilot count (which did not include
+the snapshot-only current texts below). State-at-query-time for dense
 Replay is the R2a BM25 Replay state: latest version with `valid_from` strictly
 before the query issue's `created_at`. Snapshot uses the current issue title
 and body for candidates filtered by `created_at < query.created_at`.
+In addition, for **33 issues (30 ruff, 3 uv)** the current document text is
+not any historical state. Snapshot needs those current texts; one is a
+correct answer. Add `snapshot_document_text(issue)` for every issue, then
+there are **32,954 distinct non-empty document texts** (32,921 historical +
+33 current-only).
 
 Query texts use the creation state of the query issue, never its current
 title/body:
@@ -78,9 +84,9 @@ title/body:
 
 Distinct query texts: 439 title, 436 title_body, 35 long errors; union 910.
 440 of them already occur in the document text set; the all-text universe is
-**33,391 distinct non-empty texts**. There are no empty query texts in the
-frozen data. If one were empty it would have no vector, return no results and
-count as a miss.
+**33,424 distinct non-empty texts** (32,954 documents + 470 query-only
+texts). There are no empty query texts in the frozen data. If one were empty
+it would have no vector, return no results and count as a miss.
 
 Every distinct text gets one vector per index. Equal texts share the
 computation but each issue keeps its own issue number/identity and rank.
@@ -123,7 +129,8 @@ row. No rows exist for any other table.
 The pilot is strictly a numerical-agreement and planning check; it never
 replaces the full vector run and is not used as an evaluation result.
 
-- Start from the 32,921 distinct document texts sorted lexicographically,
+- Start from the corrected 32,954 distinct document texts (historical and
+  snapshot-only current) sorted lexicographically,
   tokenize them without truncation, and form groups ≤128, 129–512,
   513–2,048 and >2,048 tokens. Use one `random.Random(20261224)` and take
   50 texts from each group in that order (the Manager's pilot method).
@@ -172,9 +179,11 @@ text only, not the candidate documents.
 
 Snapshot is also scored through pgvector exact cosine distance (`<=>`,
 distance = 1 − cosine, similarity = 1 − distance) over the same candidate
-set and vectors. The file and pgvector orders must agree exactly after
-rounding, and unrounded similarity must be within 0.000001 of the file value.
-pgvector is a checked alternative snapshot implementation only.
+set and vectors. Before rounding, pgvector similarity must be within
+0.000001 of the file-based value. The order must be the same except between
+issues whose file-based scores differ by less than 0.000002; list every such
+case separately. pgvector is a checked alternative snapshot implementation
+only.
 
 ## 6. Hybrid (D7)
 
@@ -266,11 +275,11 @@ comparisons.
   model's own tokenizer, including special tokens. Group by ≤512,
   513–2,048 and >2,048 tokens. Report query count, how often that reference
   answer is in top 5, and MRR@10 for BM25 (cross-scored), each of the four
-  dense settings, and the chosen (cross-scored) hybrid. For the 513–2,048
-  group report which queries dense 2,048 wins and loses versus dense 512
-  for each model; say whether the longer budget finds answers the shorter
-  budget cuts off. Do not run a 8,192-token budget; if the numbers suggest
-  it, say so only in the report.
+  dense settings, and the chosen (cross-scored) hybrid. For each model report
+  queries won and lost by budget 2,048 against budget 512 for both the
+  513–2,048 group and the over-2,048 group; say whether the longer budget
+  finds answers the shorter budget cuts off. Do not run a 8,192-token budget;
+  if the numbers suggest it, say so only in the report.
 
 Fixed-comparison and final systems use the same query/outcome pairing for
 paired differences. Every reported interval is a 95% percentile interval
