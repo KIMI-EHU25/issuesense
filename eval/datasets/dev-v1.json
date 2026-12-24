@@ -1,0 +1,6559 @@
+{
+  "excluded_sources": [
+    {
+      "number": 1936,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "number": 10264,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "number": 11030,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "number": 14173,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "number": 14905,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "number": 15484,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "number": 17405,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "number": 19895,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "number": 3334,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 5477,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 10215,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 10284,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 11096,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 11351,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 11555,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 12344,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 13023,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 15011,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 15378,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 15968,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 16003,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 17999,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    },
+    {
+      "number": 20782,
+      "reason": "no_earlier_cluster_member",
+      "repository": "astral-sh/uv"
+    }
+  ],
+  "extracted_at": "2026-12-24T03:43:03.805189+00:00",
+  "fingerprint_version": "issue-values-v1",
+  "name": "dev-v1",
+  "queries": [
+    {
+      "cluster_id": 40,
+      "direct_target": 6906,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6906
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 8083,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 50,
+      "direct_target": 8237,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8237
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 9620,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 46,
+      "direct_target": 8018,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8018
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 9625,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 43,
+      "direct_target": 7526,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7526
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10955,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 41,
+      "direct_target": 7000,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7000
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11463,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 73,
+      "direct_target": 10300,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10300
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12194,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 25,
+      "direct_target": 4481,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4481
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12578,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 62,
+      "direct_target": 9298,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9298
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12780,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 73,
+      "direct_target": 10300,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10300,
+        12194
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13507,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 30,
+      "direct_target": 5639,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5639
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13630,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 104,
+      "direct_target": 12901,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12901
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15028,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 28,
+      "direct_target": 4736,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4736
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15029,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 117,
+      "direct_target": 14600,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14600
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15053,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 27,
+      "direct_target": 4656,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4656
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15057,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 32,
+      "direct_target": 6017,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6017
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15143,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 77,
+      "direct_target": 10738,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10738
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15152,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 86,
+      "direct_target": 11886,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11886
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15249,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 106,
+      "direct_target": 13065,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13065
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15264,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 7,
+      "direct_target": 1773,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1773
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15315,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 58,
+      "direct_target": 8884,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8884
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15418,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 64,
+      "direct_target": 9716,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9716
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15624,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 51,
+      "direct_target": 8267,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8267
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15749,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 88,
+      "direct_target": 11934,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11934
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15783,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 47,
+      "direct_target": 8106,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8106
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15820,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 70,
+      "direct_target": 10070,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10070
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15884,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 69,
+      "direct_target": 10009,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10009
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15902,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 16,
+      "direct_target": 2964,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2964
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15914,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 42,
+      "direct_target": 7368,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7368
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15924,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 125,
+      "direct_target": 15970,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15970
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15971,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 44,
+      "direct_target": 7696,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7696
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16057,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 120,
+      "direct_target": 15217,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15217
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16098,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 119,
+      "direct_target": 14813,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14813
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16105,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 38,
+      "direct_target": 6704,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6704
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16232,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 8,
+      "direct_target": 1774,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1774
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16313,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 17,
+      "direct_target": 3040,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        3040
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16324,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 93,
+      "direct_target": 12343,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12343
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16345,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 71,
+      "direct_target": 10085,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10085
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16349,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 34,
+      "direct_target": 6242,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6242
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16358,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 78,
+      "direct_target": 10874,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10874
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16359,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 76,
+      "direct_target": 10519,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10519
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16376,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 2,
+      "direct_target": 872,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        872
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16488,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 80,
+      "direct_target": 11060,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11060
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16535,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 113,
+      "direct_target": 14102,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14102
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16619,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 89,
+      "direct_target": 11941,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11941
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16697,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 55,
+      "direct_target": 8704,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8704
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16701,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 129,
+      "direct_target": 16706,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        16706
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16707,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 72,
+      "direct_target": 10115,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10115
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16709,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 118,
+      "direct_target": 14810,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14810
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16763,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 84,
+      "direct_target": 11378,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11378
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16985,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 26,
+      "direct_target": 4560,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4560
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17009,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 57,
+      "direct_target": 8800,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8800
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17117,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 37,
+      "direct_target": 6432,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6432
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17139,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 101,
+      "direct_target": 12856,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12856
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17155,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 132,
+      "direct_target": 17181,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17181
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17193,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 132,
+      "direct_target": 17181,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17181,
+        17193
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17207,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 2,
+      "direct_target": 872,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        872,
+        16488
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17208,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 92,
+      "direct_target": 12295,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12295
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17219,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 27,
+      "direct_target": 4656,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4656,
+        15057
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17295,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 44,
+      "direct_target": 7696,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7696,
+        16057
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17391,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 126,
+      "direct_target": 16399,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        16399
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17397,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 21,
+      "direct_target": 3792,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        3792
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17417,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 112,
+      "direct_target": 13897,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13897
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17481,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 137,
+      "direct_target": 17478,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17478
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17494,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 137,
+      "direct_target": 17478,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17478,
+        17494
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17521,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 137,
+      "direct_target": 17478,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17478,
+        17494,
+        17521
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17546,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 134,
+      "direct_target": 17386,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17386
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17654,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 33,
+      "direct_target": 6100,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6100
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17713,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 107,
+      "direct_target": 13273,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13273
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17763,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 122,
+      "direct_target": 15502,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15502
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17877,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 54,
+      "direct_target": 8679,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8679
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17907,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 9,
+      "direct_target": 2031,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2031
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17918,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 63,
+      "direct_target": 9497,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9497
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17957,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 9,
+      "direct_target": 2031,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2031,
+        17918
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17972,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 109,
+      "direct_target": 13341,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13341
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18032,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 66,
+      "direct_target": 9860,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9860
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18063,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 83,
+      "direct_target": 11292,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11292
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18097,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 104,
+      "direct_target": 12901,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12901,
+        15028
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18146,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 115,
+      "direct_target": 14220,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14220
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18154,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 101,
+      "direct_target": 12856,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12856,
+        17155
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18193,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 135,
+      "direct_target": 17392,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17392
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18219,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 99,
+      "direct_target": 12611,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12611
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18274,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 20,
+      "direct_target": 3711,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        3711
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18364,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 19,
+      "direct_target": 3482,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        3482
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18379,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 15,
+      "direct_target": 2601,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2601
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18458,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 38,
+      "direct_target": 6704,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6704,
+        16232
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18485,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 141,
+      "direct_target": 17970,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17970
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18655,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 81,
+      "direct_target": 11216,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11216
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18658,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 94,
+      "direct_target": 12352,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12352
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18701,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 10,
+      "direct_target": 2331,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2331
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18752,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 1,
+      "direct_target": 60,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        60
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18893,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 143,
+      "direct_target": 18448,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        18448
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18952,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 1,
+      "direct_target": 60,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        60,
+        18893
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18985,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 14,
+      "direct_target": 2600,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2600
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19078,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 103,
+      "direct_target": 12874,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12874
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19081,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 23,
+      "direct_target": 4384,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4384
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19228,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 102,
+      "direct_target": 12870,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12870
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19231,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 145,
+      "direct_target": 18886,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        18886
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19235,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 116,
+      "direct_target": 14433,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14433
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19259,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 61,
+      "direct_target": 9216,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9216
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19308,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 6,
+      "direct_target": 1619,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1619
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19401,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 39,
+      "direct_target": 6878,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6878
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19612,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 152,
+      "direct_target": 19640,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        19640
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19641,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 3,
+      "direct_target": 1149,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1149
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19649,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 2,
+      "direct_target": 872,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        872,
+        16488,
+        17208
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19797,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 40,
+      "direct_target": 6906,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6906,
+        8083
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19861,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 75,
+      "direct_target": 10457,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10457
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19897,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 56,
+      "direct_target": 8795,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8795
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20090,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 150,
+      "direct_target": 19559,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        19559
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20131,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 96,
+      "direct_target": 12434,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12434
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20346,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 13,
+      "direct_target": 2418,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2418
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20392,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 153,
+      "direct_target": 19893,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        19893
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20435,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 100,
+      "direct_target": 12613,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12613
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20436,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 11,
+      "direct_target": 2350,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2350
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20438,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 69,
+      "direct_target": 10009,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10009,
+        15902
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20468,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 76,
+      "direct_target": 10519,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10519,
+        16376
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20483,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 60,
+      "direct_target": 8964,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8964
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20531,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 13,
+      "direct_target": 2418,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2418,
+        20392
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20552,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 115,
+      "direct_target": 14220,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14220,
+        18154
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20579,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 95,
+      "direct_target": 12359,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12359
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20678,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 150,
+      "direct_target": 19559,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        19559,
+        20131
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20748,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 65,
+      "direct_target": 9858,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9858
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20753,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 99,
+      "direct_target": 12611,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12611,
+        18274
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20853,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 105,
+      "direct_target": 13014,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13014
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20854,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 85,
+      "direct_target": 11730,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11730
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20862,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 68,
+      "direct_target": 9946,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9946
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20884,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 87,
+      "direct_target": 11888,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11888
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20970,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 146,
+      "direct_target": 18992,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        18992
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21015,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 91,
+      "direct_target": 12111,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12111
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21137,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 150,
+      "direct_target": 19559,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        19559,
+        20131,
+        20748
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21182,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 70,
+      "direct_target": 10070,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10070,
+        15884
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21270,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 155,
+      "direct_target": 20151,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        20151
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21295,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 43,
+      "direct_target": 7526,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7526,
+        10955
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21314,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 123,
+      "direct_target": 15554,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15554
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21406,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 35,
+      "direct_target": 6262,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6262
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21425,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 142,
+      "direct_target": 18436,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        18436
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21526,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 114,
+      "direct_target": 14143,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14143
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21543,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 61,
+      "direct_target": 9216,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9216,
+        19308
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21596,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 2,
+      "direct_target": 872,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        872,
+        16488,
+        17208,
+        19797
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21634,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 59,
+      "direct_target": 8953,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8953
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21643,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 74,
+      "direct_target": 10347,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10347
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21805,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 138,
+      "direct_target": 17555,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17555
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21888,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 149,
+      "direct_target": 19548,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        19548
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21921,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 155,
+      "direct_target": 20151,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        20151,
+        21295
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21973,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 57,
+      "direct_target": 8800,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8800,
+        17117
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22075,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 67,
+      "direct_target": 9870,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9870
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22084,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 48,
+      "direct_target": 8157,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8157
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22165,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 159,
+      "direct_target": 21380,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        21380
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22237,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 150,
+      "direct_target": 19559,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        19559,
+        20131,
+        20748,
+        21182
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22242,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 108,
+      "direct_target": 13296,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13296
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22432,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 140,
+      "direct_target": 17944,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17944
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22536,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 156,
+      "direct_target": 20847,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        20847
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22598,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 4,
+      "direct_target": 1256,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1256
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22801,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 98,
+      "direct_target": 12514,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12514
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22840,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 94,
+      "direct_target": 12352,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12352,
+        18701
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22886,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 31,
+      "direct_target": 5841,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5841
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22920,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 144,
+      "direct_target": 18868,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        18868
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22945,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 77,
+      "direct_target": 10738,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10738,
+        15152
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23009,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 61,
+      "direct_target": 9216,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9216,
+        19308,
+        21596
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23295,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 104,
+      "direct_target": 12901,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12901,
+        15028,
+        18146
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23332,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 139,
+      "direct_target": 17679,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17679
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23527,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 53,
+      "direct_target": 8616,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8616
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23561,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 164,
+      "direct_target": 23587,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        23587
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23596,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 126,
+      "direct_target": 16399,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        16399,
+        17397
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23608,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 109,
+      "direct_target": 13341,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13341,
+        18032
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23736,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 162,
+      "direct_target": 22969,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        22969
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23770,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 130,
+      "direct_target": 16839,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        16839
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23877,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 49,
+      "direct_target": 8232,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8232
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23882,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 116,
+      "direct_target": 14433,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14433,
+        19259
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23934,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 163,
+      "direct_target": 23198,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        23198
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 24083,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 76,
+      "direct_target": 10519,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10519,
+        16376,
+        20483
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 24321,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 111,
+      "direct_target": 13698,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13698
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 24599,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 167,
+      "direct_target": 24069,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        24069
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 24685,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 79,
+      "direct_target": 10980,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10980
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 24785,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 151,
+      "direct_target": 19576,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        19576
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 25470,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 170,
+      "direct_target": 25065,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        25065
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 25550,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 24,
+      "direct_target": 4460,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4460
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 25620,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 124,
+      "direct_target": 15723,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15723
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 25657,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 39,
+      "direct_target": 6878,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6878,
+        19612
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 25763,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 101,
+      "direct_target": 12856,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12856,
+        17155,
+        18193
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 25808,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 172,
+      "direct_target": 25901,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        25901
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 25923,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 89,
+      "direct_target": 11941,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11941,
+        16697
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 26172,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 52,
+      "direct_target": 8286,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8286
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 26428,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 173,
+      "direct_target": 26152,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        26152
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 26448,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 160,
+      "direct_target": 22201,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        22201
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 26456,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 5,
+      "direct_target": 1548,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1548
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 26524,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 22,
+      "direct_target": 4368,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4368
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 26570,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 110,
+      "direct_target": 13608,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13608
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 26742,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 12,
+      "direct_target": 2402,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2402
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 26799,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 165,
+      "direct_target": 23594,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        23594
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 26851,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 174,
+      "direct_target": 27059,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        27059
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 27156,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 47,
+      "direct_target": 8106,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8106,
+        15820
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 27189,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 158,
+      "direct_target": 21347,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        21347
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 27238,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 151,
+      "direct_target": 19576,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        19576,
+        25470
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 27314,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 136,
+      "direct_target": 21264,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17405,
+        21264
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 27338,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 140,
+      "direct_target": 17944,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17944,
+        22536
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 27427,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 171,
+      "direct_target": 25564,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        25564
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 27552,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 155,
+      "direct_target": 20151,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        20151,
+        21295,
+        21973
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 27567,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 169,
+      "direct_target": 24829,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        24829
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 27650,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 49,
+      "direct_target": 8232,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8232,
+        23882
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 27697,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 121,
+      "direct_target": 15478,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15478
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 27850,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 174,
+      "direct_target": 27059,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        27059,
+        27156
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 28007,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 165,
+      "direct_target": 23594,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        23594,
+        26851
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 28083,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 97,
+      "direct_target": 12451,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12451
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 28324,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 154,
+      "direct_target": 20042,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        20042
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 28416,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 168,
+      "direct_target": 24713,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        24713
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 28512,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 133,
+      "direct_target": 17344,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17344
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 28870,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 104,
+      "direct_target": 12901,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12901,
+        15028,
+        18146,
+        23332
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 28875,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 127,
+      "direct_target": 16401,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        16401
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 28914,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 175,
+      "direct_target": 29169,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        29169
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 29170,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 55,
+      "direct_target": 8704,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8704,
+        16701
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 29230,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 74,
+      "direct_target": 10347,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10347,
+        21805
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 29249,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 90,
+      "direct_target": 12092,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12092
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 29300,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 157,
+      "direct_target": 21025,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        21025
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 29302,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 45,
+      "direct_target": 7847,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7847
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 29438,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 161,
+      "direct_target": 22394,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        22394
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 29550,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 131,
+      "direct_target": 16925,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        16925
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 29665,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 147,
+      "direct_target": 19219,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        19219
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 29672,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 128,
+      "direct_target": 16536,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        16536
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 29724,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 101,
+      "direct_target": 12856,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12856,
+        17155,
+        18193,
+        25808
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 29767,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 36,
+      "direct_target": 6293,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6293
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 29798,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 18,
+      "direct_target": 3421,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        3421
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 30212,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 100,
+      "direct_target": 12613,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12613,
+        20436
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 30233,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 82,
+      "direct_target": 11264,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11264
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 30851,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 166,
+      "direct_target": 23942,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        23942
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 30935,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 148,
+      "direct_target": 19397,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        19397
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 30999,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 30,
+      "direct_target": 5639,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5639,
+        13630
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 31568,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 29,
+      "direct_target": 5449,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5449
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 31782,
+      "repository": "astral-sh/ruff"
+    },
+    {
+      "cluster_id": 12,
+      "direct_target": 2810,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2810
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 4328,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 25,
+      "direct_target": 5190,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5190
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 7052,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 39,
+      "direct_target": 6783,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6783
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 7810,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 30,
+      "direct_target": 5903,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5903
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 8122,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 34,
+      "direct_target": 6298,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6298
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 9899,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 69,
+      "direct_target": 9711,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9711
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 9907,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 5,
+      "direct_target": 1703,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1703
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 9930,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 62,
+      "direct_target": 8862,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8862
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 9940,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 65,
+      "direct_target": 9012,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9012
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 9973,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 33,
+      "direct_target": 6158,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6158
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 9990,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 28,
+      "direct_target": 5737,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5737
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 9996,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 36,
+      "direct_target": 6360,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6360
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10003,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 29,
+      "direct_target": 5802,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5802
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10019,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 4,
+      "direct_target": 1657,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1657
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10037,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 47,
+      "direct_target": 7533,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7533
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10054,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 69,
+      "direct_target": 9711,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9711,
+        9907
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10085,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 47,
+      "direct_target": 7533,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7533,
+        10054
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10167,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 14,
+      "direct_target": 3588,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        3588
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10168,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 71,
+      "direct_target": 9845,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9845
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10193,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 30,
+      "direct_target": 5903,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5903,
+        8122
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10211,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 52,
+      "direct_target": 8123,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8123
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10212,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 68,
+      "direct_target": 9647,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9647
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10237,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 19,
+      "direct_target": 4422,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4422
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10281,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 58,
+      "direct_target": 8590,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8590
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10287,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 25,
+      "direct_target": 7052,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5190,
+        7052
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10301,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 49,
+      "direct_target": 7782,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7782
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10304,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 43,
+      "direct_target": 6893,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6893
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10340,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 43,
+      "direct_target": 6893,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6893,
+        10340
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10342,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 64,
+      "direct_target": 8969,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8969
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10379,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 44,
+      "direct_target": 7032,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7032
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10381,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 71,
+      "direct_target": 9845,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9845,
+        10193
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10386,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 49,
+      "direct_target": 7782,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7782,
+        10304
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10392,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 18,
+      "direct_target": 4109,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4109
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10404,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 15,
+      "direct_target": 3621,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        3621
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10417,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 29,
+      "direct_target": 5802,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5802,
+        10019
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10452,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 6,
+      "direct_target": 1714,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1714
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10554,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 60,
+      "direct_target": 8729,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8729
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10602,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 78,
+      "direct_target": 10440,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10440
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10664,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 41,
+      "direct_target": 6830,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6830
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10678,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 69,
+      "direct_target": 9711,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9711,
+        9907,
+        10085
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10849,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 54,
+      "direct_target": 8253,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8253
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10850,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 30,
+      "direct_target": 5903,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5903,
+        8122,
+        10211
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10928,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 24,
+      "direct_target": 5107,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5107
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10951,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 2,
+      "direct_target": 1419,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1419
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10965,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 45,
+      "direct_target": 7064,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7064
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 10987,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 12,
+      "direct_target": 2810,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2810,
+        4328
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11002,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 40,
+      "direct_target": 6794,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6794
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11027,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 11,
+      "direct_target": 2744,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2744
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11266,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 40,
+      "direct_target": 6794,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6794,
+        11027
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11300,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 42,
+      "direct_target": 6890,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6890
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11307,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 51,
+      "direct_target": 7892,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7892
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11317,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 66,
+      "direct_target": 9446,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9446
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11388,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 31,
+      "direct_target": 6031,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6031
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11417,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 27,
+      "direct_target": 5731,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5731
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11432,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 82,
+      "direct_target": 11133,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11133
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11442,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 84,
+      "direct_target": 11273,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11273
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11458,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 34,
+      "direct_target": 6298,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6298,
+        9899
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11475,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 40,
+      "direct_target": 6794,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6794,
+        11027,
+        11300
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11509,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 40,
+      "direct_target": 6794,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6794,
+        11027,
+        11300,
+        11509
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11679,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 1,
+      "direct_target": 411,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        411
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11698,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 32,
+      "direct_target": 6105,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6105
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11699,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 3,
+      "direct_target": 1495,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1495
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11773,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 37,
+      "direct_target": 6542,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6542
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11792,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 30,
+      "direct_target": 5903,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5903,
+        8122,
+        10211,
+        10928
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 11978,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 13,
+      "direct_target": 3163,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        3163
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12009,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 57,
+      "direct_target": 8450,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8450
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12016,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 54,
+      "direct_target": 8253,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8253,
+        10850
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12065,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 88,
+      "direct_target": 11419,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11419
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12116,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 93,
+      "direct_target": 12060,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12060
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12126,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 3,
+      "direct_target": 1495,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1495,
+        11773
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12146,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 7,
+      "direct_target": 1910,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1910
+      ],
+      "eligible_forms": [
+        "title"
+      ],
+      "number": 12147,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 53,
+      "direct_target": 8247,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8247
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12169,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 40,
+      "direct_target": 6794,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6794,
+        11027,
+        11300,
+        11509,
+        11679
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12190,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 90,
+      "direct_target": 11746,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11746
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12403,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 101,
+      "direct_target": 12441,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12441
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12442,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 93,
+      "direct_target": 12060,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12060,
+        12126
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12443,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 25,
+      "direct_target": 7052,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5190,
+        7052,
+        10301
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12446,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 26,
+      "direct_target": 5200,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5200
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12479,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 93,
+      "direct_target": 12060,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12060,
+        12126,
+        12443
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12482,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 55,
+      "direct_target": 8432,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8432
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12509,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 30,
+      "direct_target": 5903,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5903,
+        8122,
+        10211,
+        10928,
+        11978
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12519,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 100,
+      "direct_target": 12395,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12395
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12542,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 94,
+      "direct_target": 12072,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12072
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12543,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 96,
+      "direct_target": 12122,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12122
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12577,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 72,
+      "direct_target": 10008,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10008
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12581,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 89,
+      "direct_target": 11606,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11606
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12629,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 91,
+      "direct_target": 11817,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11817
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12692,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 3,
+      "direct_target": 1495,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1495,
+        11773,
+        12146
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12740,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 73,
+      "direct_target": 10140,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10140
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12796,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 67,
+      "direct_target": 9465,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9465
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12812,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 3,
+      "direct_target": 1495,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1495,
+        11773,
+        12146,
+        12740
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12821,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 85,
+      "direct_target": 11302,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11302
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12876,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 54,
+      "direct_target": 8253,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8253,
+        10850,
+        12065
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 12936,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 54,
+      "direct_target": 8253,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8253,
+        10850,
+        12065,
+        12936
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13035,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 108,
+      "direct_target": 12728,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12728
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13178,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 13,
+      "direct_target": 3163,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        3163,
+        12009
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13263,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 7,
+      "direct_target": 1910,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1910,
+        12147
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13275,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 112,
+      "direct_target": 13195,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13195
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13318,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 65,
+      "direct_target": 9012,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9012,
+        9973
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13319,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 110,
+      "direct_target": 12906,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12906
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13342,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 6,
+      "direct_target": 1714,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1714,
+        10554
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13357,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 97,
+      "direct_target": 12130,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12130
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13363,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 16,
+      "direct_target": 3636,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        3636
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13375,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 39,
+      "direct_target": 6783,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6783,
+        7810
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13381,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 109,
+      "direct_target": 12832,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12832
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13415,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 25,
+      "direct_target": 5190,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5190,
+        7052,
+        10301,
+        12446
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13416,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 54,
+      "direct_target": 8253,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8253,
+        10850,
+        12065,
+        12936,
+        13035
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13428,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 112,
+      "direct_target": 13318,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13195,
+        13318
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13432,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 73,
+      "direct_target": 10140,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10140,
+        12796
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13445,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 3,
+      "direct_target": 1495,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1495,
+        11773,
+        12146,
+        12740,
+        12821
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13457,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 38,
+      "direct_target": 6772,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6772
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13493,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 97,
+      "direct_target": 12130,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12130,
+        13363
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13570,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 87,
+      "direct_target": 11360,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11360
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13605,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 40,
+      "direct_target": 6794,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6794,
+        11027,
+        11300,
+        11509,
+        11679,
+        12190
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13632,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 107,
+      "direct_target": 12686,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12686
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13672,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 7,
+      "direct_target": 1910,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1910,
+        12147,
+        13275
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13725,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 114,
+      "direct_target": 13490,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13490
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13752,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 95,
+      "direct_target": 12108,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12108
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13756,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 25,
+      "direct_target": 5190,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5190,
+        7052,
+        10301,
+        12446,
+        13416
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13798,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 83,
+      "direct_target": 11134,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11134
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13836,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 111,
+      "direct_target": 13812,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13023,
+        13812
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 13928,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 21,
+      "direct_target": 4711,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4711
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14021,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 103,
+      "direct_target": 12533,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12533
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14039,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 35,
+      "direct_target": 6349,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6349
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14071,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 106,
+      "direct_target": 12679,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12679
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14106,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 79,
+      "direct_target": 10444,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10444
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14121,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 22,
+      "direct_target": 4779,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4779
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14162,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 50,
+      "direct_target": 7805,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7805
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14370,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 23,
+      "direct_target": 4970,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4970
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14393,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 75,
+      "direct_target": 17526,
+      "direct_target_earlier": false,
+      "earlier_cluster_members": [
+        10215
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14418,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 76,
+      "direct_target": 10336,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10336
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14486,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 117,
+      "direct_target": 13995,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13995
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14534,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 54,
+      "direct_target": 8253,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8253,
+        10850,
+        12065,
+        12936,
+        13035,
+        13428
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14538,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 86,
+      "direct_target": 12015,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11351,
+        12015
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14608,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 7,
+      "direct_target": 1910,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1910,
+        12147,
+        13275,
+        13725
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14635,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 17,
+      "direct_target": 3783,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        3783
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14648,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 54,
+      "direct_target": 8253,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8253,
+        10850,
+        12065,
+        12936,
+        13035,
+        13428,
+        14538
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14651,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 29,
+      "direct_target": 5802,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5802,
+        10019,
+        10452
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14727,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 77,
+      "direct_target": 10380,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10380
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14754,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 122,
+      "direct_target": 14672,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14672
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14794,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 29,
+      "direct_target": 5802,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5802,
+        10019,
+        10452,
+        14727
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14838,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 120,
+      "direct_target": 14563,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14563
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14872,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 105,
+      "direct_target": 12604,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12604
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14873,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 116,
+      "direct_target": 13878,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13878
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 14959,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 54,
+      "direct_target": 8253,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8253,
+        10850,
+        12065,
+        12936,
+        13035,
+        13428,
+        14538,
+        14651
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15003,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 35,
+      "direct_target": 6349,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6349,
+        14071
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15015,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 30,
+      "direct_target": 5903,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5903,
+        8122,
+        10211,
+        10928,
+        11978,
+        12519
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15042,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 126,
+      "direct_target": 15150,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15150
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15151,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 123,
+      "direct_target": 14746,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14746
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15330,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 72,
+      "direct_target": 10008,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10008,
+        12581
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15394,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 113,
+      "direct_target": 13413,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13413
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15429,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 129,
+      "direct_target": 18788,
+      "direct_target_earlier": false,
+      "earlier_cluster_members": [
+        15378
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15445,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 30,
+      "direct_target": 5903,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5903,
+        8122,
+        10211,
+        10928,
+        11978,
+        12519,
+        15042
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15447,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 48,
+      "direct_target": 7552,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7552
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15455,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 10,
+      "direct_target": 2526,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2526
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15516,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 19,
+      "direct_target": 4422,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4422,
+        10281
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15566,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 8,
+      "direct_target": 2103,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2103
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15607,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 59,
+      "direct_target": 8607,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8607
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15614,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 81,
+      "direct_target": 10709,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10709
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15696,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 63,
+      "direct_target": 8949,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8949
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 15808,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 20,
+      "direct_target": 4604,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        4604
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16110,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 9,
+      "direct_target": 2500,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2500
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16122,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 130,
+      "direct_target": 15690,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15690
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16195,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 99,
+      "direct_target": 12303,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12303
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16239,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 115,
+      "direct_target": 13640,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        13640
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16358,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 5,
+      "direct_target": 1703,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1703,
+        9930
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16373,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 46,
+      "direct_target": 7242,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        7242
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16376,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 118,
+      "direct_target": 14090,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14090
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16379,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 121,
+      "direct_target": 14574,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14574
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16413,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 3,
+      "direct_target": 1495,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1495,
+        11773,
+        12146,
+        12740,
+        12821,
+        13457
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16424,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 9,
+      "direct_target": 2500,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        2500,
+        16122
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16541,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 80,
+      "direct_target": 10612,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10612
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16666,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 131,
+      "direct_target": 20792,
+      "direct_target_earlier": false,
+      "earlier_cluster_members": [
+        15968
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16747,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 124,
+      "direct_target": 14992,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14992
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 16803,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 98,
+      "direct_target": 12268,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12268
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17003,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 40,
+      "direct_target": 6794,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6794,
+        11027,
+        11300,
+        11509,
+        11679,
+        12190,
+        13632
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17029,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 40,
+      "direct_target": 6794,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        6794,
+        11027,
+        11300,
+        11509,
+        11679,
+        12190,
+        13632,
+        17029
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17113,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 127,
+      "direct_target": 15325,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15325
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17246,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 92,
+      "direct_target": 11886,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        11886
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17277,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 125,
+      "direct_target": 17417,
+      "direct_target_earlier": false,
+      "earlier_cluster_members": [
+        15011,
+        17344
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17403,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 125,
+      "direct_target": 17344,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15011,
+        17344,
+        17403
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17417,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 75,
+      "direct_target": 17526,
+      "direct_target_earlier": false,
+      "earlier_cluster_members": [
+        10215,
+        14418
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17425,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 131,
+      "direct_target": 15968,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15968,
+        16747
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17430,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 133,
+      "direct_target": 16916,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        16916
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17484,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 136,
+      "direct_target": 17711,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17711
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17830,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 136,
+      "direct_target": 17711,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17711,
+        17830
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17846,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 136,
+      "direct_target": 17711,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17711,
+        17830,
+        17846
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 17850,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 104,
+      "direct_target": 12565,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12565
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18056,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 7,
+      "direct_target": 1910,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1910,
+        12147,
+        13275,
+        13725,
+        14635
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18128,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 135,
+      "direct_target": 17371,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        17371
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18577,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 134,
+      "direct_target": 16934,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        16934
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18642,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 54,
+      "direct_target": 8253,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8253,
+        10850,
+        12065,
+        12936,
+        13035,
+        13428,
+        14538,
+        14651,
+        15003
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18802,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 102,
+      "direct_target": 12449,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12449
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 18847,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 74,
+      "direct_target": 10204,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        10204
+      ],
+      "eligible_forms": [
+        "title"
+      ],
+      "number": 19043,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 119,
+      "direct_target": 14333,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        14333
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19362,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 131,
+      "direct_target": 15968,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15968,
+        16747,
+        17430
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19873,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 30,
+      "direct_target": 5903,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        5903,
+        8122,
+        10211,
+        10928,
+        11978,
+        12519,
+        15042,
+        15447
+      ],
+      "eligible_forms": [
+        "title"
+      ],
+      "number": 19918,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 102,
+      "direct_target": 12449,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        12449,
+        18847
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 19957,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 131,
+      "direct_target": 20792,
+      "direct_target_earlier": false,
+      "earlier_cluster_members": [
+        15968,
+        16747,
+        17430,
+        19873
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20567,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 70,
+      "direct_target": 9811,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        9811
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20570,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 131,
+      "direct_target": 20792,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15968,
+        16747,
+        17430,
+        19873,
+        20567,
+        20792
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20906,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 128,
+      "direct_target": 15357,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15357
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 20907,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 56,
+      "direct_target": 8441,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8441
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21287,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 131,
+      "direct_target": 20792,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        15968,
+        16747,
+        17430,
+        19873,
+        20567,
+        20792,
+        20906
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21336,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 61,
+      "direct_target": 8758,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        8758
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21358,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 132,
+      "direct_target": 16314,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        16314
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21392,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 137,
+      "direct_target": 18317,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        18317
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 21954,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 138,
+      "direct_target": 19023,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        19023
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 22543,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 7,
+      "direct_target": 1910,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        1910,
+        12147,
+        13275,
+        13725,
+        14635,
+        18128
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23227,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 139,
+      "direct_target": 20783,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        20782,
+        20783
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23248,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 140,
+      "direct_target": 21310,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        21310
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23731,
+      "repository": "astral-sh/uv"
+    },
+    {
+      "cluster_id": 141,
+      "direct_target": 23732,
+      "direct_target_earlier": true,
+      "earlier_cluster_members": [
+        23732
+      ],
+      "eligible_forms": [
+        "title",
+        "title_body"
+      ],
+      "number": 23733,
+      "repository": "astral-sh/uv"
+    }
+  ],
+  "repositories": {
+    "astral-sh/ruff": {
+      "extracted_at": "2026-12-24T03:43:03.805189+00:00",
+      "fingerprint": "341017bd859db81feec3a3c6e4e19dba5b67609b0a53eaaf41ec6198cea21f1d",
+      "issue_count": 8540,
+      "link_accounting": {
+        "all_links": 792,
+        "current_links": 244,
+        "current_other_repository": 9,
+        "not_current": 548,
+        "used_edges": 235
+      },
+      "link_count": 792,
+      "query_count": 227,
+      "version_count": 24969
+    },
+    "astral-sh/uv": {
+      "extracted_at": "2026-12-24T03:43:03.805189+00:00",
+      "fingerprint": "f56b839ef72ea4dcf675f1fc2616b28e6d8c25b162fb83cc4bead9464e7fe2fb",
+      "issue_count": 9556,
+      "link_accounting": {
+        "all_links": 770,
+        "current_links": 231,
+        "current_other_repository": 4,
+        "not_current": 539,
+        "used_edges": 227
+      },
+      "link_count": 770,
+      "query_count": 212,
+      "version_count": 26283
+    }
+  },
+  "schema": "issuesense-evaluation-dataset-v1"
+}

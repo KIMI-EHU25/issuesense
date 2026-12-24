@@ -11,7 +11,13 @@ from sqlalchemy.orm import Session
 
 from issuesense.cli import format_ingest_result
 from issuesense.config import Settings
-from issuesense.errors import ConfigurationError, IngestPausedError, RetryLimitError
+from issuesense.errors import (
+    ConfigurationError,
+    IngestPausedError,
+    IssueSenseError,
+    RetryLimitError,
+)
+from issuesense.evaluation.dataset import build_dataset, ensure_dataset_fingerprints
 from issuesense.github.models import (
     FetchProblem,
     IssueData,
@@ -418,6 +424,22 @@ def test_two_repositories_with_the_same_issue_numbers_do_not_mix(clean_db: Engin
     assert verification.random_numbers == (1, 2)
     assert verification.checked == 2
     assert verification.mismatches == ()
+
+
+def test_evaluation_dataset_fingerprint_rejects_changed_database(clean_db: Engine) -> None:
+    _service(clean_db, StubSource(_issues(2)), page_size=2).ingest("owner/repo", full=True)
+    dataset = build_dataset(clean_db, extracted_at=T4)
+    assert dataset.repositories["owner/repo"].issue_count == 2
+    ensure_dataset_fingerprints(clean_db, dataset)
+
+    with Session(clean_db) as session:
+        issue = session.scalar(select(Issue).where(Issue.number == 1))
+        assert issue is not None
+        issue.title = "changed title"
+        session.commit()
+
+    with pytest.raises(IssueSenseError, match="fingerprint mismatch"):
+        ensure_dataset_fingerprints(clean_db, dataset)
 
 
 def test_full_ingest_of_empty_repository_completes(clean_db: Engine) -> None:
