@@ -618,6 +618,41 @@ def test_commit_closer_created_from_associated_pull_request(evidence_db: Engine)
     assert ResolutionLabel.CLOSED_BY_MERGED_PR in evidence.labels
 
 
+def test_hostile_nul_is_removed_before_comment_storage(evidence_db: Engine) -> None:
+    repository_id = seed_repository(evidence_db)
+    seed_issue(evidence_db, repository_id=repository_id, number=1)
+    source = FakeEvidenceSource(
+        [
+            _raw_issue(
+                1,
+                comments=_page(
+                    (
+                        _comment(
+                            "C_hostile",
+                            "As a workaround, try this\x00\x01\x1b[31m\u200b option.",
+                        ),
+                    )
+                ),
+            )
+        ]
+    )
+    result = _service(evidence_db, source).fetch("astral-sh/uv")
+    assert result.complete == 1
+    with Session(evidence_db) as session:
+        comment = session.scalar(select(IssueComment).where(IssueComment.node_id == "C_hostile"))
+        assert comment is not None
+        assert "\x00" not in comment.body
+        assert "\x01" in comment.body
+    evidence = StoredEvidenceProvider(evidence_db).get_many([node_for(1)])[node_for(1)]
+    assert evidence.items
+    assert evidence.items[0].comment is not None
+    excerpt = evidence.items[0].comment.excerpt
+    assert "\x00" not in excerpt
+    assert "\x01" not in excerpt
+    assert "\x1b" not in excerpt
+    assert "\u200b" not in excerpt
+
+
 def test_comment_text_fix_reference_is_looked_up_and_stored(evidence_db: Engine) -> None:
     repository_id = seed_repository(evidence_db)
     seed_issue(evidence_db, repository_id=repository_id, number=1)
