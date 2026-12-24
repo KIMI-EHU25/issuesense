@@ -27,4 +27,6 @@ def test_long_error_uses_first_matching_block_and_does_not_fall_through() -> Non
     block = long_error_block(long_body)
     assert block is not None
     assert len(block) > 256
-    assert "#123" not in long_error_block("```\nerror: #123 " + "y" * 300 + "\n```\n")
+    cleaned = long_error_block("```\nerror: #123 " + "y" * 300 + "\n```\n")
+    assert cleaned is not None
+    assert "#123" not in cleaned

@@ -135,8 +135,8 @@ def select_long_error_queries(
     if cap_applied:
         selected = selected[:LONG_ERROR_LIMIT]
     counts = {repository: 0 for repository in sorted(dataset.repositories)}
-    for query in selected:
-        counts[query.repository] += 1
+    for selected_query in selected:
+        counts[selected_query.repository] += 1
     return LongErrorSelection(
         queries=tuple(selected),
         eligible_by_repository=eligible,
