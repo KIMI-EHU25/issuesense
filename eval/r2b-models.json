@@ -1,0 +1,116 @@
+{
+  "dense_settings": [
+    {
+      "budget": 512,
+      "dimensions": 384,
+      "index": 0,
+      "model": "granite"
+    },
+    {
+      "budget": 2048,
+      "dimensions": 384,
+      "index": 1,
+      "model": "granite"
+    },
+    {
+      "budget": 512,
+      "dimensions": 768,
+      "index": 2,
+      "model": "gte"
+    },
+    {
+      "budget": 2048,
+      "dimensions": 768,
+      "index": 3,
+      "model": "gte"
+    }
+  ],
+  "libraries": {
+    "numpy": "2.5.5",
+    "python": "3.12",
+    "safetensors": "0.8.0",
+    "torch": "2.16.0",
+    "transformers": "5.27.1"
+  },
+  "licence_source": "IBM Granite model page and Hugging Face model metadata (Apache-2.0 for both)",
+  "models": {
+    "granite": {
+      "dimensions": 384,
+      "files": [
+        {
+          "name": "1_Pooling/config.json",
+          "sha256": "7fae3727656cff4a760964a58f1e4b31695c97c75d2e26346df32a87d494bbca",
+          "size": 191
+        },
+        {
+          "name": "config.json",
+          "sha256": "154518e6452854eb11123ce433d165f2773437aa0f36935d2204249b2c327198",
+          "size": 1315
+        },
+        {
+          "name": "model.safetensors",
+          "sha256": "dcbfaf2ee50d358763cbc0c08e5b045ecbf6aeb02dc0e86ffb910029bf9ebb5f",
+          "size": 95332048
+        },
+        {
+          "name": "special_tokens_map.json",
+          "sha256": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049",
+          "size": 694
+        },
+        {
+          "name": "tokenizer.json",
+          "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30",
+          "size": 3583228
+        },
+        {
+          "name": "tokenizer_config.json",
+          "sha256": "c16f1b07f93d05be753ec0acf8cb511d895a8bdb09669f6b156df81e3f96c2eb",
+          "size": 20836
+        }
+      ],
+      "folder": "granite-embedding-small-english-r2",
+      "licence": "Apache-2.0",
+      "repository": "ibm-granite/granite-embedding-small-english-r2",
+      "revision": "2ab6fa8ea2d674564defd37171ae19079b864b33"
+    },
+    "gte": {
+      "dimensions": 768,
+      "files": [
+        {
+          "name": "1_Pooling/config.json",
+          "sha256": "4bf279dd9204db673304cab6e7db8448f427412a0d87f04c3e19f1de55dd98cd",
+          "size": 297
+        },
+        {
+          "name": "config.json",
+          "sha256": "8ba54dc3d35d7194f5178a4194b649f146753e02dabd22bdca5c5cbac15069ed",
+          "size": 1184
+        },
+        {
+          "name": "model.safetensors",
+          "sha256": "3e85899d5728cb7de79781c0c3acfb91ccef9f875f1f7e0b3c9f3dd4b6a724ba",
+          "size": 298041568
+        },
+        {
+          "name": "special_tokens_map.json",
+          "sha256": "ea97ecdbcc73713039d8d64dbb05e3689495c96657fbd9a18f5bed381be81049",
+          "size": 694
+        },
+        {
+          "name": "tokenizer.json",
+          "sha256": "6c8aaa9a542084f2457eab775d4eeb51f92a70c0fd9de28d5edb0ddec3c08d30",
+          "size": 3583228
+        },
+        {
+          "name": "tokenizer_config.json",
+          "sha256": "9654072f7c873161814043cf08cb5ed72f71d0b935abcd4e267935cb34352c21",
+          "size": 20867
+        }
+      ],
+      "folder": "gte-modernbert-base",
+      "licence": "Apache-2.0",
+      "repository": "Alibaba-NLP/gte-modernbert-base",
+      "revision": "e7f32e3c00f91d699e8c43b53106206bcc72bb22"
+    }
+  }
+}
