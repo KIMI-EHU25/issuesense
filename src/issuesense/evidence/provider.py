@@ -27,11 +27,13 @@ from issuesense.contracts import (
     ResolutionLabel,
 )
 from issuesense.evidence.rules import (
+    DISABLED_COMMENT_KINDS,
     RULES_VERSION,
     CommentAssessment,
     assess_comment,
     author_role_from,
     is_team_role,
+    switched_comment_kind,
 )
 from issuesense.models import (
     ChangedFile,
@@ -301,7 +303,8 @@ class StoredEvidenceProvider:
         fix_comments = [
             item
             for item in comment_assessments
-            if item.assessment is not None and item.assessment.kind == CommentKind.FIX_REFERENCE
+            if item.assessment is not None
+            and switched_comment_kind(item.assessment.kind) == CommentKind.FIX_REFERENCE
         ]
         problem_remain_comments = [
             item
@@ -341,15 +344,18 @@ class StoredEvidenceProvider:
         )
         fix_reported = bool(fix_comments) and not contradicted
         workaround = any(
-            item.assessment is not None and item.assessment.kind == CommentKind.WORKAROUND
+            item.assessment is not None
+            and switched_comment_kind(item.assessment.kind) == CommentKind.WORKAROUND
             for item in comment_assessments
         )
         explanation = any(
-            item.assessment is not None and item.assessment.kind == CommentKind.EXPLANATION
+            item.assessment is not None
+            and switched_comment_kind(item.assessment.kind) == CommentKind.EXPLANATION
             for item in comment_assessments
         )
         declined = any(
-            item.assessment is not None and item.assessment.kind == CommentKind.DECLINED
+            item.assessment is not None
+            and switched_comment_kind(item.assessment.kind) == CommentKind.DECLINED
             for item in comment_assessments
         )
         closed_without_verified_fix = (
@@ -460,13 +466,14 @@ class StoredEvidenceProvider:
         classified = [
             item
             for item in comment_assessments
-            if item.assessment is not None and item.assessment.kind != CommentKind.UNCLASSIFIED
+            if item.assessment is not None
+            and switched_comment_kind(item.assessment.kind) != CommentKind.UNCLASSIFIED
         ]
         unclassified_team = [
             item
             for item in comment_assessments
             if item.assessment is not None
-            and item.assessment.kind == CommentKind.UNCLASSIFIED
+            and switched_comment_kind(item.assessment.kind) == CommentKind.UNCLASSIFIED
             and is_team_role(item.role)
         ]
         unclassified_to_show: list[_CommentAssessment] = []
@@ -479,11 +486,20 @@ class StoredEvidenceProvider:
                 if item.assessment is not None and item.assessment.problem_remains
             ]
             unclassified_to_show = contradictions[-2:]
+        switched_off_comments = [
+            item
+            for item in comment_assessments
+            if item.assessment is not None
+            and item.assessment.kind in DISABLED_COMMENT_KINDS
+            and item not in unclassified_to_show
+        ]
+        unclassified_to_show.extend(switched_off_comments)
         for item in comment_assessments:
             assessment = item.assessment
             if assessment is None:
                 continue
-            show = assessment.kind != CommentKind.UNCLASSIFIED or item in unclassified_to_show
+            kind = switched_comment_kind(assessment.kind)
+            show = kind != CommentKind.UNCLASSIFIED or item in unclassified_to_show
             if not show:
                 continue
             if not _github_url(item.row.url):
@@ -497,10 +513,10 @@ class StoredEvidenceProvider:
                     }
                 )
             )
-            referenced = merged_node_ids if assessment.kind == CommentKind.FIX_REFERENCE else ()
+            referenced = merged_node_ids if kind == CommentKind.FIX_REFERENCE else ()
             comment_evidence = CommentEvidence(
                 node_id=item.row.node_id,
-                kind=assessment.kind,
+                kind=kind,
                 author_role=item.role,
                 is_issue_author=item.row.is_issue_author,
                 created_at=item.row.created_at,
@@ -508,13 +524,13 @@ class StoredEvidenceProvider:
                 excerpt_truncated=assessment.excerpt_truncated,
                 referenced_pull_requests=referenced,
             )
-            if assessment.kind == CommentKind.FIX_REFERENCE:
+            if kind == CommentKind.FIX_REFERENCE:
                 priority = _PRIORITY_FIX_REFERENCE
-            elif assessment.kind == CommentKind.WORKAROUND:
+            elif kind == CommentKind.WORKAROUND:
                 priority = _PRIORITY_WORKAROUND
-            elif assessment.kind == CommentKind.EXPLANATION:
+            elif kind == CommentKind.EXPLANATION:
                 priority = _PRIORITY_EXPLANATION
-            elif assessment.kind == CommentKind.DECLINED:
+            elif kind == CommentKind.DECLINED:
                 priority = _PRIORITY_DECLINED
             else:
                 priority = _PRIORITY_UNCLASSIFIED

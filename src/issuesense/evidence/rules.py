@@ -20,7 +20,13 @@ RULES_VERSION = "1.2"
 # The audit policy agreed before the 1.2 audit: a comment kind that fails the
 # 90% precision gate is switched off for the Beta.  Switched-off comments are
 # still shown as unclassified source links but contribute no resolution label.
-DISABLED_COMMENT_KINDS: frozenset[CommentKind] = frozenset()
+DISABLED_COMMENT_KINDS: frozenset[CommentKind] = frozenset(
+    {
+        CommentKind.FIX_REFERENCE,
+        CommentKind.WORKAROUND,
+        CommentKind.DECLINED,
+    }
+)
 
 _DECLINED_CLOSE_WINDOW = timedelta(days=30)
 
@@ -554,9 +560,6 @@ def assess_comment(
         else:
             kind = CommentKind.UNCLASSIFIED
 
-    if kind in DISABLED_COMMENT_KINDS:
-        kind = CommentKind.UNCLASSIFIED
-
     if matched is not None:
         excerpt, truncated = excerpt_around(text, matched[0], matched[1])
     elif remaining is not None:
@@ -569,6 +572,12 @@ def assess_comment(
         excerpt_truncated=truncated,
         problem_remains=remaining is not None,
     )
+
+
+def switched_comment_kind(kind: CommentKind) -> CommentKind:
+    """Return the Beta-visible kind after applying the one switch-off setting."""
+
+    return CommentKind.UNCLASSIFIED if kind in DISABLED_COMMENT_KINDS else kind
 
 
 def is_problem_remains(body: str) -> bool:

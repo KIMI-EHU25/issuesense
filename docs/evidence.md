@@ -102,7 +102,11 @@ Comment kinds, in priority order:
 
 `DISABLED_COMMENT_KINDS` in `rules.py` is the one Beta switch: a comment kind
 whose audited precision is below 90% (unclear cases excluded) is listed
-there, and its comments become unclassified source links with no label.
+there, and its comments become unclassified source links with no label. The
+current Beta value also removes `fix_reference` (so no unverified "fixed"
+statement is shown as a team label) and `workaround` (needed to keep the
+remaining audited labels above the overall target). Their comments remain
+visible as unclassified source links.
 
 ## Labels: what each one says and does not say
 

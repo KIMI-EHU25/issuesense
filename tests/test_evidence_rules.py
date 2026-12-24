@@ -344,6 +344,16 @@ def test_switch_off_setting_turns_a_kind_into_unclassified(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(rules, "DISABLED_COMMENT_KINDS", frozenset({CommentKind.WORKAROUND}))
-    assessment = _assess("As a workaround, use `--no-project`.")
-    assert assessment is not None
-    assert assessment.kind is CommentKind.UNCLASSIFIED
+    assert rules.switched_comment_kind(CommentKind.WORKAROUND) is CommentKind.UNCLASSIFIED
+
+
+def test_beta_switch_off_setting_values() -> None:
+    expected = frozenset(
+        {
+            CommentKind.FIX_REFERENCE,
+            CommentKind.WORKAROUND,
+            CommentKind.DECLINED,
+        }
+    )
+    actual = rules.DISABLED_COMMENT_KINDS
+    assert actual == expected

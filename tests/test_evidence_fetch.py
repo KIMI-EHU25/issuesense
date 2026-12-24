@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from issuesense.contracts import ResolutionLabel
 from issuesense.errors import GraphQLResponseError, RetryLimitError
+from issuesense.evidence import rules
 from issuesense.evidence.fetch import EvidenceFetchService
 from issuesense.evidence.provider import StoredEvidenceProvider
 from issuesense.github.evidence_models import (
@@ -60,6 +61,11 @@ from tests.test_evidence_support import (
 def evidence_db(clean_db: Engine) -> Engine:
     reset_evidence_tables(clean_db)
     return clean_db
+
+
+@pytest.fixture(autouse=True)
+def _pre_switch_comment_classification(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rules, "DISABLED_COMMENT_KINDS", frozenset())
 
 
 def _page(

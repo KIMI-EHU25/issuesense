@@ -17,6 +17,7 @@ from issuesense.contracts import (
     PullRequestState,
     ResolutionLabel,
 )
+from issuesense.evidence import rules
 from issuesense.evidence.provider import StoredEvidenceProvider
 from issuesense.models import IssuePullRequestLink, PullRequest
 from tests.factories import T0, T1, T2, T3, T4
@@ -38,6 +39,13 @@ from tests.test_evidence_support import (
 def evidence_db(clean_db: Engine) -> Engine:
     reset_evidence_tables(clean_db)
     return clean_db
+
+
+@pytest.fixture(autouse=True)
+def _pre_switch_comment_classification(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the pre-Beta classification tests focused on rules, not the switch."""
+
+    monkeypatch.setattr(rules, "DISABLED_COMMENT_KINDS", frozenset())
 
 
 def _provider(engine: Engine) -> StoredEvidenceProvider:
@@ -811,3 +819,25 @@ def test_last_closing_event_naming_pr_or_commit_is_closed_by(
         )
         evidence = _evidence(evidence_db, number)
         assert ResolutionLabel.CLOSED_BY_MERGED_PR in evidence.labels
+
+
+def test_beta_switch_off_shows_disabled_workaround_as_unclassified_link(
+    evidence_db: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(rules, "DISABLED_COMMENT_KINDS", frozenset({CommentKind.WORKAROUND}))
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id)
+    seed_comment(
+        evidence_db,
+        issue_id,
+        body="As a workaround, use `--no-project`.",
+        author_association="NONE",
+    )
+    evidence = _evidence(evidence_db, 1)
+    assert ResolutionLabel.DOCUMENTED_WORKAROUND not in evidence.labels
+    assert any(
+        item.comment is not None and item.comment.kind is CommentKind.UNCLASSIFIED
+        for item in evidence.items
+    )
