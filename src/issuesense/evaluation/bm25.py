@@ -44,11 +44,13 @@ class BM25Setting:
         return hashlib.sha256(encoded).hexdigest()
 
 
-def all_settings() -> tuple[BM25Setting, ...]:
-    """Return the frozen 72-setting list in protocol order."""
+def all_settings(
+    tokenizers: Sequence[str] = ("A", "B"),
+) -> tuple[BM25Setting, ...]:
+    """Return the 72-setting list in protocol order for the chosen tokenizers."""
 
     settings: list[BM25Setting] = []
-    for tokenizer_name in ("A", "B"):
+    for tokenizer_name in tokenizers:
         for index_mode, title_weight in (
             ("title_body", 1),
             ("title_body", 2),
