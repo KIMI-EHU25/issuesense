@@ -15,8 +15,8 @@ from issuesense.db import make_engine
 from issuesense.errors import IssueSenseError
 from issuesense.github.client import GraphQLClient, resolve_github_token
 from issuesense.github.source import GitHubSource
-from issuesense.ingest import IngestService
-from issuesense.status import collect_status, format_status
+from issuesense.ingest import IngestResult, IngestService
+from issuesense.status import collect_status, format_failure_list, format_status
 from issuesense.verify import TARGETED_CATEGORIES, verify_repository
 
 
@@ -85,7 +85,12 @@ def _run_ingest(repository: str, *, full: bool) -> int:
         result = service.ingest(repository, full=full)
     finally:
         engine.dispose()
-    print(
+    print(format_ingest_result(result))
+    return 0 if result.status == "completed" else 1
+
+
+def format_ingest_result(result: IngestResult) -> str:
+    summary = (
         f"run={result.run_id} mode={result.mode} status={result.status} "
         f"resumed={str(result.resumed).lower()} inserted={result.inserted} "
         f"updated={result.updated} unchanged={result.unchanged} "
@@ -94,7 +99,7 @@ def _run_ingest(repository: str, *, full: bool) -> int:
         f"api_points={result.api_points_used} errors={result.error_count} "
         f"watermark={_format_time(result.watermark)}"
     )
-    return 0 if result.status == "completed" else 1
+    return f"{summary}\nfailed_issues={format_failure_list(result.errors)}"
 
 
 def _run_verify(repository: str) -> int:

@@ -112,6 +112,7 @@ class IngestResult:
     upstream_total_end: int | None
     watermark: datetime | None
     error_count: int
+    errors: tuple[tuple[int | None, str], ...]
 
 
 @dataclass(frozen=True)
@@ -743,6 +744,13 @@ class IngestService:
             if run is None:
                 raise IssueSenseError("Sync run disappeared before reporting")
             repository = session.get(Repository, run.repository_id)
+            errors = tuple(
+                (
+                    int(entry["issue_number"]) if isinstance(entry["issue_number"], int) else None,
+                    str(entry["error_type"]),
+                )
+                for entry in _normalise_errors(run.error_list)
+            )
             return IngestResult(
                 run_id=run.id,
                 mode=run.mode,
@@ -757,6 +765,7 @@ class IngestService:
                 upstream_total_end=run.upstream_total_end,
                 watermark=repository.last_successful_watermark if repository else None,
                 error_count=len(_normalise_errors(run.error_list)),
+                errors=errors,
             )
 
 

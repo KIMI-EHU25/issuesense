@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
@@ -28,6 +29,7 @@ class RunStatus:
     retry_count: int
     api_points_used: int
     error_count: int
+    errors: tuple[tuple[int | None, str], ...]
 
 
 @dataclass(frozen=True)
@@ -141,6 +143,7 @@ def collect_status(engine: Engine) -> list[RepositoryStatus]:
                     retry_count=latest_run_row.retry_count,
                     api_points_used=latest_run_row.api_points_used,
                     error_count=len(latest_run_row.error_list or []),
+                    errors=_error_pairs(latest_run_row.error_list),
                 )
                 if latest_run_row is not None
                 else None
@@ -211,6 +214,7 @@ def format_status(statuses: list[RepositoryStatus]) -> str:
                 f"started={_format_time(run.started_at)} "
                 f"finished={_format_time(run.finished_at)}"
             )
+            lines.append(f"  latest_run_errors={format_failure_list(run.errors)}")
         else:
             lines.append("  latest_run=none")
     return "\n".join(lines)
@@ -218,6 +222,28 @@ def format_status(statuses: list[RepositoryStatus]) -> str:
 
 def _counts(session: Session, statement: Any) -> dict[str, int]:
     return {str(key): int(cast(int, count)) for key, count in session.execute(statement).all()}
+
+
+def _error_pairs(value: object) -> tuple[tuple[int | None, str], ...]:
+    if not isinstance(value, list):
+        return ()
+    pairs: list[tuple[int | None, str]] = []
+    for entry in value:
+        if not isinstance(entry, dict):
+            continue
+        number = entry.get("issue_number")
+        error_type = entry.get("error_type")
+        if (number is None or isinstance(number, int)) and isinstance(error_type, str):
+            pairs.append((number, error_type))
+    return tuple(pairs)
+
+
+def format_failure_list(errors: Iterable[tuple[int | None, str]]) -> str:
+    rendered = [
+        f"{number if number is not None else 'global'}:{error_type}"
+        for number, error_type in errors
+    ]
+    return ",".join(rendered) if rendered else "none"
 
 
 def _joined_link_count(

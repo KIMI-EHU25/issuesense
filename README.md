@@ -88,6 +88,12 @@ needs a successful baseline; otherwise the command tells you to run `--full`.
 `status` does not need a GitHub token. `ingest` and `verify` use `GITHUB_TOKEN`
 when set, otherwise they call `gh auth token` internally.
 
+The ingest summary prints `failed_issues=...`, and `status` prints
+`latest_run_errors=...`, listing the latest run's failed issue numbers and
+error types as `issue_number:error_type` entries (`global` when a run-level
+error has no issue number). Only numbers and error types are shown; no issue
+text is printed.
+
 ## Persistence model
 
 The five application tables are the complete scope. Alembic also creates its

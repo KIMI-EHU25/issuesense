@@ -9,6 +9,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from issuesense.cli import format_ingest_result
 from issuesense.config import Settings
 from issuesense.errors import ConfigurationError, IngestPausedError, RetryLimitError
 from issuesense.github.models import (
@@ -28,6 +29,7 @@ from issuesense.models import (
     Repository,
     SyncRun,
 )
+from issuesense.status import collect_status, format_status
 from issuesense.verify import verify_repository
 from tests.factories import (
     T0,
@@ -443,6 +445,24 @@ def test_short_outage_after_size_one_exhaustion_does_not_record_an_issue(
     assert result.error_count == 0
     assert result.watermark == T4
     assert _latest_run(clean_db).error_list == []
+
+
+def test_failed_issue_number_and_error_type_are_visible_without_issue_text(
+    clean_db: Engine,
+) -> None:
+    source = StubSource(_issues(3))
+    source.graphql_fail_numbers = {2}
+    result = _service(clean_db, source, page_size=2).ingest("owner/repo", full=True)
+
+    assert result.errors == ((2, "GRAPHQL_ERROR"),)
+    ingest_output = format_ingest_result(result)
+    status_output = format_status(collect_status(clean_db))
+    assert "failed_issues=2:GRAPHQL_ERROR" in ingest_output
+    assert "latest_run_errors=2:GRAPHQL_ERROR" in status_output
+    assert "Example issue" not in ingest_output
+    assert "Example body" not in ingest_output
+    assert "Example issue" not in status_output
+    assert "Example body" not in status_output
 
 
 def test_outage_after_first_identifier_query_pauses_without_recording(
