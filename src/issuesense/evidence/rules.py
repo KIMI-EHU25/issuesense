@@ -11,11 +11,25 @@ import re
 import unicodedata
 from collections.abc import Collection, Iterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from issuesense.contracts import MAX_EXCERPT_CHARACTERS, AuthorRole, CommentKind
 
-RULES_VERSION = "1.1"
+RULES_VERSION = "1.2"
+
+# The audit policy agreed before the 1.2 audit: a comment kind that fails the
+# 90% precision gate, or would show a wrong "fixed" statement, is switched off
+# for the Beta.  Switched-off comments are still shown as unclassified source
+# links but contribute no resolution label.
+DISABLED_COMMENT_KINDS: frozenset[CommentKind] = frozenset(
+    {
+        CommentKind.FIX_REFERENCE,
+        CommentKind.WORKAROUND,
+        CommentKind.EXPLANATION,
+    }
+)
+
+_DECLINED_CLOSE_WINDOW = timedelta(days=30)
 
 TEAM_ROLES = frozenset({AuthorRole.OWNER, AuthorRole.MEMBER, AuthorRole.COLLABORATOR})
 
@@ -68,7 +82,13 @@ def clean_comment_text(body: str) -> str:
     cannot break matching or an excerpt.  Ordinary words are never rewritten.
     """
 
-    text = _HTML_COMMENT.sub(" ", body.replace("\r\n", "\n").replace("\r", "\n"))
+    text = _HTML_COMMENT.sub(
+        " ",
+        body.replace("\r\n", "\n")
+        .replace("\r", "\n")
+        .replace("\u2019", "'")
+        .replace("\u2018", "'"),
+    )
     email_cut = _EMAIL_CUT.search(text)
     if email_cut is not None:
         text = text[: email_cut.start()]
@@ -283,37 +303,64 @@ _WORKAROUND_MATCH = re.compile(
     r")"
 )
 _WORKAROUND_NEGATION = re.compile(
-    r"(?i)\b(?:no|not|none|without|never|lacks?|lacking|doesn'?t|don'?t|didn'?t|"
+    r"(?i)\b(?:no(?!-)|not(?!-)|none|without|never|lacks?|lacking|doesn'?t|don'?t|didn'?t|"
     r"isn'?t|wasn'?t|can'?t|cannot|unable|fail(?:s|ed)?|does not|do not|did not|"
     r"is not|was not|didn'?t work|doesn'?t work|did not work|does not work)\b"
+)
+
+_WORKAROUND_ACTION = re.compile(
+    r"(?is)\[code block\]|`[^`\n]+`|https?://|(?<![\w-])--?[A-Za-z][\w-]+|"
+    r"\bUV_[A-Za-z0-9_]+|\b[A-Za-z0-9_.-]+\.(?:toml|py|sh|txt|ya?ml|json|cfg|ini)\b|"
+    r"\[[A-Za-z0-9_.-]+\]|\b\w+\s*(?:==|>=|<=|~=)\s*\S|"
+    r"\b(?:uv|pip|pipx|curl|wget|sed|export|source|ln|rm|cp|mv|brew|apt|apk|docker|"
+    r"powershell|ssh-add|eval|direnv|pyenv)\b|\.venv\b|extra[ -]index\b"
+)
+_WORKAROUND_NOT_OFFER = re.compile(
+    r"(?is)\b(?:have\s+to|has\s+to|had\s+to|need(?:s|ed)?\s+to|must|"
+    r"users?\s+(?:need|have)\s+to|could)\s+work\s+around\b|"
+    r"\b(?:i|we)\s+(?:am|are|'m|'re)?\s*(?:fine|happy|ok|okay)\s+with\b[^.\n]*\bworkaround\b|"
+    r"\b(?:i|we)\s+have\s+(?:a|my|our)\s+workaround\b|\bbreaks?\s+my\s+workaround\b|"
+    r"\bbreaks?\s+(?:the|a)\s+workaround\b|\bsomeone\s+suggested\s+a\s+workaround\b|"
+    r"\bthere\s+(?:already\s+)?is\s+a\s+workaround\s+in\s+place\b|"
+    r"\b(?:if|any|some)\b[^\n]{0,30}\bworkaround\b[^\n]{0,40}"
+    r"\b(?:appreciated|please|let us know|missed|happy)\b|"
+    r"\bwould\s+be\s+(?:much\s+)?appreciated\b|"
+    r"\b(?:i|we)\s+would\s+be\s+happy\s+with\b[^.\n]*\bworkaround\b"
+)
+_WORKAROUND_DENIAL = re.compile(
+    r"(?is)\b(?:does\s+not|doesn'?t|did\s+not|didn'?t|won'?t|will\s+not)\s+"
+    r"(?:quite\s+)?work\b|\bnot\s+working\b|\bno\s+luck\b|"
+    r"\bbreaks?\s+my\s+workaround\b"
 )
 
 _EXPLANATION_PATTERNS = tuple(
     re.compile(pattern, re.IGNORECASE)
     for pattern in (
-        r"\bdue to\b",
-        r"\b(?:we|uv)\b[^.\n]{0,100}\bbecause\b",
-        r"\b(?:it|this|that)\s+(?:is|was|'s|happens?|occurs?|comes?|results?)"
-        r"\b[^.\n]{0,80}\bbecause\b",
+        r"\b(?:this|that|it)\s+(?:is|'s|was|happens?|occurs?)\s+(?:because|due to)\b",
+        r"\b(?:we|uv)\b[^.\n]{0,100}\b(?:can'?t|cannot|don'?t|doesn'?t|won'?t)\b"
+        r"[^.\n]{0,80}\bbecause\b",
+        r"\b(?:we|uv)\b[^.\n]{0,100}\bdue to\b",
+        r"\b(?:this|that|it)\b[^.\n]{0,80}\bdue to\b",
         r"\b(?:expected|normal|intended|correct|ok|fine)\b[^.\n]{0,80}\bbecause\b",
-        r"\b(?:can'?t|cannot|don'?t|doesn'?t|won'?t|not)\b[^.\n]{0,80}\bbecause\b",
-        r"\b(?:this|that|it)\s+(?:is|'s|was|happens?|occurs?)\s+(?:because|due to|when)\b",
         r"\bthe reason\b",
         r"\bthat'?s why\b",
         r"\bthis is why\b",
-        r"\b(?:intentionally|by design|as intended|intended behavio(?:u)?r|"
-        r"expected behavio(?:u)?r|not a bug|works? as (?:designed|intended))\b",
+        r"\b(?:intentionally|by design|as intended|not a bug|"
+        r"works? as (?:designed|intended))\b",
         r"\b(?:is|are|it'?s)\s+(?:expected|normal|intended)\b",
-        r"\b(?:we|uv)\s+(?:currently\s+)?(?:do not|does not|don'?t|doesn'?t)\s+"
-        r"(?:support|respect|allow|read|handle|use|consider|treat)\b",
-        r"\b(?:we|uv)\s+(?:currently\s+)?(?:use|uses|avoid|avoids|treat|treats)\b",
-        r"\b(?:is|are)\s+not\s+(?:supported|possible)\b",
         r"\bnot something we plan\b",
         r"\b(?:works?|behaves?)\s+this way\b",
         r"\bthis is how\b.*\bworks?\b",
-        r"\b(?:should|will|does)\s+work\b[^.\n]{0,80}\b(?:as long as|if|when)\b",
-        r"\boutside our control\b",
     )
+)
+_EXPLANATION_UNCERTAIN = re.compile(
+    r"(?i)\b(?:i\s+don'?t\s+know(?:\s+if|\s+whether)?|i\s+do\s+not\s+know|"
+    r"i'?m\s+not\s+sure|not\s+sure\s+(?:if|why|whether))\b"
+)
+_EXPLANATION_ADVICE = re.compile(
+    r"(?i)\b(?:you\s+(?:will\s+)?need\s+to|you\s+should|"
+    r"you\s+can\s+(?:use|add|create|try|just)|i'?d\s+(?:recommend|suggest)|"
+    r"i\s+(?:recommend|suggest))\b"
 )
 
 _DECLINE_PATTERNS = tuple(
@@ -323,7 +370,7 @@ _DECLINE_PATTERNS = tuple(
         r"\bwill not\b",
         r"\bnot going to\b",
         r"\b(?:don'?t|do not|doesn'?t|does not)\s+(?:plan|intend)\b",
-        r"\bunlikely to\b",
+        r"\bunlikely\s+(?:to|that)\b",
         r"\bnot planned\b",
         r"\bno plans?\b",
         r"\bout of scope\b",
@@ -331,6 +378,8 @@ _DECLINE_PATTERNS = tuple(
         r"\bwe\s+don'?t think we'?ll\b",
         r"\bdecline(?:d|s)?\b",
         r"\bclosing (?:this )?as\b",
+        r"\bclosing\b[^.\n]{0,60}\b(?:due to|because|since|lack of|no response|"
+        r"no follow[- ]?up)\b",
         r"\bnot to support\b",
         r"\bnot something we (?:plan|want)\b",
         r"\bunfortunately\b[^.\n]{0,60}\b(?:not|won'?t|can'?t|unable)\b",
@@ -353,6 +402,12 @@ _PROBLEM_REMAINS_PATTERNS = tuple(
     )
 )
 
+_UNCERTAIN_FIX = re.compile(
+    r"(?i)\b(?:purportedly|supposedly|allegedly|reportedly|"
+    r"claimed\s+to\s+be\s+(?:fixed|resolved|addressed)|"
+    r"claimed\s+(?:fixed|resolved|addressed))\b"
+)
+
 
 @dataclass(frozen=True)
 class CommentAssessment:
@@ -371,7 +426,7 @@ def _match_fix_reference(
         return None
     merged_keys = {(repository.lower(), number) for repository, number in merged_pull_requests}
     for start, end, sentence in _sentences(text):
-        if "?" in sentence or _NEGATED_FIX.search(sentence):
+        if "?" in sentence or _NEGATED_FIX.search(sentence) or _UNCERTAIN_FIX.search(sentence):
             continue
         for pattern in (_FIX_BY_REFERENCE, _REFERENCE_FIXES, _PR_TO_FIX, _FIX_LABEL):
             for match in pattern.finditer(sentence):
@@ -390,13 +445,25 @@ def _match_workaround(text: str) -> tuple[int, int] | None:
             local_end = min(len(sentence), match.end() + 60)
             if _WORKAROUND_NEGATION.search(sentence[local_start:local_end]):
                 continue
-            return start, end
+            if _WORKAROUND_DENIAL.search(text[start : start + 400]):
+                continue
+            if _WORKAROUND_NOT_OFFER.search(sentence):
+                continue
+            window = sentence
+            if sentence.rstrip().endswith(":") or re.search(
+                r"(?i)\bworkaround\s*(?:is|was|:)", sentence
+            ):
+                window = text[start : min(len(text), start + 400)]
+            if _WORKAROUND_ACTION.search(window):
+                return start, end
     return None
 
 
 def _match_explanation(text: str) -> tuple[int, int] | None:
     for start, end, sentence in _sentences(text):
         if "?" in sentence:
+            continue
+        if _EXPLANATION_UNCERTAIN.search(sentence) or _EXPLANATION_ADVICE.search(sentence):
             continue
         if any(pattern.search(sentence) for pattern in _EXPLANATION_PATTERNS):
             return start, end
@@ -409,9 +476,13 @@ def _match_decline(text: str) -> tuple[int, int] | None:
             continue
         if any(pattern.search(sentence) for pattern in _DECLINE_PATTERNS):
             return start, end
-        if any(pattern.search(sentence) for pattern in _EXPLANATION_PATTERNS):
-            return start, end
     return None
+
+
+def _near_closing(comment_created_at: datetime | None, issue_closed_at: datetime | None) -> bool:
+    if comment_created_at is None or issue_closed_at is None:
+        return True
+    return abs(comment_created_at - issue_closed_at) <= _DECLINED_CLOSE_WINDOW
 
 
 def _match_problem_remains(text: str) -> tuple[int, int] | None:
@@ -431,6 +502,8 @@ def assess_comment(
     issue_state_reason: str | None,
     default_repository: str,
     merged_pull_requests: Collection[tuple[str, int]] = (),
+    comment_created_at: datetime | None = None,
+    issue_closed_at: datetime | None = None,
 ) -> CommentAssessment | None:
     """Classify one non-minimized comment from stored text.
 
@@ -453,7 +526,7 @@ def assess_comment(
             kind = CommentKind.FIX_REFERENCE
         elif issue_state == "CLOSED" and issue_state_reason == "NOT_PLANNED":
             decline_span = _match_decline(text)
-            if decline_span is not None:
+            if decline_span is not None and _near_closing(comment_created_at, issue_closed_at):
                 matched = decline_span
                 kind = CommentKind.DECLINED
             else:
@@ -500,6 +573,12 @@ def assess_comment(
         excerpt_truncated=truncated,
         problem_remains=remaining is not None,
     )
+
+
+def switched_comment_kind(kind: CommentKind) -> CommentKind:
+    """Return the Beta-visible kind after applying the one switch-off setting."""
+
+    return CommentKind.UNCLASSIFIED if kind in DISABLED_COMMENT_KINDS else kind
 
 
 def is_problem_remains(body: str) -> bool:

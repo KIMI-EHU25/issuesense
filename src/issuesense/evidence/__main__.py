@@ -41,6 +41,15 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="fetch every stored issue, including already complete rows",
     )
+    fetch.add_argument(
+        "--refresh-open-prs",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help=(
+            "recheck up to 100 completed issues whose linked PR was last seen OPEN "
+            "more than 24 hours ago"
+        ),
+    )
     show = subparsers.add_parser("show", help="show labels and source links for one issue")
     show.add_argument("repository", help="stored GitHub owner/name")
     show.add_argument("number", type=int)
@@ -61,6 +70,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 batch_size=args.batch_size,
                 retry_incomplete=args.retry_incomplete,
                 refresh=args.refresh,
+                refresh_open_prs=args.refresh_open_prs,
             )
         return _run_show(settings, args.repository, args.number)
     except IssueSenseError as exc:
@@ -81,6 +91,7 @@ def _run_fetch(
     batch_size: int,
     retry_incomplete: bool,
     refresh: bool,
+    refresh_open_prs: bool,
 ) -> int:
     from issuesense.config import Settings
 
@@ -101,6 +112,7 @@ def _run_fetch(
         limit=limit,
         retry_incomplete=retry_incomplete,
         refresh=refresh,
+        refresh_open_prs=refresh_open_prs,
     )
     print(json.dumps(result.as_dict(), sort_keys=True))
     return 1 if result.interrupted else 0

@@ -17,9 +17,10 @@ from issuesense.contracts import (
     PullRequestState,
     ResolutionLabel,
 )
+from issuesense.evidence import rules
 from issuesense.evidence.provider import StoredEvidenceProvider
 from issuesense.models import IssuePullRequestLink, PullRequest
-from tests.factories import T1, T2, T3, T4
+from tests.factories import T0, T1, T2, T3, T4
 from tests.test_evidence_support import (
     node_for,
     reset_evidence_tables,
@@ -38,6 +39,13 @@ from tests.test_evidence_support import (
 def evidence_db(clean_db: Engine) -> Engine:
     reset_evidence_tables(clean_db)
     return clean_db
+
+
+@pytest.fixture(autouse=True)
+def _pre_switch_comment_classification(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the pre-Beta classification tests focused on rules, not the switch."""
+
+    monkeypatch.setattr(rules, "DISABLED_COMMENT_KINDS", frozenset())
 
 
 def _provider(engine: Engine) -> StoredEvidenceProvider:
@@ -60,7 +68,7 @@ def test_open_issue_with_workaround(evidence_db: Engine) -> None:
     seed_comment(
         evidence_db,
         issue_id,
-        body="As a workaround, try installing the older release first.",
+        body="As a workaround, run `uv pip install pkg==1.0.0`.",
         author_association="NONE",
     )
     evidence = _evidence(evidence_db, 1)
@@ -129,6 +137,14 @@ def test_pull_request_in_another_repository(evidence_db: Engine) -> None:
         number=7,
     )
     seed_link(evidence_db, issue_id, pull_request_id)
+    seed_link(
+        evidence_db,
+        issue_id,
+        pull_request_id,
+        source="closed_event",
+        source_key="CE_other_repo",
+        linked_at=T2,
+    )
     evidence = _evidence(evidence_db, 1)
     assert ResolutionLabel.CLOSED_BY_MERGED_PR in evidence.labels
     assert evidence.items[0].pull_request is not None
@@ -306,6 +322,14 @@ def test_closing_reference_and_comment_name_the_same_pull_request(
         evidence_db,
         issue_id,
         pull_request_id,
+        source="closed_event",
+        source_key="CE_same",
+        linked_at=T2,
+    )
+    seed_link(
+        evidence_db,
+        issue_id,
+        pull_request_id,
         relation="mentioned",
         source="comment_text",
         source_key="C_fix",
@@ -392,7 +416,7 @@ def test_deleted_author_is_unknown_not_team(evidence_db: Engine) -> None:
     seed_comment(
         evidence_db,
         issue_id,
-        body="As a workaround, try the older release.",
+        body="As a workaround, run `uv pip install pkg==1.0.0`.",
         author_association="NONE",
         author_kind="deleted",
     )
@@ -462,7 +486,7 @@ def test_more_than_eight_items_is_truncated(evidence_db: Engine) -> None:
             evidence_db,
             issue_id,
             node_id=f"C_{index}",
-            body=f"As a workaround, try option {index}.",
+            body=f"As a workaround, run `uv pip install pkg=={index}.0.0`.",
             author_association="NONE",
             created_at=datetime(2025, 1, 1, 0, index, tzinfo=UTC),
         )
@@ -555,7 +579,7 @@ def test_hostile_control_characters_reach_an_excerpt_cleanly(evidence_db: Engine
     seed_comment(
         evidence_db,
         issue_id,
-        body="As a workaround, try this\x01\x1b[31m\u200b option.",
+        body="As a workaround, run `uv pip install pkg==1.0.0`\x01\x1b[31m\u200b.",
     )
     evidence = _evidence(evidence_db, 1)
     comment = evidence.items[0].comment
@@ -651,7 +675,7 @@ def test_all_items_have_github_source_urls(evidence_db: Engine) -> None:
     seed_comment(
         evidence_db,
         issue_id,
-        body="As a workaround, try this.",
+        body="As a workaround, run `uv pip install pkg==1.0.0`.",
         author_association="NONE",
     )
     evidence = _evidence(evidence_db, 1)
@@ -660,7 +684,7 @@ def test_all_items_have_github_source_urls(evidence_db: Engine) -> None:
         assert item.source_url.startswith("https://github.com/")
         assert isinstance(item.category, EvidenceCategory)
     assert evidence.fetched_at == T4
-    assert evidence.rules_version == "1.1"
+    assert evidence.rules_version == "1.2"
 
 
 def test_changed_files_stored_for_closing_pr(evidence_db: Engine) -> None:
@@ -687,3 +711,190 @@ def test_changed_files_stored_for_closing_pr(evidence_db: Engine) -> None:
     assert pull_request is not None
     assert pull_request.changed_files_total == 2
     assert [file.path for file in pull_request.changed_files] == ["a.py", "b.py"]
+
+
+def test_open_issue_with_merged_closing_pr_is_not_closed_by_merged_pr(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1, state="OPEN")
+    seed_state(evidence_db, issue_id, last_closed_at=T2)
+    pull_request_id = seed_pull_request(evidence_db, "PR_open_merged", number=30)
+    seed_link(evidence_db, issue_id, pull_request_id)
+    seed_link(
+        evidence_db,
+        issue_id,
+        pull_request_id,
+        source="closed_event",
+        source_key="CE_open_reopened",
+        linked_at=T2,
+    )
+    evidence = _evidence(evidence_db, 1)
+    assert ResolutionLabel.CLOSED_BY_MERGED_PR not in evidence.labels
+    assert ResolutionLabel.RELATED_MERGED_PR in evidence.labels
+
+
+def test_closing_pr_closed_without_merge_gives_neither_closed_by_nor_related(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(
+        evidence_db,
+        repository_id=repository_id,
+        number=1,
+        state="CLOSED",
+        state_reason="COMPLETED",
+        closed_at=T2,
+    )
+    seed_state(evidence_db, issue_id, last_closed_at=T2)
+    pull_request_id = seed_pull_request(
+        evidence_db, "PR_closed_unmerged", number=30, state="CLOSED", merged_at=None
+    )
+    seed_link(evidence_db, issue_id, pull_request_id)
+    evidence = _evidence(evidence_db, 1)
+    assert ResolutionLabel.CLOSED_BY_MERGED_PR not in evidence.labels
+    assert ResolutionLabel.RELATED_MERGED_PR not in evidence.labels
+
+
+def test_closed_duplicate_long_before_merge_is_related_not_closed_by(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(
+        evidence_db,
+        repository_id=repository_id,
+        number=1,
+        state="CLOSED",
+        state_reason="DUPLICATE",
+        closed_at=T1,
+    )
+    seed_state(evidence_db, issue_id, last_closed_at=T1)
+    pull_request_id = seed_pull_request(evidence_db, "PR_late", number=30, merged_at=T4)
+    seed_link(evidence_db, issue_id, pull_request_id)
+    evidence = _evidence(evidence_db, 1)
+    assert ResolutionLabel.CLOSED_BY_MERGED_PR not in evidence.labels
+    assert ResolutionLabel.RELATED_MERGED_PR in evidence.labels
+
+
+def test_completed_close_more_than_one_day_before_merge_is_related(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(
+        evidence_db,
+        repository_id=repository_id,
+        number=1,
+        state="CLOSED",
+        state_reason="COMPLETED",
+        closed_at=T1,
+    )
+    seed_state(evidence_db, issue_id, last_closed_at=T1)
+    pull_request_id = seed_pull_request(evidence_db, "PR_late_completed", number=30, merged_at=T4)
+    seed_link(evidence_db, issue_id, pull_request_id)
+    evidence = _evidence(evidence_db, 1)
+    assert ResolutionLabel.CLOSED_BY_MERGED_PR not in evidence.labels
+    assert ResolutionLabel.RELATED_MERGED_PR in evidence.labels
+
+
+def test_completed_close_within_one_day_of_merge_without_naming_event_is_related(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(
+        evidence_db,
+        repository_id=repository_id,
+        number=1,
+        state="CLOSED",
+        state_reason="COMPLETED",
+        closed_at=T3,
+    )
+    seed_state(evidence_db, issue_id, last_closed_at=T3)
+    pull_request_id = seed_pull_request(evidence_db, "PR_same_day", number=30, merged_at=T4)
+    seed_link(evidence_db, issue_id, pull_request_id)
+    evidence = _evidence(evidence_db, 1)
+    assert ResolutionLabel.CLOSED_BY_MERGED_PR not in evidence.labels
+    assert ResolutionLabel.RELATED_MERGED_PR in evidence.labels
+
+
+def test_last_closing_event_naming_pr_or_commit_is_closed_by(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db)
+    for index, source in enumerate(("closed_event", "closed_event_commit")):
+        number = 10 + index
+        issue_id = seed_issue(
+            evidence_db,
+            repository_id=repository_id,
+            number=number,
+            state="CLOSED",
+            state_reason=None,
+            closed_at=T0,
+        )
+        seed_state(evidence_db, issue_id, last_closed_at=T0)
+        pull_request_id = seed_pull_request(
+            evidence_db, f"PR_event_{index}", number=40 + index, merged_at=T4
+        )
+        seed_link(
+            evidence_db,
+            issue_id,
+            pull_request_id,
+            source=source,
+            source_key=f"event-{index}",
+            linked_at=T0,
+        )
+        evidence = _evidence(evidence_db, number)
+        assert ResolutionLabel.CLOSED_BY_MERGED_PR in evidence.labels
+
+
+def test_beta_switch_off_shows_disabled_workaround_as_unclassified_link(
+    evidence_db: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(rules, "DISABLED_COMMENT_KINDS", frozenset({CommentKind.WORKAROUND}))
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id)
+    seed_comment(
+        evidence_db,
+        issue_id,
+        body="As a workaround, use `--no-project`.",
+        author_association="NONE",
+    )
+    evidence = _evidence(evidence_db, 1)
+    assert ResolutionLabel.DOCUMENTED_WORKAROUND not in evidence.labels
+    assert any(
+        item.comment is not None and item.comment.kind is CommentKind.UNCLASSIFIED
+        for item in evidence.items
+    )
+
+
+def test_unaudited_repository_is_not_checked_even_when_data_is_stored(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db, "astral-sh/ruff")
+    issue_id = seed_issue(
+        evidence_db,
+        repository_id=repository_id,
+        number=1,
+        node_id="I_ruff_1",
+    )
+    seed_state(evidence_db, issue_id)
+    seed_comment(
+        evidence_db,
+        issue_id,
+        body="This is intended because the cache is shared.",
+        author_association="MEMBER",
+    )
+    provider = StoredEvidenceProvider(evidence_db)
+    evidence = provider.get_many(["I_ruff_1"])["I_ruff_1"]
+    assert evidence.availability is EvidenceAvailability.NOT_FETCHED
+    assert evidence.labels == (ResolutionLabel.NOT_CHECKED,)
+    assert evidence.items == ()
+
+    audited_provider = StoredEvidenceProvider(
+        evidence_db,
+        audited_repositories=("astral-sh/uv", "astral-sh/ruff"),
+    )
+    audited = audited_provider.get_many(["I_ruff_1"])["I_ruff_1"]
+    assert audited.availability is EvidenceAvailability.COMPLETE
+    assert ResolutionLabel.DOCUMENTED_EXPLANATION in audited.labels

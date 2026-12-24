@@ -13,17 +13,25 @@ uv run python -m issuesense.evidence show astral-sh/uv 12441
 
 `fetch` uses the existing GitHub GraphQL client and its bounded retries. It
 works only on issues already stored by ingestion. `--limit`, `--batch-size`,
-`--retry-incomplete` and `--refresh` are available for development and
-recovery. Output contains numbers only: status counts, API points, retries,
-duration and error-type counts. It never prints issue text or an author.
+`--retry-incomplete`, `--refresh` and `--no-refresh-open-prs` are available
+for development and recovery. Output contains numbers only: status counts,
+API points, retries, duration and error-type counts. It never prints issue
+text or an author.
 
 The default work list is: issues without an evidence state, issues whose last
 evidence fetch failed, and issues whose `updated_at` is newer than the
-`issue_updated_at` recorded with the evidence. A complete second run therefore
-selects nothing and writes nothing. Each issue is committed in its own
-transaction, so an interrupted or rate-limited run continues from the next
-unfinished issue. A network or rate-limit stop is reported as `interrupted`
-and the command exits non-zero; completed batches remain stored.
+`issue_updated_at` recorded with the evidence. It also adds at most 100
+completed issues whose linked pull request was still stored `OPEN` and was
+last seen more than 24 hours ago, oldest first; this catches a linked PR that
+was merged after the issue's own `updated_at` stopped changing. Rechecking
+refreshes `last_seen_at`, so an immediate second run selects nothing; the
+bound is `OPEN_PR_REFRESH_LIMIT` and the age is `OPEN_PR_REFRESH_AFTER` in
+`evidence/fetch.py` (`--no-refresh-open-prs` disables this extra work).
+Otherwise a complete second run selects nothing and writes nothing. Each
+issue is committed in its own transaction, so an interrupted or
+rate-limited run continues from the next unfinished issue. A network or
+rate-limit stop is reported as `interrupted` and the command exits non-zero;
+completed batches remain stored.
 
 ## What is fetched
 
@@ -65,7 +73,8 @@ stale comments, links and changed files for that issue. A failed fetch stores
 
 `src/issuesense/evidence/rules.py` contains `RULES_VERSION` and deterministic
 text rules. There is no model or LLM. Before matching, quoted lines, fenced
-code blocks and HTML comments are removed. Bot and minimized comments are
+code blocks' contents and HTML comments are removed; a removed code block is
+shown as `[code block]` in an excerpt. Bot and minimized comments are
 ignored. "Team" means GitHub's listed `OWNER`, `MEMBER` or `COLLABORATOR`
 association at fetch time; it is not a claim about current authority.
 
@@ -73,34 +82,80 @@ Comment kinds, in priority order:
 
 * `fix_reference`: a team comment names a specific stored, merged PR with
   fix/resolve/address wording. "Should be resolved by #123" counts and the
-  excerpt keeps that wording.
-* `declined`: the issue is closed as not planned and a team comment gives a
-  reason.
-* `workaround`: the comment offers a workaround. Questions and denials do not
-  count; other users' affirmative workarounds do, with their role shown.
-* `explanation`: a team comment explains why the behaviour happens or is
-  intended.
+  excerpt keeps that wording; naming an earlier fix while saying the problem
+  may still exist does not count.
+* `declined`: the issue is closed as not planned and a team member speaking
+  for the decision gives the reason near the closing (within 30 days). An
+  opinion in a discussion is not enough.
+* `workaround`: the comment offers a workaround and contains something a
+  reader can do: a command, a code block, a setting, an option, a version to
+  pin or a link to exact steps. Questions, denials, agreement with an
+  existing workaround, reports that someone suggested one, internal-code
+  descriptions and feature proposals do not count; other users can offer
+  workarounds and their role is shown.
+* `explanation`: a team comment gives the reason for the present behaviour or
+  says it is intended. Plans, implementation advice, "we do not support X
+  yet" without a reason, and guesses such as "I do not know if" do not count.
 * `unclassified`: if nothing matches, at most two of the latest team comments
   are shown as plain source links without a label. A later team comment that
   contradicts a fix is also shown this way.
 
-Labels are computed separately from states, links and comment kinds. A closed
-issue with a merged closing PR is `closed_by_merged_pr` only when it was not
-reopened after that merge and no later team comment says the problem remains.
-Reopened-after-fix or a later contradiction removes `closed_by_merged_pr` and
-`fix_reported_by_team`; the contradicting source stays visible next to the
-fix. `related_merged_pr` covers a merged closing PR on an open/reopened issue
-or a merged PR of the same repository that only mentions the issue. A closed
-issue without a merged closing PR, a team fix report, a duplicate or a
-reasoned decline is
-`closed_without_verified_fix`. An open issue with no other evidence is
-`open_without_evidence`. `not_checked` is the only label for `not_fetched` or
-`failed`.
+`DISABLED_COMMENT_KINDS` in `rules.py` is the one Beta switch: a comment kind
+whose audited precision is below 90% (unclear cases excluded) is listed
+there, and its comments become unclassified source links with no label. The
+current Beta value is `fix_reference`, `workaround` and `explanation`.
+`fix_reference` is off because one audited comment would have made a wrong
+"fixed" statement; `workaround` and `explanation` are below the 90% gate.
+`declined` remains on. The disabled comments remain visible as unclassified
+source links.
+
+## Labels: what each one says and does not say
+
+* `closed_by_merged_pr`: the issue is closed, a closing PR is merged, the last
+  closing event names that PR or its commit, and it was not reopened or
+  contradicted after the merge. It does not mean the PR actually fixes the
+  reported problem or proves the cause.
+* `related_merged_pr`: a merged closing PR that does not meet the
+  `closed_by_merged_pr` test, or a same-repository merged PR that only
+  mentions the issue. It does not mean the PR caused the close or fixed it.
+* `fix_reported_by_team`: a listed team comment points to a stored merged PR
+  as the fix or as addressing the issue. It does not independently verify
+  that the PR fixes the issue.
+* `documented_workaround`: a comment offers a usable workaround. It does not
+  mean the team recommends it or that it is safe for every setup.
+* `documented_explanation`: a team comment gives the reason for the behaviour
+  or states the design intent. It does not mean the behaviour is desirable
+  or that the explanation is complete.
+* `declined`: the issue is closed as not planned and a team member gives a
+  reason near the closing. It does not mean nobody would accept a future
+  proposal or that the reason was recorded by GitHub as the official one.
+* `duplicate`: there is a current duplicate link or GitHub's state reason is
+  DUPLICATE. It does not mean the duplicate target is resolved or that the
+  link is still accurate.
+* `reopened`: a reopening is stored or GitHub's state reason is REOPENED. It
+  does not say whether the issue was later closed again or fixed.
+* `closed_without_verified_fix`: the issue is closed, not a duplicate or
+  reasoned decline, and there is neither a qualifying merged closing PR nor a
+  team fix report. It does not mean the issue is unfixable or still broken.
+* `open_without_evidence`: the issue is open and no resolution evidence label
+  was found. It does not mean no workaround or discussion exists outside the
+  stored sources.
+* `not_checked`: the evidence fetch is missing or failed; no other label is
+  given. It is a data-state label and says nothing about the issue itself.
+
+Labels are computed separately from states, links and comment kinds, so
+several can appear together. Reopened-after-fix or a later contradiction
+removes `closed_by_merged_pr` and `fix_reported_by_team`; the contradicting
+source stays visible next to the fix.
 
 ## Provider
 
 `StoredEvidenceProvider.get_many` reads only the database. It returns one
 `IssueEvidence` per requested node ID even when the issue has no state row.
+It accepts `audited_repositories` (default `astral-sh/uv` only); issues in
+every other repository are returned as `not_fetched` with `not_checked`
+even when evidence rows exist, while they remain searchable. `ruff` evidence
+is therefore shown as not checked until it has its own audit.
 It issues a fixed number of SQL queries independent of the number of issues.
 It returns at most eight evidence items, best first, with `items_total` and
 `truncated`; excerpts are at most 400 characters, start with the matched
@@ -108,3 +163,8 @@ sentence and continue with the text after it. A numbered list marker such as
 `1.` does not end the sentence. A removed fenced code block is represented by
 `[code block]`. Control and invisible characters are removed. Every source URL
 starts with `https://github.com/`. No score or confidence number is exposed.
+
+## Audit status
+
+Audit date: 2026-12-24, rules version 1.2. Precision figures are awaiting the
+Manager's confirmation and are intentionally not stated here yet.

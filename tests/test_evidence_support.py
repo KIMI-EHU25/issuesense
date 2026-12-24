@@ -146,6 +146,7 @@ def seed_pull_request(
     url: str | None = None,
     changed_file_count: int | None = None,
     files_complete: bool = False,
+    last_seen_at: datetime = T4,
 ) -> int:
     if merged_at is None and state == "MERGED":
         merged_at = T2
@@ -164,7 +165,7 @@ def seed_pull_request(
             merged_at=merged_at,
             changed_file_count=changed_file_count,
             files_complete=files_complete,
-            last_seen_at=T4,
+            last_seen_at=last_seen_at,
         )
         session.add(row)
         session.flush()

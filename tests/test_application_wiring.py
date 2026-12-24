@@ -38,6 +38,14 @@ def test_the_started_application_reads_stored_evidence(
     seed_state(evidence_db, issue, last_closed_at=T4)
     pull_request = seed_pull_request(evidence_db, "PR_wired", number=8, merged_at=T2)
     seed_link(evidence_db, issue, pull_request)
+    seed_link(
+        evidence_db,
+        issue,
+        pull_request,
+        source="closed_event",
+        source_key="CE_wired",
+        linked_at=T4,
+    )
     settings = replace(test_settings, database_url=test_settings.test_database_url)
     with TestClient(build_application(settings), base_url="http://127.0.0.1") as client:
         answer = client.get("/api/v1/issues/astral-sh/uv/7/evidence").json()

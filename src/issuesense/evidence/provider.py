@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -32,6 +32,7 @@ from issuesense.evidence.rules import (
     assess_comment,
     author_role_from,
     is_team_role,
+    switched_comment_kind,
 )
 from issuesense.models import (
     ChangedFile,
@@ -45,6 +46,7 @@ from issuesense.models import (
 )
 
 MAX_ITEMS = 8
+DEFAULT_AUDITED_REPOSITORIES = ("astral-sh/uv",)
 
 # Lower is stronger.  The order is a presentation choice, not a confidence
 # score: no number is shown to a caller.
@@ -84,8 +86,16 @@ class _CommentAssessment:
 class StoredEvidenceProvider:
     """Read one IssueEvidence for every requested node ID from the database."""
 
-    def __init__(self, engine: Engine) -> None:
+    def __init__(
+        self,
+        engine: Engine,
+        *,
+        audited_repositories: Collection[str] = DEFAULT_AUDITED_REPOSITORIES,
+    ) -> None:
         self._engine = engine
+        self._audited_repositories = frozenset(
+            repository.lower() for repository in audited_repositories
+        )
 
     def get_many(self, issue_node_ids: Sequence[str]) -> Mapping[str, IssueEvidence]:
         requested = list(dict.fromkeys(issue_node_ids))
@@ -140,6 +150,9 @@ class StoredEvidenceProvider:
             for node_id in requested:
                 issue = by_id.get(node_id)
                 if issue is None:
+                    result[node_id] = _empty_not_fetched(node_id)
+                    continue
+                if issue.repository.lower() not in self._audited_repositories:
                     result[node_id] = _empty_not_fetched(node_id)
                     continue
                 result[node_id] = self._build_evidence(
@@ -234,6 +247,7 @@ class StoredEvidenceProvider:
                 comment_pull_requests[link.source_key].append(pull_request)
 
         comment_assessments: list[_CommentAssessment] = []
+        issue_closed_at = state.last_closed_at
         for comment in sorted(comment_rows, key=lambda row: (row.created_at, row.node_id)):
             if comment.author_kind == "bot" or comment.is_minimized:
                 continue
@@ -250,6 +264,8 @@ class StoredEvidenceProvider:
                 issue_state_reason=issue.state_reason,
                 default_repository=issue.repository,
                 merged_pull_requests=merged_comment_references,
+                comment_created_at=comment.created_at,
+                issue_closed_at=issue_closed_at,
             )
             comment_assessments.append(
                 _CommentAssessment(row=comment, role=role, assessment=assessment)
@@ -271,18 +287,26 @@ class StoredEvidenceProvider:
                     mentioned_only_merged.append(pull_request)
 
         reopened_at = state.last_reopened_at
-        closed_before_last_reopen = [
-            pull_request
-            for pull_request in closing_merged
-            if pull_request.merged_at is not None
-            and (reopened_at is None or pull_request.merged_at > reopened_at)
-        ]
-        closed_by_candidate = bool(issue.state == "CLOSED" and closed_before_last_reopen)
+        qualifying_closing: list[PullRequest] = []
+        for pull_request in closing_merged:
+            if pull_request.merged_at is None:
+                continue
+            if reopened_at is not None and pull_request.merged_at <= reopened_at:
+                continue
+            last_event_names_it = state.last_closed_at is not None and any(
+                link.source in {"closed_event", "closed_event_commit"}
+                and link.linked_at == state.last_closed_at
+                for link in links_by_pull_request.get(pull_request.node_id, [])
+            )
+            if last_event_names_it:
+                qualifying_closing.append(pull_request)
+        closed_by_candidate = bool(issue.state == "CLOSED" and qualifying_closing)
 
         fix_comments = [
             item
             for item in comment_assessments
-            if item.assessment is not None and item.assessment.kind == CommentKind.FIX_REFERENCE
+            if item.assessment is not None
+            and switched_comment_kind(item.assessment.kind) == CommentKind.FIX_REFERENCE
         ]
         problem_remain_comments = [
             item
@@ -294,7 +318,7 @@ class StoredEvidenceProvider:
         fix_times = [item.row.created_at for item in fix_comments]
         fix_times.extend(
             pull_request.merged_at
-            for pull_request in closing_merged
+            for pull_request in qualifying_closing
             if pull_request.merged_at is not None
         )
         latest_fix_time: datetime | None = max(fix_times) if fix_times else None
@@ -311,20 +335,29 @@ class StoredEvidenceProvider:
                 contradicted = True
 
         closed_by_merged_pr = closed_by_candidate and not contradicted
+        qualifying_closing_ids = {pull_request.node_id for pull_request in qualifying_closing}
         related_merged_pr = bool(
-            (closing_merged and (issue.state == "OPEN" or reopened)) or mentioned_only_merged
+            mentioned_only_merged
+            or (closing_merged and not closed_by_merged_pr)
+            or any(
+                pull_request.node_id not in qualifying_closing_ids
+                for pull_request in closing_merged
+            )
         )
         fix_reported = bool(fix_comments) and not contradicted
         workaround = any(
-            item.assessment is not None and item.assessment.kind == CommentKind.WORKAROUND
+            item.assessment is not None
+            and switched_comment_kind(item.assessment.kind) == CommentKind.WORKAROUND
             for item in comment_assessments
         )
         explanation = any(
-            item.assessment is not None and item.assessment.kind == CommentKind.EXPLANATION
+            item.assessment is not None
+            and switched_comment_kind(item.assessment.kind) == CommentKind.EXPLANATION
             for item in comment_assessments
         )
         declined = any(
-            item.assessment is not None and item.assessment.kind == CommentKind.DECLINED
+            item.assessment is not None
+            and switched_comment_kind(item.assessment.kind) == CommentKind.DECLINED
             for item in comment_assessments
         )
         closed_without_verified_fix = (
@@ -366,7 +399,7 @@ class StoredEvidenceProvider:
             present.add(ResolutionLabel.OPEN_WITHOUT_EVIDENCE)
         labels = tuple(label for label in ResolutionLabel if label in present)
 
-        closing_candidate_ids = {pr.node_id for pr in closed_before_last_reopen}
+        closing_candidate_ids = qualifying_closing_ids
         items: list[tuple[int, datetime, EvidenceItem]] = []
         for node_id, pull_request in pull_request_rows.items():
             relation = (
@@ -412,11 +445,7 @@ class StoredEvidenceProvider:
                 continue
             if closed_by_merged_pr and is_actual_closing and node_id in closing_candidate_ids:
                 priority = _PRIORITY_CLOSED_BY_MERGED
-            elif (
-                pull_request.state == "MERGED"
-                and is_actual_closing
-                and (issue.state == "OPEN" or reopened)
-            ):
+            elif pull_request.state == "MERGED" and is_actual_closing:
                 priority = _PRIORITY_RELATED_MERGED
             elif pull_request.state == "MERGED" and "mentioned" in pull_request_relations[node_id]:
                 priority = _PRIORITY_MENTIONED_MERGED
@@ -439,13 +468,14 @@ class StoredEvidenceProvider:
         classified = [
             item
             for item in comment_assessments
-            if item.assessment is not None and item.assessment.kind != CommentKind.UNCLASSIFIED
+            if item.assessment is not None
+            and switched_comment_kind(item.assessment.kind) != CommentKind.UNCLASSIFIED
         ]
         unclassified_team = [
             item
             for item in comment_assessments
             if item.assessment is not None
-            and item.assessment.kind == CommentKind.UNCLASSIFIED
+            and switched_comment_kind(item.assessment.kind) == CommentKind.UNCLASSIFIED
             and is_team_role(item.role)
         ]
         unclassified_to_show: list[_CommentAssessment] = []
@@ -458,11 +488,21 @@ class StoredEvidenceProvider:
                 if item.assessment is not None and item.assessment.problem_remains
             ]
             unclassified_to_show = contradictions[-2:]
+        switched_off_comments = [
+            item
+            for item in comment_assessments
+            if item.assessment is not None
+            and item.assessment.kind is not CommentKind.UNCLASSIFIED
+            and switched_comment_kind(item.assessment.kind) is CommentKind.UNCLASSIFIED
+            and item not in unclassified_to_show
+        ]
+        unclassified_to_show.extend(switched_off_comments)
         for item in comment_assessments:
             assessment = item.assessment
             if assessment is None:
                 continue
-            show = assessment.kind != CommentKind.UNCLASSIFIED or item in unclassified_to_show
+            kind = switched_comment_kind(assessment.kind)
+            show = kind != CommentKind.UNCLASSIFIED or item in unclassified_to_show
             if not show:
                 continue
             if not _github_url(item.row.url):
@@ -476,10 +516,10 @@ class StoredEvidenceProvider:
                     }
                 )
             )
-            referenced = merged_node_ids if assessment.kind == CommentKind.FIX_REFERENCE else ()
+            referenced = merged_node_ids if kind == CommentKind.FIX_REFERENCE else ()
             comment_evidence = CommentEvidence(
                 node_id=item.row.node_id,
-                kind=assessment.kind,
+                kind=kind,
                 author_role=item.role,
                 is_issue_author=item.row.is_issue_author,
                 created_at=item.row.created_at,
@@ -487,13 +527,13 @@ class StoredEvidenceProvider:
                 excerpt_truncated=assessment.excerpt_truncated,
                 referenced_pull_requests=referenced,
             )
-            if assessment.kind == CommentKind.FIX_REFERENCE:
+            if kind == CommentKind.FIX_REFERENCE:
                 priority = _PRIORITY_FIX_REFERENCE
-            elif assessment.kind == CommentKind.WORKAROUND:
+            elif kind == CommentKind.WORKAROUND:
                 priority = _PRIORITY_WORKAROUND
-            elif assessment.kind == CommentKind.EXPLANATION:
+            elif kind == CommentKind.EXPLANATION:
                 priority = _PRIORITY_EXPLANATION
-            elif assessment.kind == CommentKind.DECLINED:
+            elif kind == CommentKind.DECLINED:
                 priority = _PRIORITY_DECLINED
             else:
                 priority = _PRIORITY_UNCLASSIFIED

@@ -13,10 +13,11 @@ from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
+from typing import Any
 
-from sqlalchemy import delete, or_, select, text
+from sqlalchemy import delete, func, or_, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -62,6 +63,8 @@ from issuesense.models import (
 
 MAX_FILES_PER_PULL_REQUEST = 100
 MAX_PAGES_PER_CONNECTION = 500
+OPEN_PR_REFRESH_AFTER = timedelta(hours=24)
+OPEN_PR_REFRESH_LIMIT = 100
 _TEAM_ASSOCIATIONS = {"OWNER", "MEMBER", "COLLABORATOR"}
 
 
@@ -207,14 +210,20 @@ class EvidenceFetchService:
         usage: object | None = None,
         batch_size: int = 75,
         now: Callable[[], datetime] | None = None,
+        open_pr_refresh_after: timedelta = OPEN_PR_REFRESH_AFTER,
+        open_pr_refresh_limit: int = OPEN_PR_REFRESH_LIMIT,
     ) -> None:
         if batch_size < 1 or batch_size > 100:
             raise ValueError("batch_size must be between 1 and 100")
+        if open_pr_refresh_limit < 1:
+            raise ValueError("open_pr_refresh_limit must be positive")
         self._engine = engine
         self._source = source
         self._usage = usage
         self._batch_size = batch_size
         self._now = now or (lambda: datetime.now(UTC))
+        self._open_pr_refresh_after = open_pr_refresh_after
+        self._open_pr_refresh_limit = open_pr_refresh_limit
 
     def fetch(
         self,
@@ -223,6 +232,7 @@ class EvidenceFetchService:
         limit: int | None = None,
         retry_incomplete: bool = False,
         refresh: bool = False,
+        refresh_open_prs: bool = True,
     ) -> EvidenceFetchResult:
         if limit is not None and limit < 1:
             raise ValueError("limit must be positive")
@@ -237,6 +247,7 @@ class EvidenceFetchService:
                 limit=limit,
                 retry_incomplete=retry_incomplete,
                 refresh=refresh,
+                refresh_open_prs=refresh_open_prs,
             )
             selected = len(work)
             counts = Counter[str]()
@@ -393,17 +404,19 @@ class EvidenceFetchService:
         limit: int | None,
         retry_incomplete: bool,
         refresh: bool,
+        refresh_open_prs: bool,
     ) -> list[_WorkItem]:
+        issue_columns = (
+            Issue.id,
+            Issue.node_id,
+            Issue.number,
+            Issue.updated_at,
+            Issue.state,
+            Issue.state_reason,
+            Issue.url,
+        )
         statement = (
-            select(
-                Issue.id,
-                Issue.node_id,
-                Issue.number,
-                Issue.updated_at,
-                Issue.state,
-                Issue.state_reason,
-                Issue.url,
-            )
+            select(*issue_columns)
             .outerjoin(IssueEvidenceState, IssueEvidenceState.issue_id == Issue.id)
             .where(Issue.repository_id == repository_id)
             .order_by(Issue.number)
@@ -417,22 +430,53 @@ class EvidenceFetchService:
             if retry_incomplete:
                 conditions.append(IssueEvidenceState.status == "incomplete")
             statement = statement.where(or_(*conditions))
-        if limit is not None:
-            statement = statement.limit(limit)
         with Session(self._engine) as session:
             rows = session.execute(statement).all()
-        return [
-            _WorkItem(
-                issue_id=int(row[0]),
-                node_id=row[1],
-                number=int(row[2]),
-                updated_at=row[3],
-                state=row[4],
-                state_reason=row[5],
-                url=row[6],
-            )
-            for row in rows
-        ]
+            work = [_work_item(row) for row in rows]
+            if not refresh and refresh_open_prs:
+                cutoff = self._now() - self._open_pr_refresh_after
+                candidate_ids = (
+                    session.execute(
+                        select(Issue.id)
+                        .join(
+                            IssuePullRequestLink,
+                            IssuePullRequestLink.issue_id == Issue.id,
+                        )
+                        .join(
+                            PullRequest,
+                            PullRequest.id == IssuePullRequestLink.pull_request_id,
+                        )
+                        .join(
+                            IssueEvidenceState,
+                            IssueEvidenceState.issue_id == Issue.id,
+                        )
+                        .where(
+                            Issue.repository_id == repository_id,
+                            IssueEvidenceState.status == "complete",
+                            PullRequest.state == "OPEN",
+                            PullRequest.last_seen_at < cutoff,
+                        )
+                        .group_by(Issue.id)
+                        .order_by(func.min(PullRequest.last_seen_at), Issue.id)
+                        .limit(self._open_pr_refresh_limit)
+                    )
+                    .scalars()
+                    .all()
+                )
+                known = {item.issue_id for item in work}
+                missing_ids = [
+                    int(issue_id) for issue_id in candidate_ids if int(issue_id) not in known
+                ]
+                if missing_ids:
+                    extra_rows = session.execute(
+                        select(*issue_columns)
+                        .where(Issue.id.in_(missing_ids))
+                        .order_by(Issue.number)
+                    ).all()
+                    work.extend(_work_item(row) for row in extra_rows)
+        if limit is not None:
+            work = work[:limit]
+        return work
 
     def _prefetch_batch(self, raw_issues: Sequence[RawIssue], repository: str) -> _BatchPrefetch:
         """Fetch initial follow-up data for the whole batch in a few requests."""
@@ -1106,3 +1150,15 @@ def _latest(first: datetime | None, second: datetime | None) -> datetime | None:
     if second is None:
         return first
     return max(first, second)
+
+
+def _work_item(row: Any) -> _WorkItem:
+    return _WorkItem(
+        issue_id=int(row[0]),
+        node_id=row[1],
+        number=int(row[2]),
+        updated_at=row[3],
+        state=row[4],
+        state_reason=row[5],
+        url=row[6],
+    )
