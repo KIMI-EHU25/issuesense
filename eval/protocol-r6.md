@@ -11,9 +11,11 @@ R6 repositories; no other data are used.
 - **Repositories (three, one corpus):** `microsoft/playwright`, `vitejs/vite`,
   `pydantic/pydantic`. uv and ruff are development data and do not enter R6.
 - **Code:** the approved R2c evaluation code at the commit recorded by the
-  Manager when this draft is approved. The code commit and protocol file hash
-  are copied into the R6 freeze record before any R6 query is run. No code
-  change happens after that record except through the defect rule in §7.
+  Manager when this draft is approved. This draft was written against the
+  candidate code commit `8263600` (a docs-only clarification may follow); the
+  exact code commit and protocol file hash are copied into the R6 freeze
+  record before any R6 query is run. No code change happens after that record
+  except through the defect rule in §7.
 - **Corpus time:** R6 uses one ingest snapshot. Its UTC `extracted_at`,
   per-repository frozen fingerprints and all row counts are written into the
   committed R6 dataset before any ranking is run. That timestamp is the corpus
