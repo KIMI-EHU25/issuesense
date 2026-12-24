@@ -295,6 +295,62 @@ class _ShortPageOutageSource(StubSource):
         )
 
 
+class _OutageAfterIdentifierSource(StubSource):
+    def __init__(self, issues: list[IssueData]) -> None:
+        super().__init__(issues)
+        self.first_identifier_returned = False
+        self.outage_active = False
+        self.page_successes = 0
+        self.identifier_attempts = 0
+
+    def fetch_issue_page(
+        self,
+        owner: str,
+        name: str,
+        *,
+        cursor: str | None,
+        since: datetime | None = None,
+        page_size: int | None = None,
+    ) -> IssuePage:
+        if self.outage_active:
+            raise RetryLimitError("simulated ongoing outage")
+        if self.page_successes >= 1 and not self.first_identifier_returned:
+            raise RetryLimitError("simulated outage before first identifier query")
+        page = super().fetch_issue_page(
+            owner,
+            name,
+            cursor=cursor,
+            since=since,
+            page_size=page_size,
+        )
+        self.page_successes += 1
+        return page
+
+    def fetch_issue_identifiers(
+        self,
+        owner: str,
+        name: str,
+        *,
+        cursor: str | None,
+        since: datetime | None = None,
+        page_size: int | None = None,
+    ) -> IssueIdentifierPage:
+        self.identifier_attempts += 1
+        if self.outage_active:
+            raise RetryLimitError("simulated ongoing outage")
+        identifiers = super().fetch_issue_identifiers(
+            owner,
+            name,
+            cursor=cursor,
+            since=since,
+            page_size=page_size,
+        )
+        if not self.first_identifier_returned:
+            self.first_identifier_returned = True
+            self.outage_active = True
+        return identifiers
+
+
 def test_full_ingest_handles_several_pages_and_last_page(clean_db: Engine) -> None:
     issues = _issues(5)
     source = StubSource(issues)
@@ -350,18 +406,27 @@ def test_page_level_errors_shrink_and_eventually_complete(
         assert session.scalar(select(func.count(Issue.id))) == 4
 
 
+@pytest.mark.parametrize(
+    ("failure_field", "expected_error"),
+    [
+        ("graphql_fail_numbers", "GRAPHQL_ERROR"),
+        ("retry_fail_numbers", "retry_exhausted"),
+    ],
+)
 def test_one_persistently_failing_issue_is_recorded_and_run_continues(
     clean_db: Engine,
+    failure_field: str,
+    expected_error: str,
 ) -> None:
     source = StubSource(_issues(3))
-    source.graphql_fail_numbers = {2}
+    setattr(source, failure_field, {2})
     result = _service(clean_db, source, page_size=2).ingest("owner/repo", full=True)
     assert result.status == "completed_with_errors"
     assert result.inserted == 2
     assert result.watermark is None
     assert result.error_count == 1
     run = _latest_run(clean_db)
-    assert run.error_list == [{"issue_number": 2, "error_type": "GRAPHQL_ERROR"}]
+    assert run.error_list == [{"issue_number": 2, "error_type": expected_error}]
     assert [call.page_size for call in source.page_calls if call.cursor == "cursor:1"] == [2, 1, 1]
     with Session(clean_db) as session:
         assert list(session.scalars(select(Issue.number).order_by(Issue.number)).all()) == [1, 3]
@@ -378,6 +443,34 @@ def test_short_outage_after_size_one_exhaustion_does_not_record_an_issue(
     assert result.error_count == 0
     assert result.watermark == T4
     assert _latest_run(clean_db).error_list == []
+
+
+def test_outage_after_first_identifier_query_pauses_without_recording(
+    clean_db: Engine,
+) -> None:
+    source = _OutageAfterIdentifierSource(_issues(5))
+    service = _service(clean_db, source, page_size=2)
+    with pytest.raises(IngestPausedError):
+        service.ingest("owner/repo", full=True)
+
+    paused_run = _latest_run(clean_db)
+    assert paused_run.status == "running"
+    assert paused_run.cursor == "cursor:2"
+    assert paused_run.inserted_count == 2
+    assert paused_run.error_list == []
+    assert source.identifier_attempts == 2
+    with Session(clean_db) as session:
+        assert list(session.scalars(select(Issue.number).order_by(Issue.number)).all()) == [
+            1,
+            2,
+        ]
+
+    source.outage_active = False
+    result = service.ingest("owner/repo", full=True)
+    assert result.status == "completed"
+    assert result.resumed is True
+    assert result.inserted == 5
+    assert source.identifier_attempts == 2
 
 
 def test_network_outage_keeps_run_resumable_and_matches_uninterrupted(

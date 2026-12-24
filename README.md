@@ -135,9 +135,13 @@ repeated GraphQL errors or exhausted retries. At size one, a lightweight
 identifier query finds the issue and the page is requested once more. If a
 GraphQL error still persists, the issue is recorded as
 `{"issue_number": ..., "error_type": ...}` and skipped; the run finishes as
-`completed_with_errors` without moving the watermark. Nested invalid cursors
-restart that one connection once from its first page; a second failure marks
-that issue's record incomplete.
+`completed_with_errors` without moving the watermark. If that retried page
+again exhausts its retry budget, the identifier query is made once more: a
+successful reply proves GitHub is reachable, so the issue is recorded with
+`error_type: "retry_exhausted"` and skipped; another retry exhaustion leaves
+the run `running` for a later rerun. Nested invalid cursors restart that one
+connection once from its first page; a second failure marks that issue's
+record incomplete.
 
 The default issue page size is 100 (the GraphQL connection maximum).
 
@@ -149,7 +153,10 @@ remaining quota is zero. A secondary-rate-limit response without
 unknown-repository failures stop immediately. If retries run out because of
 network, 5xx or rate-limit errors (including overview or identifier queries),
 the command exits non-zero but leaves the sync `running` at its committed
-cursor; run the same ingest command again to resume.
+cursor; run the same ingest command again to resume. The sole issue-level
+exception is the second successful identifier check described above: it
+records that issue as `retry_exhausted` and continues, finishing
+`completed_with_errors` without moving the watermark.
 
 ## Text history and recovery
 

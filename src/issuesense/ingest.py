@@ -382,7 +382,35 @@ class IngestService:
                 page_size=1,
             )
         except RetryLimitError:
-            raise
+            # The retried size-1 page also ran out of retries. If GitHub is
+            # reachable for another identifier request, this issue is the
+            # persistent problem; record it and move past it. If that query
+            # also runs out, the run stays resumable.
+            second_identifiers = self._source.fetch_issue_identifiers(
+                owner,
+                name,
+                cursor=cursor,
+                since=since,
+                page_size=1,
+            )
+            if not second_identifiers.issues:
+                raise IssueIsolationError(
+                    "A failing page could not be isolated to an identified issue"
+                ) from None
+            identifier = second_identifiers.issues[0]
+            self._record_failed_issue(
+                run_id,
+                cursor=second_identifiers.end_cursor,
+                paging_complete=not second_identifiers.has_next_page,
+                total_count=second_identifiers.total_count,
+                issue_number=identifier.number,
+                error_type="retry_exhausted",
+            )
+            return (
+                None,
+                second_identifiers.end_cursor,
+                not second_identifiers.has_next_page,
+            )
         except GraphQLResponseError as exc:
             identifier = identifiers.issues[0]
             self._record_failed_issue(
