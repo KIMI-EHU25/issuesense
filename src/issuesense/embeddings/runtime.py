@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import os
 import time
 from collections.abc import Sequence
@@ -41,8 +42,8 @@ class ModelRuntime:
             return np.empty((0, self.spec.dimensions), dtype=np.float32)
         if not 0 < budget <= 8192:
             raise IssueSenseError("embedding budget is not supported")
-        import torch
-        import torch.nn.functional as functional
+        torch = importlib.import_module("torch")
+        functional = importlib.import_module("torch.nn.functional")
 
         # Stable order is retained: sorting is caller's responsibility for speed.
         outputs: list[np.ndarray] = []
@@ -68,7 +69,7 @@ def _mps_available() -> bool:
     """Return whether this machine has a usable Mac MPS device."""
 
     try:
-        import torch
+        torch = importlib.import_module("torch")
     except Exception:
         return False
     return bool(torch.backends.mps.is_available())
@@ -93,8 +94,10 @@ def resolve_device(requested: str | None = None) -> str:
 def load_runtime(spec: ModelSpec, *, device: str | None = None) -> ModelRuntime:
     """Verify local files, then load the tokenizer/model offline with no remote code."""
 
-    import torch
-    from transformers import AutoModel, AutoTokenizer
+    torch = importlib.import_module("torch")
+    transformers = importlib.import_module("transformers")
+    AutoModel = transformers.AutoModel
+    AutoTokenizer = transformers.AutoTokenizer
 
     started = time.perf_counter()
     verify_model_files(get_models_dir(), spec)
