@@ -1,184 +1,310 @@
 # IssueSense R6 — DRAFT protocol (NOT APPROVED)
 
 **STATUS: DRAFT ONLY. NOT APPROVED. No playwright, vite or pydantic data have
-been fetched, and no R6 score exists.** Manager and Advisor review this draft
-against `R2C_WORKER_ASSIGNMENT.md`; no R6 step begins until both approve a
-real protocol and its freeze record. The repository names below are the only
-R6 repositories; no other data are used.
+been fetched and no R6 score exists.** Manager and Advisor decide whether this
+draft becomes the real protocol. No R6 step begins until both approve the
+final text and freeze record below.
 
-## 1. Frozen inputs
+## 1. Fixed inputs
 
-- **Repositories (three, one corpus):** `microsoft/playwright`, `vitejs/vite`,
-  `pydantic/pydantic`. uv and ruff are development data and do not enter R6.
-- **Code:** the approved R2c evaluation code at the commit recorded by the
-  Manager when this draft is approved. This draft was written against the
-  candidate code commit `8263600` (a docs-only clarification may follow); the
-  exact code commit and protocol file hash are copied into the R6 freeze
-  record before any R6 query is run. No code change happens after that record
-  except through the defect rule in §7.
-- **Corpus time:** R6 uses one ingest snapshot. Its UTC `extracted_at`,
-  per-repository frozen fingerprints and all row counts are written into the
-  committed R6 dataset before any ranking is run. That timestamp is the corpus
-  time; it is never silently refreshed. The R0 estimate is about 315 queries
-  across the three repositories; the actual count and every exclusion are
-  reported without adjusting the rule.
-- **Models:** `eval/r2b-models.json` freezes both revisions and all six file
-  SHA-256/size entries:
-  - granite `ibm-granite/granite-embedding-small-english-r2`,
-    revision `2ab6fa8ea2d674564defd37171ae19079b864b33`, 384 dimensions,
-    2048-token budget, Apache-2.0;
-  - gte `Alibaba-NLP/gte-modernbert-base`,
-    revision `e7f32e3c00f91d699e8c43b53106206bcc72bb22`, 768 dimensions,
-    2048-token budget, Apache-2.0.
-  The model files, cleaning version, pooling, normalisation and dense config
-  hashes are exactly those embedded in `eval/final-settings-r2b.json` and
-  `runs/r2b/results.json`. All models load offline after size+SHA-256
-  verification; no re-training or model search happens.
-- **Settings (from `eval/final-settings-r2b.json`, not chosen on R6):**
-  - **R0:** BM25 setting 0: tokenizer A, title+body weight 1, k1=1.2,
+- **Repositories, one corpus:** `microsoft/playwright`, `vitejs/vite`,
+  `pydantic/pydantic`. uv and ruff are development data only; no other
+  repository enters R6. There is one ingest snapshot and one evaluation run.
+- **Corpus time:** the UTC `extracted_at` written in the committed R6 dataset
+  is the instant at which that one complete ingest snapshot is frozen. Include
+  all issues, issue text versions and current duplicate-link rows present at
+  that time. The dataset stores seconds and timezone, per-repository
+  fingerprints and all row/exclusion counts. No later refresh enters. The
+  data freeze happens before any R6 ranking is run (§6).
+- **Code:** the exact R2c review commit recorded in the approval/freeze
+  record, together with the SHA-256 of this protocol and the data freeze.
+  (Draft candidate: `6ef322e`; docs or protocol updates may
+  follow before approval, so the approval record itself must contain the final
+  commit.) No code, setting or rule changes after that record except through
+  the defect rule in §8.
+- **Models (frozen, offline):** exactly those in `eval/r2b-models.json`; all
+  six pinned file sizes/SHA-256 values, revisions and library versions are
+  recorded there and rechecked before loading (`local_files_only=True`,
+  `trust_remote_code=False`, float32, no training or prompt instructions).
+  - granite `ibm-granite/granite-embedding-small-english-r2`, revision
+    `2ab6fa8ea2d674564defd37171ae19079b864b33`, 384 dimensions, 2048-token
+    budget, Apache-2.0;
+  - gte `Alibaba-NLP/gte-modernbert-base`, revision
+    `e7f32e3c00f91d699e8c43b53106206bcc72bb22`, 768 dimensions, 2048-token
+    budget, Apache-2.0.
+- **Settings (read from `eval/final-settings-r2b.json`; no R6 selection):**
+  - **R0:** BM25 setting 0, tokenizer A, `title_body` weight 1, k1=1.2,
     b=0.75; config hash
     `33bc43af98c5109ebea9d82ff34cceda2cccc0698684eca627d3638d9a1bc5d3`.
-  - **BM25 60:** tokenizer B2, title+body weight 4, k1=1.6, b=0.75; config
-    hash `543ce79cca2aada6b5f53a4085f9bd1f2ab575cc4b2ee6b41ee36f1319907fda`.
-  - **Dense 1:** granite, 2048-token budget, 384 dimensions; index key
+  - **BM25 60:** tokenizer B2, `title_body` weight 4, k1=1.6, b=0.75;
+    config hash
+    `543ce79cca2aada6b5f53a4085f9bd1f2ab575cc4b2ee6b41ee36f1319907fda`.
+  - **Dense 1:** granite 2048, 384 dimensions; index key
     `10ff28ac2f316a0117fce04814412b3d257eae99881f0a51f62c806c3bd52389`.
-  - **Hybrid 13:** dense 3 (gte, 2048-token budget, 768 dimensions) with
-    BM25 60, RRF k=20, depth=100, config hash
+  - **Hybrid 13 (the only hybrid reported):** dense 3 = gte 2048, 768
+    dimensions, with BM25 60; RRF k=20, depth=100; config hash
     `7b507b507c31d18a5e468fdd5c3eb6c79c71ce645adf34313f2772ddd1468abd`.
-    RRF uses the shared rounded (12-decimal) sum ordering with 1-based ranks.
-  These are the four R6 systems. No setting is selected, tuned, compared or
-  replaced on R6 data. Other settings are not run for R6.
+    Ranks and sums use the shared R2c rule in §3.
+  These four systems are fixed in advance for all three repositories. **No
+  setting is chosen per repository and no other setting is run for R6.**
 
-## 2. Data rules (identical to dev-v1)
+## 2. What R6 is — and what R2b remains
 
-- Use duplicate links with `is_current = true` whose canonical target is a
-  stored issue in the same repository and whose number agrees with that
-  target. All other links are excluded and counted by reason (non-current,
-  missing/non-issue target, other repository, target not stored/mismatch).
-- Usable links are undirected edges. A cluster is a connected component
-  (cycles allowed; union-find). A query is the source of a usable link when
-  its cluster has at least one member created strictly earlier. All earlier
-  cluster members are correct answers. The direct target is the source's
-  current canonical number; "earlier direct target" requires strict earlier
-  creation time.
-- Candidates are stored issues in the **same repository** with
-  `created_at < query.created_at`. Equal timestamps and self are excluded. Open
-  and closed issues both count. The query's answer key never enters ranking.
-- Query text is the creation version from `issue_text_version`: title (primary
-  form), and title plus body (secondary form, excluded where that creation
-  body version is a gap). A query empty after cleaning stays in its eligible
-  denominator and counts as a miss; no title is dropped for length. The same
-  exclusions and counts (per repository and in total) are reported.
-- Historical Replay (primary): every candidate uses the text valid strictly
-  before the query created time (latest `(valid_from, sequence)` with
-  `valid_from < query.created_at`); same-time edits do not count; a gap makes
-  that field empty and later text is never used. Current Snapshot (secondary):
-  current candidate title/body and whole-repository statistics with the same
-  created-at candidate filter. No history or answer key is available to the
-  ranking code.
-- All evaluation text is untrusted and is never written into logs, reports or
-  result files. Outputs contain numbers, ranks, hashes, fingerprints and issue
-  numbers only.
+R2b's main comparison was **cross-scored hybrid minus cross-scored BM25**,
+Replay/title Hit@5. That result, its selection and all its files remain in the
+record unchanged. R6 does not reopen or replace that analysis. It is a new,
+separately frozen, one-shot confirmation of the **single system chosen for
+release** (dense 1) against the frozen BM25 baseline, on three repositories
+not used to choose the system. The comparisons and decision rule in §4 were
+fixed before any R6 data were fetched. R6 chooses no model, setting, threshold
+or per-repository variant; it can only confirm whether dense stays the release
+default under the pre-written rule.
 
-## 3. Comparisons
+## 3. Exact text, scoring and truth rules (same as dev-v1/R2b)
 
-Four systems are reported together: **R0**, **BM25 60**, **dense 1**, and
-**hybrid 13**. The primary and secondary comparisons are the only
-confirmatory questions:
+### 3.1 Clean text and tokenizer B2
+
+`r2a-bm25-clean-v1` replaces HTML comments and GitHub issue/PR links and
+`#123` references with a single space; else text is unchanged. The cleaner
+does not lowercase or stem. Document text is
+`(clean(title) + "\n" + clean(body)).strip()`: an empty/missing body leaves
+just the title, an empty title does not add a leading newline, and empty text
+has no vector and is never returned. Query text is the **creation** version
+from `issue_text_version`: `title` uses the cleaned creation title;
+`title_body` uses the same title-newline-body composition and exists only
+when `title_body` is in `eligible_forms` (a creation-body gap makes it
+ineligible and is counted).
+
+Tokenizer B2 is exactly the R2a1 B2 rule: it starts from tokenizer A —
+HTML comment/link cleaning, whole-word expression
+`[A-Za-z0-9_][A-Za-z0-9_.\-]*`, strip leading/trailing `.-`, lowercase each
+word and apply PyStemmer English to the whole word — and always keeps the
+whole word. Unless the word starts with `\d+\.\d` or `[vV]\d`, it also adds
+the lower-cased+stemmed pieces split at `.`, `_`, `-`, before the last capital
+of a capital run followed by lowercase and between lowercase–uppercase
+boundaries (no split next to a digit). If no split produces more than one
+part, nothing is added. These are the frozen R2a1 rules; no stop-word list is
+added. `title_body` title weight multiplies only title term counts before
+body term counts; weighted document length is the length used in BM25.
+
+BM25 uses the Lucene formula on distinct query terms:
+`idf(t)=ln(1+(N-df(t)+0.5)/(df(t)+0.5))` and
+`score(d,q)=Σ idf(t)*tf(t,d)/(tf(t,d)+k1*(1-b+b*len(d)/avg_len))`.
+Replay `N`, `df` and average length come only from documents existing strictly
+before the query with the text they had then; Snapshot uses the current
+bm25s 0.3.17 index statistics from the whole repository, then applies the
+candidate filter. Scores are rounded to **4 decimals**, sort descending,
+issues whose rounded score is 0 are omitted, and equal scores tie to lower
+issue number. A repeated query term counts once. No threshold is added.
+
+### 3.2 Dense and hybrid ranking
+
+Dense input is the composed cleaned text, the model's own tokenizer with
+special tokens, no prefix and no lowercase/stemming/task instruction. Input
+longer than **2048 tokens** is cut at the end; batching/padding does not
+change text. The vector is the last hidden state of first token (CLS), L2
+normalised, float32. Exact cosine is the float64 dot product over candidate
+issues with a vector; **round scores to 6 decimals**, sort descending, ties to
+lower issue number. There is no similarity threshold. Any required non-empty
+document text without a vector is an error (`incompatible`), never silently
+skipped; an empty query returns no results and is a miss.
+
+Hybrid 13 fuses the full dense 3 and BM25 60 lists: `score = Σ 1/(k+rank)`
+with **1-based** ranks, k=20, each list truncated at depth 100. An issue
+missing from a list contributes zero; the candidate is the union of the two
+truncated lists. **Round the summed score to 12 decimals before sorting**;
+equal rounded sums tie to lower issue number. No extra weight is used.
+
+### 3.3 Historical times, candidates, links and ground truth
+
+- **Query time is the query issue's `created_at`**. Candidates are stored
+  issues of the same repository with `created_at < query.created_at` (equal
+  times excluded; open and closed count equally). The query issue is not a
+  candidate. For Snapshot use current issue title/body; for Replay use for
+  each field the latest `(valid_from, sequence)` version with
+  `valid_from < query.created_at`. Same-second edits do not count; a gap
+  version is an empty field; a later version is never used; with no earlier
+  version the field is empty. The 100-edit-cap rows use the last known
+  version before the query, with no extrapolation.
+- **Ground truth is the duplicate-link snapshot at the corpus freeze**, not
+  a time-travel reconstruction of links. Start from duplicate_link rows with
+  `is_current=true` whose target is a stored issue in the same repository;
+  usable only when the canonical node resolves to that repository and its
+  number matches the stored target. Exclude and count by reason exactly as
+  dev-v1: non-current, current missing target, current non-issue target,
+  current other-repository target, current target not stored/mismatched.
+  Usable links are undirected edges; a cluster is a connected component
+  (cycles allowed, union-find). Cluster keys are `(repository, cluster_id)`.
+  A **query is the source of a usable edge whose cluster has at least one
+  member created strictly earlier**; all earlier cluster members are correct
+  answers. The direct target is the source's current canonical number;
+  "earlier direct target" means that target's creation time is strictly
+  earlier. The answer key never enters ranking; it is applied only after a
+  ranked list exists.
+- **Exclusions counted, not silently dropped:** all link-accounting reasons
+  above; link sources without an earlier member (not eligible queries);
+  `title_body` ineligibility where the creation body is a gap; and any query
+  whose relevant cleaned query token list is empty (it stays in that form's
+  denominator and is a miss). No title is removed for length. There are no
+  other exclusions; counts are reported per repository and pooled. The
+  numbers of eligible queries, clusters and unique query texts are reported
+  before scoring.
+
+## 4. Confirmatory comparisons and fixed decision rule
+
+The four fixed systems are reported: **R0, BM25 60, dense 1, hybrid 13**.
+The only confirmatory questions are:
 
 1. **Primary:** dense 1 minus BM25 60, **Hit@5**, Historical **Replay**,
-   **title queries**, pooled over the three repositories.
-2. **Secondary:** the same contrast with **title plus body** queries.
+   **title** queries, pooled over the three repositories.
+2. **Secondary:** the same system contrast and metric with **title plus body**
+   queries, pooled over the three repositories.
 
-Hit@5 and paired differences are computed from the same query outcome pair.
-Every other metric (Hit@1/3/5/10, MRR@10, direct-target Hit@5), mode (Replay,
-Snapshot), query form, repository, pooled and equal-weight-average estimate is
-reported for information only. No alternative metric, subset, repository,
-query form or system becomes a win condition after a result is seen. R6 does
-not select a setting or retune anything; the product decision remains with the
-previously frozen Gate 1 record.
+All other results are **information only**, reported together regardless of
+direction: hybrid, R0, Hit@1/3/5/10, MRR@10, direct Hit@5, Snapshot, both
+modes and both query forms, every repository and pooled and average scope,
+long errors if there are enough, sensitivity, query outcome wins/losses,
+answer/query lengths, speed, and any GitHub search reference under
+`eval/protocol-github.md`. (The live GitHub reference is not the same index
+and never affects the decision.) Long-error patterns are the frozen R2a
+patterns; if fewer than **20** eligible long-error queries exist, report only
+their count/issue numbers and make no hit-rate claim; at 20 or more, report
+their Hit@5 with the same systems.
 
-## 4. Statistics
+Descriptive reports include: per repository, pooled (query-count weighted)
+and the unweighted average of repositories; number of eligible queries and
+clusters; full length distributions of the cleaned title and title+body
+queries and of the reference correct answer's document text (untruncated
+granite tokenizer token count including special tokens; report n, mean, P50,
+P90, P95, max and the ≤512, 513–2048, >2048 bins). The reference correct
+answer is the direct target if earlier, otherwise the lowest-numbered earlier
+cluster member. "Wins" are queries where dense has Hit@5=1 and BM25 has
+Hit@5=0 under the primary contrast; "losses" are the reverse. Report counts
+and repository/issue numbers only, no text. No other contrast can become
+confirmatory after seeing results.
 
-- The same 10,000-sample cluster bootstrap, seed **20261224**, 95% percentile
-  intervals, paired by query and using the same within-repository draws for
-  all systems. Resample whole query clusters within each repository and weight
-  pooled estimates by sampled query counts; average gives each repository
-  equal weight. Cluster keys include repository. State that intervals do not
-  include setting-selection uncertainty and that the three repositories are
-  the frozen test population, not newly selected evidence.
-- Also report per-repository, pooled and average points and intervals for the
-  primary and secondary contrasts, and paired intervals for every system
-  against R0 as information.
-- **If a 95% interval includes zero:** report that R6 does not show a clear
-  difference at that prespecified contrast (the interval includes no difference
-  and both directions); do not claim an improvement, do not claim equivalence,
-  and do not switch setting or retry with a different metric/subset. If an
-  interval excludes zero, describe the direction and size, while retaining the
-  same limits: no selection on R6, no causal claim and no extrapolation.
-  Report all intervals, including unfavourable ones.
+**Decision rule — fixed now, before R6 data:** let `d` be the pooled
+dense-minus-BM25 primary Hit@5 difference and `d_r` its value in each of the
+three repositories (unrounded proportions; −0.03 means exactly 3 percentage
+points worse).
+1. **Dense stays the default** if `d > 0` and no repository has
+   `d_r < -0.03` (no repository more than 3 points worse).
+2. **BM25 becomes the default** if `d <= 0`, or if at least two repositories
+   have `d_r < 0` (two repositories worse).
+3. **In all other cases** Advisor and Kimi decide after the numbers are
+   published (for example, one repository is more than 3 points worse but
+   fewer than two are worse).
+This rule uses the fixed point estimates only; the intervals are reported
+with them. There is no tuning, no alternative metric or subset, and no
+setting chosen on these data. The default itself is the only decision it
+changes (dense→BM25 if rule 2 fires); the frozen settings are not changed.
 
-**Expected precision.** R0 counted 112 playwright, 103 vite and 100 pydantic
-usable pairs: about **315** queries before the same data-rule exclusions and
-duplicate-cluster effects (so the final count may differ and is reported, not
-adjusted). An R0-style paired simulation with 35% system disagreement gives
-roughly **84% power for a 10-point gain and 52% for 7 points** at n≈315; a
-7–10 point difference is therefore the scale R6 can plausibly show. For a
-typical paired difference the approximate 95% interval is about ±6.5 points
-(under that discordance), and cluster resampling can widen it. Smaller true
-differences may be missed. This is planning information, not a guarantee.
+**If a 95% interval includes zero:** report exactly that the interval
+includes zero, that R6 shows no clear difference at that prespecified
+contrast, and that it does not prove equivalence (both directions remain in
+the interval). If rule 1 still applies because the point estimate is
+positive and no repository is over 3 points worse, state plainly that dense
+stays the default by the pre-written point rule and **not** claim
+statistical superiority. If rule 2 applies, state BM25 becomes default by
+the rule. No retry or reanalysis follows from the interval; no selection on
+R6 is permitted.
 
-## 5. One-run order (no score before the data are frozen)
+## 5. Statistics and reporting
 
-1. Manager and Advisor approve this draft. The approval record freezes the
-   code commit, the equality/rounding rule, settings and the section-2 data
-   rules. No R6 repository is accessed before this approval.
-2. One ingest snapshot of the three repositories is taken: full issue, text
-   version and current duplicate-link data. Verify counts, fingerprints and
-   link exclusion counts; do not inspect rankings. If a defect prevents a
-   valid complete corpus, stop and fix before proceeding.
-3. Write the numbers-only R6 dataset (repository, issue number, timestamps,
-   cluster ID, earlier members, direct target, eligible forms, fingerprints,
-   corpus extraction time and all exclusions). Commit the dataset and
-   protocol/freeze record. Recompute fingerprints and refuse to score if they
-   differ. This is the data freeze.
-4. In a fresh process run the single R6 evaluation pass with exactly the four
-   systems and the two prespecified comparisons. Only after the pass is
-   complete are ranking outcomes read, summarised and reported. There is no
-   peeking, interim hypothesis test, retry or alternative run.
-5. Report everything (all metrics/modes/forms/scopes, exclusions, counts,
-   intervals, sensitivity as information) and stop. No R6 data are reused for
-   setting choice.
+- **Bootstrap (as before):** 10,000 cluster resamples, seed **20261224**,
+  95% percentile intervals from the 2.5th/97.5th percentiles; resample whole
+  query clusters with replacement inside each repository; include all
+  queries of a selected cluster; use the same draw counts for both paired
+  systems. Pooled intervals weight by sampled query counts; the average
+  interval is the mean of the three repository replicate means. Cluster keys
+  include repository. Intervals do not include setting-selection uncertainty;
+  the repositories are not a random sample beyond these three. Report every
+  interval, including unfavourable ones and all exploratory panels.
+- **One query per cluster:** the prespecified sensitivity keeps only the
+  lowest-numbered eligible query in each cluster and repeats the primary
+  contrast with a fresh 10,000 cluster bootstrap using the same seed. Also
+  report the earlier prespecified sensitivity removing the largest cluster
+  (largest eligible-query count; ties repository then cluster id). These are
+  information only and do not change the decision.
+- Report per repository, pooled, and unweighted average for primary and
+  secondary, every Hit@K/MRR panel, both modes and forms; number of queries
+  and clusters; wins/losses (issue numbers only). Report all exclusions with
+  counts and reasons. No text, titles, bodies or query text are written to
+  logs or result files.
+- **Speed on a CPU without GPU:** after all indices/models are loaded, with
+  no other heavy work, measure a complete query-to-top-10 path on **CPU**
+  (`ISSUESENSE_DENSE_DEVICE=cpu`; no GPU required) on a CPU-only Linux
+  environment. One warm-up is excluded; measure all eligible title queries
+  for dense 1, BM25 60 and hybrid 13 per repository. Report query count,
+  median and p95 per system/repository, model/index load time, peak RSS, and
+  device/CPU description. Do not use MPS timings for this R6 CPU speed row;
+  no quality-affecting shortcut is allowed. This is informational.
 
-## 6. Outputs
+**Expected size (planning only).** R0 counted 112 playwright, 103 vite and
+100 pydantic usable pairs, about **315** queries before the R6 exclusion
+counts (actual counts are reported, not adjusted). Under the R0-style 35%
+system disagreement, n≈315 gives roughly **84% power for a 10-point** paired
+Hit@5 difference and **52% for 7 points**; a typical approximate 95% interval
+is ±6.5 points and cluster resampling can widen it. So only differences around
+7–10 points are likely to be shown clearly; smaller true differences may be
+missed. This is a planning calculation, not a guarantee or a promise of a
+particular interval.
 
-Expected (git-ignored) R6 artifacts after the approved run:
-`runs/r6/results.json`, `runs/r6/per-query.jsonl` and a report open about
-unfavourable results. Per-query rows contain repository/number, mode, query
-form, eligible forms, first correct rank, direct-target rank, top-10 issue
-numbers and config hash — no text. Also report all R6 exclusions and the
-numbers-only dataset; the existing `eval/protocol-r6.md` (this draft) becomes
-the committed real protocol only after approval. No GitHub search is part of
-this draft.
+## 6. Order of steps — no score before the data freeze
 
-## 7. Defect rule
+1. Manager and Advisor approve the final draft and record the code commit,
+   protocol SHA-256, models, settings, data rules, decision rule and corpus
+   time policy. No R6 repository is fetched before this.
+2. One ingest snapshot of the three repositories reads full issue, version
+   and current duplicate-link data at the corpus time. Verify row counts,
+   fingerprints, link accounting and exclusions only. Do not read rankings
+   or compute Hit/MRR. If a defect prevents a valid complete corpus, stop and
+   fix before proceeding.
+3. Build and write the numbers-only R6 dataset: repository, issue number,
+   timestamps, cluster id and members, earlier members, direct target,
+   eligible forms, query texts/digests (or permitted text-free references),
+   fingerprints, corpus time and all exclusions. Commit its hashes and the
+   freeze record. Recompute and compare every fingerprint; refuse to score if
+   anything differs. **This is the data freeze; no score has been seen.**
+4. In a fresh process run the one R6 evaluation pass with exactly these four
+   systems and the two prespecified comparisons. Do not read any ranking
+   outcome, interim comparison or per-query result until the pass is
+   complete; no peeking, early stopping, retry or alternative run. Run the
+   predeclared reporting panels from the same frozen outputs.
+5. Publish all results (including unfavourable, ties and exclusions), the
+   decision required by §4, the reasons and both checked intervals. Stop. No
+   R6 data are reused for tuning or setting choice.
 
-If a defect is found before the one scoring pass is complete — bad data
-freeze, wrong fingerprint, a ranking/metric bug, or an unresolved
-contradiction — **stop immediately**. Mark the run invalid; do not publish or
-adjust partial scores and do not resume at a different metric/setting. Record
-the defect, the affected step and what (if any) output was already visible in
-the report. Fix the code with a regression test, record the new code commit,
-and rerun the whole frozen query set from the same corpus as a new labelled
-attempt only after Manager/Advisor approval. If a defect requires changing a
-rule, setting or query list after any score has been seen, R6 stops: report
-the stopped result and make no revised claim. No result from a defective run
-enters the comparison.
+## 7. Outputs
 
-## 8. Draft note
+After an approved run (git-ignored): `runs/r6/results.json`,
+`runs/r6/per-query.jsonl` and a report clear about unfavourable results.
+Per-query rows contain repository/number, mode, query form, eligible forms,
+first-correct rank, direct-target rank, top-10 issue numbers and config hash —
+no text. Report all exclusions and the numbers-only dataset; this draft
+becomes the committed real protocol only after approval. No GitHub search is
+part of this draft.
+
+## 8. Defect rule — first result kept, reason written, at most one repeat
+
+If a defect is found after the first scoring pass — wrong data freeze,
+fingerprint, ranking/metric bug, or unresolved contradiction — **stop**. The
+**first result is kept unchanged** in the record (never edited, deleted or
+silently replaced); write the defect, affected step, what was already visible
+and the reason in a dated deviation note. A partial run is not a result and
+is never interpreted. After a regression test and a corrected commit, the
+Manager/Advisor may authorize **exactly one repeat** of the whole frozen
+query set from the same frozen data; record both the first and repeat
+outputs and the code commits. The repeat is labelled repeat-1 and is reported
+next to the first result; neither is hidden. If a fix would require changing
+a rule, setting, query list, ground truth or candidate filter after a score
+was seen, R6 stops: no revised claim is made. No defective result is
+substituted as if no defect occurred.
+
+## 9. Draft note
 
 This is a proposal for Manager and Advisor review, not an active protocol. No
 playwright, vite or pydantic data, query or label has been accessed to write
-it; the R0 pair counts above are the only planning numbers. Any change after
-review must be recorded before the data freeze, with the final approval
-record, code commit and corpus time.
+it; the R0 pair counts and planning power above are the only planning
+numbers. Any change after review must be recorded before the data freeze,
+with the final approval record, code commit and corpus time.
