@@ -1,6 +1,11 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
+import pytest
+
 from issuesense.contracts import AuthorRole, CommentKind
+from issuesense.evidence import rules
 from issuesense.evidence.rules import (
     RULES_VERSION,
     CommentAssessment,
@@ -19,6 +24,8 @@ def _assess(
     state: str = "OPEN",
     state_reason: str | None = None,
     merged: tuple[tuple[str, int], ...] = (("astral-sh/uv", 3144),),
+    comment_created_at: datetime | None = None,
+    issue_closed_at: datetime | None = None,
 ) -> CommentAssessment | None:
     return assess_comment(
         body,
@@ -27,11 +34,13 @@ def _assess(
         issue_state_reason=state_reason,
         default_repository="astral-sh/uv",
         merged_pull_requests=merged,
+        comment_created_at=comment_created_at,
+        issue_closed_at=issue_closed_at,
     )
 
 
 def test_rules_version_is_stable() -> None:
-    assert RULES_VERSION == "1.1"
+    assert RULES_VERSION == "1.2"
 
 
 def test_author_role_mapping_and_team_definition() -> None:
@@ -75,7 +84,7 @@ def test_denial_of_workaround_is_not_a_workaround() -> None:
 
 def test_affirmative_workaround_counts_from_any_user() -> None:
     assessment = _assess(
-        "As a workaround, try installing the older release first.",
+        "As a workaround, try installing the older release first: `uv pip install pkg==1.0.0`.",
         role=AuthorRole.CONTRIBUTOR,
     )
     assert assessment is not None
@@ -230,7 +239,7 @@ def test_excerpt_is_bounded() -> None:
 def test_excerpt_continues_after_the_matched_sentence_into_list_steps() -> None:
     body = (
         "An unrelated introduction. My current workaround is\n"
-        "1. Download the installer\n"
+        "1. Run `uv pip install pkg==1.0.0`\n"
         "2. Run it in a clean directory\n"
         "3. Restart the terminal."
     )
@@ -238,13 +247,13 @@ def test_excerpt_continues_after_the_matched_sentence_into_list_steps() -> None:
     assert assessment is not None
     assert assessment.kind is CommentKind.WORKAROUND
     assert assessment.excerpt.startswith("My current workaround is")
-    assert "1. Download the installer" in assessment.excerpt
+    assert "1. Run `uv pip install pkg==1.0.0`" in assessment.excerpt
     assert "2. Run it in a clean directory" in assessment.excerpt
     assert "An unrelated introduction" not in assessment.excerpt
 
 
 def test_list_item_number_does_not_end_the_sentence() -> None:
-    assessment = _assess("1. As a workaround, try the older release.")
+    assessment = _assess("1. As a workaround, try `--no-project`.")
     assert assessment is not None
     assert assessment.excerpt.startswith("1. As a workaround")
 
@@ -257,3 +266,84 @@ def test_removed_code_block_is_named_in_the_excerpt() -> None:
     assert "code block" in assessment.excerpt
     assert "uv venv" not in assessment.excerpt
     assert "Then retry the command." in assessment.excerpt
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "I'm fine with the workaround for now.",
+        "I have my workaround and it is fine.",
+        "We have to work around this in our code.",
+        "Users need to work around this.",
+        "One workaround would be to make this configurable.",
+        "Someone suggested a workaround in another issue.",
+        "Any workaround would be much appreciated.",
+    ],
+)
+def test_workaround_requires_an_offer_with_something_to_do(body: str) -> None:
+    assessment = _assess(body)
+    assert assessment is not None
+    assert assessment.kind is not CommentKind.WORKAROUND
+
+
+def test_workaround_with_a_concrete_option_counts() -> None:
+    assessment = _assess("As a workaround, use `--no-project`.")
+    assert assessment is not None
+    assert assessment.kind is CommentKind.WORKAROUND
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "We don't support man pages yet.",
+        "You will need to use `new_in` to put it in the right directory.",
+        "I don't know if this is intended to work.",
+    ],
+)
+def test_explanation_needs_a_reason_not_a_bare_limitation_or_guess(body: str) -> None:
+    assessment = _assess(body)
+    assert assessment is not None
+    assert assessment.kind is not CommentKind.EXPLANATION
+
+
+def test_explanation_with_intended_design_still_counts() -> None:
+    assessment = _assess("This is intended because it keeps the cache safe.")
+    assert assessment is not None
+    assert assessment.kind is CommentKind.EXPLANATION
+
+
+def test_declined_reason_must_be_near_the_closing() -> None:
+    body = "We won't add this because it is out of scope."
+    near = _assess(
+        body,
+        state="CLOSED",
+        state_reason="NOT_PLANNED",
+        comment_created_at=datetime(2025, 1, 1, tzinfo=UTC),
+        issue_closed_at=datetime(2025, 1, 10, tzinfo=UTC),
+    )
+    assert near is not None
+    assert near.kind is CommentKind.DECLINED
+    far = _assess(
+        body,
+        state="CLOSED",
+        state_reason="NOT_PLANNED",
+        comment_created_at=datetime(2025, 1, 1, tzinfo=UTC),
+        issue_closed_at=datetime(2025, 3, 1, tzinfo=UTC),
+    )
+    assert far is not None
+    assert far.kind is not CommentKind.DECLINED
+
+
+def test_purportedly_earlier_fix_is_not_a_fix_reference() -> None:
+    assessment = _assess("This trace looks the same as the one purportedly fixed by #3144.")
+    assert assessment is not None
+    assert assessment.kind is not CommentKind.FIX_REFERENCE
+
+
+def test_switch_off_setting_turns_a_kind_into_unclassified(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(rules, "DISABLED_COMMENT_KINDS", frozenset({CommentKind.WORKAROUND}))
+    assessment = _assess("As a workaround, use `--no-project`.")
+    assert assessment is not None
+    assert assessment.kind is CommentKind.UNCLASSIFIED

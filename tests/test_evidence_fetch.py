@@ -486,6 +486,77 @@ def test_changed_files_are_capped_at_one_hundred(evidence_db: Engine) -> None:
         assert pull_request.files_complete is False
 
 
+def test_small_refresh_rechecks_stale_linked_open_pr(evidence_db: Engine) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id)
+    pull_request_id = seed_pull_request(
+        evidence_db,
+        "PR_stale_open",
+        number=30,
+        state="OPEN",
+        merged_at=None,
+        last_seen_at=T2,
+    )
+    seed_link(evidence_db, issue_id, pull_request_id)
+    source = FakeEvidenceSource(
+        [
+            _raw_issue(
+                1,
+                closing=_page((_pr("PR_stale_open", 30, state="OPEN", merged_at=None),)),
+            )
+        ]
+    )
+    service = _service(evidence_db, source, now=T4)
+    first = service.fetch("astral-sh/uv")
+    assert first.selected == 1
+    second = service.fetch("astral-sh/uv")
+    assert second.selected == 0
+
+
+def test_small_refresh_is_bounded(evidence_db: Engine) -> None:
+    repository_id = seed_repository(evidence_db)
+    for number in (1, 2):
+        issue_id = seed_issue(evidence_db, repository_id=repository_id, number=number)
+        seed_state(evidence_db, issue_id)
+        pull_request_id = seed_pull_request(
+            evidence_db,
+            f"PR_stale_{number}",
+            number=30 + number,
+            state="OPEN",
+            merged_at=None,
+            last_seen_at=T2,
+        )
+        seed_link(evidence_db, issue_id, pull_request_id)
+    source = FakeEvidenceSource([_raw_issue(1), _raw_issue(2)])
+    service = EvidenceFetchService(
+        evidence_db,
+        source,
+        now=lambda: T4,
+        open_pr_refresh_limit=1,
+    )
+    result = service.fetch("astral-sh/uv")
+    assert result.selected == 1
+
+
+def test_small_refresh_skips_fresh_open_pr(evidence_db: Engine) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id)
+    pull_request_id = seed_pull_request(
+        evidence_db,
+        "PR_fresh_open",
+        number=30,
+        state="OPEN",
+        merged_at=None,
+        last_seen_at=T4,
+    )
+    seed_link(evidence_db, issue_id, pull_request_id)
+    source = FakeEvidenceSource([_raw_issue(1), _raw_issue(2)])
+    result = _service(evidence_db, source, now=T4).fetch("astral-sh/uv")
+    assert result.selected == 0
+
+
 def test_resume_after_interruption(evidence_db: Engine) -> None:
     repository_id = seed_repository(evidence_db)
     for number in (1, 2, 3):

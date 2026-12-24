@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.engine import Engine
@@ -70,6 +70,7 @@ class _IssueData:
     state: str
     state_reason: str | None
     url: str
+    closed_at: datetime | None
     repository: str
     state_row: IssueEvidenceState | None
 
@@ -160,6 +161,7 @@ class StoredEvidenceProvider:
                 Issue.state,
                 Issue.state_reason,
                 Issue.url,
+                Issue.closed_at,
                 Repository.owner,
                 Repository.name,
             )
@@ -183,7 +185,8 @@ class StoredEvidenceProvider:
                 state=row[3],
                 state_reason=row[4],
                 url=row[5],
-                repository=f"{row[6]}/{row[7]}",
+                closed_at=row[6],
+                repository=f"{row[7]}/{row[8]}",
                 state_row=states.get(int(row[0])),
             )
             for row in rows
@@ -234,6 +237,7 @@ class StoredEvidenceProvider:
                 comment_pull_requests[link.source_key].append(pull_request)
 
         comment_assessments: list[_CommentAssessment] = []
+        issue_closed_at = issue.closed_at or state.last_closed_at
         for comment in sorted(comment_rows, key=lambda row: (row.created_at, row.node_id)):
             if comment.author_kind == "bot" or comment.is_minimized:
                 continue
@@ -250,6 +254,8 @@ class StoredEvidenceProvider:
                 issue_state_reason=issue.state_reason,
                 default_repository=issue.repository,
                 merged_pull_requests=merged_comment_references,
+                comment_created_at=comment.created_at,
+                issue_closed_at=issue_closed_at,
             )
             comment_assessments.append(
                 _CommentAssessment(row=comment, role=role, assessment=assessment)
@@ -271,13 +277,26 @@ class StoredEvidenceProvider:
                     mentioned_only_merged.append(pull_request)
 
         reopened_at = state.last_reopened_at
-        closed_before_last_reopen = [
-            pull_request
-            for pull_request in closing_merged
-            if pull_request.merged_at is not None
-            and (reopened_at is None or pull_request.merged_at > reopened_at)
-        ]
-        closed_by_candidate = bool(issue.state == "CLOSED" and closed_before_last_reopen)
+        closed_time = issue.closed_at or state.last_closed_at
+        qualifying_closing: list[PullRequest] = []
+        for pull_request in closing_merged:
+            if pull_request.merged_at is None:
+                continue
+            if reopened_at is not None and pull_request.merged_at <= reopened_at:
+                continue
+            last_event_names_it = state.last_closed_at is not None and any(
+                link.source in {"closed_event", "closed_event_commit"}
+                and link.linked_at == state.last_closed_at
+                for link in links_by_pull_request.get(pull_request.node_id, [])
+            )
+            completed_near_merge = (
+                issue.state_reason == "COMPLETED"
+                and closed_time is not None
+                and closed_time >= pull_request.merged_at - timedelta(days=1)
+            )
+            if last_event_names_it or completed_near_merge:
+                qualifying_closing.append(pull_request)
+        closed_by_candidate = bool(issue.state == "CLOSED" and qualifying_closing)
 
         fix_comments = [
             item
@@ -294,7 +313,7 @@ class StoredEvidenceProvider:
         fix_times = [item.row.created_at for item in fix_comments]
         fix_times.extend(
             pull_request.merged_at
-            for pull_request in closing_merged
+            for pull_request in qualifying_closing
             if pull_request.merged_at is not None
         )
         latest_fix_time: datetime | None = max(fix_times) if fix_times else None
@@ -311,8 +330,14 @@ class StoredEvidenceProvider:
                 contradicted = True
 
         closed_by_merged_pr = closed_by_candidate and not contradicted
+        qualifying_closing_ids = {pull_request.node_id for pull_request in qualifying_closing}
         related_merged_pr = bool(
-            (closing_merged and (issue.state == "OPEN" or reopened)) or mentioned_only_merged
+            mentioned_only_merged
+            or (closing_merged and not closed_by_merged_pr)
+            or any(
+                pull_request.node_id not in qualifying_closing_ids
+                for pull_request in closing_merged
+            )
         )
         fix_reported = bool(fix_comments) and not contradicted
         workaround = any(
@@ -366,7 +391,7 @@ class StoredEvidenceProvider:
             present.add(ResolutionLabel.OPEN_WITHOUT_EVIDENCE)
         labels = tuple(label for label in ResolutionLabel if label in present)
 
-        closing_candidate_ids = {pr.node_id for pr in closed_before_last_reopen}
+        closing_candidate_ids = qualifying_closing_ids
         items: list[tuple[int, datetime, EvidenceItem]] = []
         for node_id, pull_request in pull_request_rows.items():
             relation = (
@@ -412,11 +437,7 @@ class StoredEvidenceProvider:
                 continue
             if closed_by_merged_pr and is_actual_closing and node_id in closing_candidate_ids:
                 priority = _PRIORITY_CLOSED_BY_MERGED
-            elif (
-                pull_request.state == "MERGED"
-                and is_actual_closing
-                and (issue.state == "OPEN" or reopened)
-            ):
+            elif pull_request.state == "MERGED" and is_actual_closing:
                 priority = _PRIORITY_RELATED_MERGED
             elif pull_request.state == "MERGED" and "mentioned" in pull_request_relations[node_id]:
                 priority = _PRIORITY_MENTIONED_MERGED
