@@ -29,6 +29,7 @@ describe("evidence availability states", () => {
     };
     const { container } = renderEvidence(evidence);
     expect(screen.getAllByText(expected).length).toBeGreaterThan(0);
+    expect(container.querySelector("p.availability")).toHaveTextContent(expected);
     expect(container.textContent ?? "").not.toMatch(/\bFixed\b/);
   });
 
