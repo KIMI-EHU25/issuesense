@@ -103,11 +103,13 @@ Comment kinds, in priority order:
 `DISABLED_COMMENT_KINDS` in `rules.py` is the one Beta switch: a comment kind
 whose audited precision is below 90% (unclear cases excluded) is listed
 there, and its comments become unclassified source links with no label. The
-current Beta value is `fix_reference`, `workaround` and `explanation`.
-`fix_reference` is off because one audited comment would have made a wrong
-"fixed" statement; `workaround` and `explanation` are below the 90% gate.
-`declined` remains on. The disabled comments remain visible as unclassified
-source links.
+current Beta value is all four kinds: `fix_reference`, `workaround`,
+`explanation` and `declined`. `fix_reference` is off because one audited
+comment would have made a wrong "fixed" statement; the other three are below
+the 90% gate. For `declined` every one of the 83 uv comments was checked:
+43 correct, 32 wrong (mostly "closing due to lack of follow-up"), 8 unclear.
+The disabled comments remain visible as unclassified source links, so in the
+Beta a resolution label only comes from GitHub's own records.
 
 ## Labels: what each one says and does not say
 

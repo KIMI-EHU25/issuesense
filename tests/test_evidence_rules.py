@@ -353,6 +353,7 @@ def test_beta_switch_off_setting_values() -> None:
             CommentKind.FIX_REFERENCE,
             CommentKind.WORKAROUND,
             CommentKind.EXPLANATION,
+            CommentKind.DECLINED,
         }
     )
     actual = rules.DISABLED_COMMENT_KINDS

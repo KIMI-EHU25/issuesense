@@ -20,12 +20,14 @@ RULES_VERSION = "1.2"
 # The audit policy agreed before the 1.2 audit: a comment kind that fails the
 # 90% precision gate, or would show a wrong "fixed" statement, is switched off
 # for the Beta.  Switched-off comments are still shown as unclassified source
-# links but contribute no resolution label.
+# links but contribute no resolution label.  All four kinds are off: a check of
+# every "declined" comment in uv found 43 correct, 32 wrong and 8 unclear.
 DISABLED_COMMENT_KINDS: frozenset[CommentKind] = frozenset(
     {
         CommentKind.FIX_REFERENCE,
         CommentKind.WORKAROUND,
         CommentKind.EXPLANATION,
+        CommentKind.DECLINED,
     }
 )
 
