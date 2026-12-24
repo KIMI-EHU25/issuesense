@@ -25,7 +25,6 @@ from issuesense.contracts import (
     RetrieverUnavailableError,
 )
 from issuesense.embeddings.index import (
-    BUILDING_NAME,
     DenseIndex,
     DenseIndexError,
     dense_index_config,
@@ -194,9 +193,12 @@ class DenseRetriever:
             return self._status_readiness(repository, IndexStatus.MODEL_MISSING)
         config = self._config()
         directory = index_directory(self._root(repository), config)
-        if (directory / BUILDING_NAME).exists() and not (directory / "manifest.json").is_file():
-            return self._status_readiness(repository, IndexStatus.LOADING)
+        from issuesense.embeddings.product import build_is_active
+
+        building_active = build_is_active(directory)
         if not (directory / "manifest.json").is_file():
+            if building_active:
+                return self._status_readiness(repository, IndexStatus.LOADING)
             return self._status_readiness(repository, IndexStatus.MISSING)
         try:
             index = load_dense_index(self._root(repository), config)
@@ -207,8 +209,12 @@ class DenseRetriever:
             if row is None:
                 return self._status_readiness(repository, IndexStatus.MISSING)
             if row.status == "building":
-                return self._status_readiness(repository, IndexStatus.LOADING)
-            if row.status != "ready" or row.dimensions != index.config["dimensions"]:
+                if building_active:
+                    return self._status_readiness(repository, IndexStatus.LOADING)
+                # A stale record must not block forever.  Fall through to the
+                # full content check and old-index validation; the worker
+                # verifies digest coverage before any use.
+            elif row.status != "ready" or row.dimensions != index.config["dimensions"]:
                 return self._status_readiness(repository, IndexStatus.INCOMPATIBLE)
             if content_fingerprint is None:
                 content_fingerprint = self._current_content_fingerprint(repository)

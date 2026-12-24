@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import errno
+import fcntl
+import os
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,6 +33,45 @@ from issuesense.models import EmbeddingIndex, Issue, IssueEmbedding, Repository
 
 PRODUCT_INDEX_ROOT = Path("data/embeddings-product")
 Progress = Callable[[str], None]
+BUILD_LOCK_NAME = "BUILDING.lock"
+
+
+@contextmanager
+def _build_lock(directory: Path) -> Iterator[None]:
+    """Hold an exclusive advisory lock while this process is building."""
+
+    directory.mkdir(parents=True, exist_ok=True)
+    fd = os.open(directory / BUILD_LOCK_NAME, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            if exc.errno not in (errno.EACCES, errno.EAGAIN):
+                raise
+            raise DenseIndexError("a dense build is already running for this repository") from exc
+        yield
+    finally:
+        os.close(fd)
+
+
+def build_is_active(directory: Path) -> bool:
+    """Whether another open file description currently holds the build lock."""
+
+    try:
+        fd = os.open(directory / BUILD_LOCK_NAME, os.O_RDONLY)
+    except OSError:
+        return False
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            if exc.errno in (errno.EACCES, errno.EAGAIN):
+                return True
+            raise
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return False
+    finally:
+        os.close(fd)
 
 
 def product_index_root(repository: str, root: Path = PRODUCT_INDEX_ROOT) -> Path:
@@ -116,7 +159,7 @@ def _repository_row(session: Session, repository: str) -> Repository | None:
     return session.query(Repository).filter_by(owner=owner, name=name).one_or_none()
 
 
-def build_product_dense(
+def _build_product_dense_locked(
     engine: Any,
     repository: str,
     setting: DenseSetting,
@@ -277,10 +320,39 @@ def build_product_dense(
     )
 
 
+def build_product_dense(
+    engine: Any,
+    repository: str,
+    setting: DenseSetting,
+    embed: Callable[[Sequence[str]], np.ndarray],
+    *,
+    index_root: Path = PRODUCT_INDEX_ROOT,
+    batch_size: int = 8,
+    progress: Progress | None = None,
+    sort_key: Callable[[str], int] | None = None,
+) -> BuildResult:
+    """Build one repository under an exclusive directory lock."""
+
+    config = dense_index_config(setting, setting.model_spec)
+    directory = index_directory(product_index_root(repository, index_root), config)
+    with _build_lock(directory):
+        return _build_product_dense_locked(
+            engine,
+            repository,
+            setting,
+            embed,
+            index_root=index_root,
+            batch_size=batch_size,
+            progress=progress,
+            sort_key=sort_key,
+        )
+
+
 __all__ = [
     "PRODUCT_INDEX_ROOT",
     "BuildResult",
     "CurrentSnapshotText",
+    "build_is_active",
     "build_product_dense",
     "current_snapshot_texts",
     "product_index_root",

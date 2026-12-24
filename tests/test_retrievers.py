@@ -45,7 +45,8 @@ def test_dense_readiness_model_missing_missing_loading_incompatible(
     directory = index_directory(tmp_path / "idx", dense_index_config(SETTING, SETTING.model_spec))
     directory.mkdir(parents=True)
     (directory / "BUILDING.json").write_text("{}\n")
-    assert retriever.readiness(REPO).status is IndexStatus.LOADING
+    # A marker with no held build lock is a stopped build, not live loading.
+    assert retriever.readiness(REPO).status is IndexStatus.MISSING
 
     (directory / "manifest.json").write_text("{}\n")
     assert retriever.readiness(REPO).status is IndexStatus.INCOMPATIBLE
