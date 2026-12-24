@@ -148,7 +148,7 @@ package.json and package-lock.json.
 | estree-walker | 3.0.3 | MIT | dev |
 | expect-type | 1.4.0 | Apache-2.0 | dev |
 | fdir | 6.5.0 | MIT | dev |
-| fsevents | 2.3.3 | UNKNOWN | dev |
+| fsevents | 2.3.3 | MIT | dev |
 | gensync | 1.0.0-beta.2 | MIT | dev |
 | html-encoding-sniffer | 6.0.0 | MIT | dev |
 | http-proxy-agent | 7.0.2 | MIT | dev |
