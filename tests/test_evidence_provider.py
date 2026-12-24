@@ -187,6 +187,35 @@ def test_reopened_after_the_merge(evidence_db: Engine) -> None:
     assert evidence.items[0].pull_request.state is PullRequestState.MERGED
 
 
+def test_reopened_after_merge_then_closed_again_is_not_closed_by_merged_pr(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(
+        evidence_db,
+        repository_id=repository_id,
+        number=1,
+        state="CLOSED",
+        state_reason="COMPLETED",
+    )
+    seed_state(
+        evidence_db,
+        issue_id,
+        last_closed_at=T4,
+        last_reopened_at=T3,
+    )
+    pull_request_id = seed_pull_request(evidence_db, "PR_stale", merged_at=T2)
+    seed_link(evidence_db, issue_id, pull_request_id)
+    evidence = _evidence(evidence_db, 1)
+    assert ResolutionLabel.CLOSED_BY_MERGED_PR not in evidence.labels
+    assert ResolutionLabel.FIX_REPORTED_BY_TEAM not in evidence.labels
+    assert set(evidence.labels) == {
+        ResolutionLabel.RELATED_MERGED_PR,
+        ResolutionLabel.REOPENED,
+        ResolutionLabel.CLOSED_WITHOUT_VERIFIED_FIX,
+    }
+
+
 def test_closing_reference_and_comment_name_the_same_pull_request(
     evidence_db: Engine,
 ) -> None:
