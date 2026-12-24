@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type {
   CommentEvidence,
   DuplicateEvidence,
@@ -16,6 +18,7 @@ import labelText from "./labels.json";
 import { isGitHubUrl } from "./urls";
 
 const LABEL_TEXT: Record<string, string> = labelText;
+const SHOWN_CHANGED_FILES = 5;
 
 function SourceLink({ url }: { readonly url: string }) {
   if (!isGitHubUrl(url)) {
@@ -33,8 +36,11 @@ function SourceLink({ url }: { readonly url: string }) {
 }
 
 function PullRequestDetail({ pullRequest }: { readonly pullRequest: PullRequestEvidence }) {
+  const [showAllFiles, setShowAllFiles] = useState(false);
   const files = pullRequest.changed_files ?? [];
   const total = pullRequest.changed_files_total ?? files.length;
+  const visibleFiles = showAllFiles ? files : files.slice(0, SHOWN_CHANGED_FILES);
+  const hiddenFiles = Math.max(0, files.length - SHOWN_CHANGED_FILES);
   const relation = pullRequest.relation === "closing" ? "Closing link" : "Mentioned link";
   return (
     <div className="evidence-detail">
@@ -53,13 +59,25 @@ function PullRequestDetail({ pullRequest }: { readonly pullRequest: PullRequestE
         </p>
       ) : null}
       {files.length > 0 ? (
-        <ul className="changed-files" aria-label="Changed files">
-          {files.map((file) => (
-            <li key={file.path}>
-              <code>{file.path}</code> {file.change_type} (+{file.additions}/−{file.deletions})
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="changed-files" aria-label="Changed files">
+            {visibleFiles.map((file) => (
+              <li key={file.path}>
+                <code>{file.path}</code> {file.change_type} (+{file.additions}/−{file.deletions})
+              </li>
+            ))}
+          </ul>
+          {hiddenFiles > 0 ? (
+            <button
+              type="button"
+              className="more-files"
+              aria-expanded={showAllFiles}
+              onClick={() => setShowAllFiles((value) => !value)}
+            >
+              {showAllFiles ? "Show fewer files" : `and ${hiddenFiles} more files`}
+            </button>
+          ) : null}
+        </>
       ) : null}
       {total > files.length ? (
         <p className="list-cut">
@@ -132,7 +150,7 @@ function EvidenceItemView({ item }: { readonly item: EvidenceItem }) {
 function availabilityText(availability: EvidenceAvailability): string {
   switch (availability) {
     case "complete":
-      return "Evidence complete.";
+      return "All linked pull requests and comments were read.";
     case "incomplete":
       return "Evidence incomplete — some sources could not be fetched.";
     case "failed":
@@ -145,7 +163,9 @@ function availabilityText(availability: EvidenceAvailability): string {
 export default function EvidenceView({ evidence }: { readonly evidence: IssueEvidence }) {
   const items = evidence.items ?? [];
   const total = evidence.items_total ?? items.length;
-  const labels = evidence.labels ?? [];
+  const labels = (evidence.labels ?? []).filter(
+    (label) => !(label === "not_checked" && evidence.availability === "not_fetched"),
+  );
   return (
     <div className="evidence">
       <ul className="resolution-labels" aria-label="Resolution labels">

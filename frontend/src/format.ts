@@ -59,5 +59,8 @@ export function commentKindLabel(kind: CommentKind): string {
 }
 
 export function authorRoleText(role: AuthorRole): string {
+  if (role === "other") {
+    return "User, as listed by GitHub";
+  }
   return `${role}, as listed by GitHub`;
 }

@@ -174,16 +174,21 @@ React + TypeScript + Vite, development port 5183. The page uses the generated
 `src/contracts.ts` types from the frozen schema (`npm run generate:types`),
 and `src/labels.json` is checked against `LABEL_TEXT` by a Python test.
 
-The page offers repository choice, a large query field and a Search button;
-Ctrl+Enter and Cmd+Enter submit. It has start, loading, no-results, error and
-evidence-not-available states. Result cards show rank, title, number,
-open/closed state with reason, dates, issue labels, resolution labels and
-evidence items. Pull requests show repository, number and merged /
-closed-without-merge / open state. Comments show kind, role wording "as listed
-by GitHub", the excerpt and a source link. Duplicate links are displayed too.
+The page offers repository choice (astral-sh/uv is selected by default when it
+is stored, otherwise the first stored repository), a large query field and a
+Search button; Ctrl+Enter and Cmd+Enter submit. After a search the result
+region is scrolled into view and receives focus. It has start, loading,
+no-results, error and evidence-not-available states. Result cards show rank,
+title, number, open/closed state with reason, dates, issue labels, resolution
+labels and evidence items. Pull requests show repository, number and merged /
+closed-without-merge / open state; the first five changed files are shown and
+"and N more files" opens the full list. Comments show kind, role wording "as
+listed by GitHub" (GitHub's "other" role is shown as "User, as listed by
+GitHub"), the excerpt and a source link. Duplicate links are displayed too.
 A cut evidence list or changed-file list says so explicitly. "Evidence not
-checked" is shown for `not_fetched` and does not imply that no resolution
-exists.
+checked" is shown once for `not_fetched` and does not imply that no resolution
+exists. The `complete` evidence state reads "All linked pull requests and
+comments were read."
 
 `is_fixture` shows a clear "Test data" banner. The used retriever is shown,
 and a fallback names the unavailable default state. Issue text is rendered as

@@ -6,6 +6,8 @@ import ErrorNotice from "./ErrorNotice";
 import { ERROR_MESSAGES, toUiError, type UiError } from "./errors";
 import SearchResults from "./SearchResults";
 
+const PREFERRED_REPOSITORY = "astral-sh/uv";
+
 type SearchState =
   | { readonly status: "idle" }
   | { readonly status: "loading" }
@@ -38,6 +40,7 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [state, setState] = useState<SearchState>({ status: "idle" });
   const sequence = useRef(0);
+  const resultsRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,7 +57,9 @@ export default function App() {
           if (current && loaded.some((entry) => entry.slug === current)) {
             return current;
           }
-          return loaded[0]?.slug ?? "";
+          const preferred =
+            loaded.find((entry) => entry.slug === PREFERRED_REPOSITORY) ?? loaded[0];
+          return preferred?.slug ?? "";
         });
       })
       .catch((error: unknown) => {
@@ -69,6 +74,20 @@ export default function App() {
       cancelled = true;
     };
   }, [reloadCount]);
+
+  useEffect(() => {
+    if (state.status === "idle") {
+      return;
+    }
+    const results = resultsRef.current;
+    if (results === null) {
+      return;
+    }
+    if (typeof results.scrollIntoView === "function") {
+      results.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    results.focus({ preventScroll: true });
+  }, [state.status]);
 
   async function runSearch() {
     if (state.status === "loading") {
@@ -182,6 +201,7 @@ export default function App() {
         </form>
 
         <section
+          ref={resultsRef}
           className="results-region"
           aria-label="Search results"
           aria-live="polite"

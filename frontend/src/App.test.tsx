@@ -104,6 +104,42 @@ describe("start and loading states", () => {
     expect(screen.queryByText("No results.")).toBeNull();
   });
 
+  it("defaults to astral-sh/uv when it is stored", async () => {
+    installFetch(searchRoute(), [
+      { slug: "astral-sh/ruff", issue_count: 8540, last_synced_at: null },
+      { slug: "astral-sh/uv", issue_count: 9556, last_synced_at: null },
+    ]);
+    await renderWithRepositories();
+
+    expect(screen.getByLabelText("Repository")).toHaveValue("astral-sh/uv");
+  });
+
+  it("uses the first stored repository when astral-sh/uv is not present", async () => {
+    installFetch(searchRoute(), [
+      { slug: "astral-sh/ruff", issue_count: 8540, last_synced_at: null },
+      { slug: "example/other", issue_count: 1, last_synced_at: null },
+    ]);
+    await renderWithRepositories();
+
+    expect(screen.getByLabelText("Repository")).toHaveValue("astral-sh/ruff");
+  });
+
+  it("scrolls to and focuses the results region after a search", async () => {
+    installFetch(searchRoute());
+    await renderWithRepositories();
+    fillQuery("widget cache");
+    const region = screen.getByRole("region", { name: "Search results" });
+    const scrollIntoView = vi.fn();
+    region.scrollIntoView = scrollIntoView as unknown as typeof region.scrollIntoView;
+
+    submitSearch();
+
+    await screen.findByRole("heading", { name: "Widget cache is not cleared" });
+    expect(region).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(scrollIntoView.mock.calls[0]?.[0]).toEqual({ behavior: "smooth", block: "start" });
+  });
+
   it("shows a loading state while a search is pending", async () => {
     let release: (response: Response) => void = () => undefined;
     const pending = new Promise<Response>((resolve) => {
@@ -147,7 +183,7 @@ describe("result states", () => {
     expect(screen.getByText("bug")).toBeInTheDocument();
     expect(screen.getByText("cache")).toBeInTheDocument();
     expect(screen.getByText("Closed by merged PR")).toBeInTheDocument();
-    expect(screen.getAllByText("Evidence not checked").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Evidence not checked")).toHaveLength(1);
     expect(screen.getByText("example/widgets #11 · Merged")).toBeInTheDocument();
     expect(screen.getByText("Kind: Workaround")).toBeInTheDocument();
     expect(screen.getByText("Role: member, as listed by GitHub")).toBeInTheDocument();

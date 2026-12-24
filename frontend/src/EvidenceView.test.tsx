@@ -1,8 +1,13 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import EvidenceView from "./EvidenceView";
-import type { EvidenceAvailability, EvidenceItem, IssueEvidence } from "./contracts";
+import type {
+  ChangedFileRef,
+  EvidenceAvailability,
+  EvidenceItem,
+  IssueEvidence,
+} from "./contracts";
 import {
   commentItem,
   evidenceOne,
@@ -15,7 +20,7 @@ function renderEvidence(evidence: IssueEvidence) {
 
 describe("evidence availability states", () => {
   const cases: Array<[EvidenceAvailability, string]> = [
-    ["complete", "Evidence complete."],
+    ["complete", "All linked pull requests and comments were read."],
     ["incomplete", "Evidence incomplete — some sources could not be fetched."],
     ["failed", "Evidence could not be fetched."],
     ["not_fetched", "Evidence not checked"],
@@ -31,6 +36,19 @@ describe("evidence availability states", () => {
     expect(screen.getAllByText(expected).length).toBeGreaterThan(0);
     expect(container.querySelector("p.availability")).toHaveTextContent(expected);
     expect(container.textContent ?? "").not.toMatch(/\bFixed\b/);
+  });
+
+  it("shows 'Evidence not checked' once for a not-fetched issue", () => {
+    const { container } = renderEvidence({
+      ...evidenceOne,
+      availability: "not_fetched",
+      labels: ["not_checked"],
+      items: [],
+      items_total: 0,
+    });
+
+    expect(screen.getAllByText("Evidence not checked")).toHaveLength(1);
+    expect(container.querySelector(".resolution-not_checked")).toBeNull();
   });
 
   it("does not suggest that not-fetched evidence means no solution exists", () => {
@@ -84,6 +102,52 @@ describe("evidence items", () => {
     expect(screen.getByRole("link", { name: "View source on GitHub" })).toHaveAttribute(
       "href",
       "https://github.com/example/widgets/issues/1#issuecomment-21",
+    );
+  });
+
+  it("shows the 'other' GitHub role as User", () => {
+    const baseComment = commentItem.comment;
+    expect(baseComment).not.toBeUndefined();
+    const otherItem: EvidenceItem = {
+      ...commentItem,
+      comment: baseComment ? { ...baseComment, author_role: "other" } : null,
+    };
+    renderEvidence({ ...evidenceOne, items: [otherItem], items_total: 1 });
+
+    expect(screen.getByText("Role: User, as listed by GitHub")).toBeInTheDocument();
+    expect(screen.queryByText("Role: other, as listed by GitHub")).toBeNull();
+  });
+
+  it("shows the first five changed files and opens the full list from 'and N more files'", () => {
+    const files: ChangedFileRef[] = Array.from({ length: 100 }, (_, index) => ({
+      path: `src/file-${String(index).padStart(3, "0")}.rs`,
+      change_type: "MODIFIED",
+      additions: 1,
+      deletions: 1,
+    }));
+    const bigPullRequest: EvidenceItem = {
+      ...pullRequestItem,
+      pull_request: pullRequestItem.pull_request
+        ? { ...pullRequestItem.pull_request, changed_files: files, changed_files_total: 100 }
+        : null,
+    };
+    renderEvidence({ ...evidenceOne, items: [bigPullRequest], items_total: 1 });
+
+    const list = screen.getByRole("list", { name: "Changed files" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getByText("src/file-000.rs")).toBeInTheDocument();
+    expect(screen.queryByText("src/file-005.rs")).toBeNull();
+    expect(screen.queryByText(/changed files; the list was cut/)).toBeNull();
+
+    const more = screen.getByRole("button", { name: "and 95 more files" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+
+    expect(within(list).getAllByRole("listitem")).toHaveLength(100);
+    expect(screen.getByText("src/file-099.rs")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show fewer files" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
     );
   });
 
