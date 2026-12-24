@@ -74,7 +74,9 @@ def verify_repository(
         if repository is None:
             raise IssueSenseError("Repository has not been ingested")
         repository_id = repository.id
-        all_numbers = sorted(session.scalars(select(Issue.number)).all())
+        all_numbers = sorted(
+            session.scalars(select(Issue.number).where(Issue.repository_id == repository_id)).all()
+        )
         targeted = _targeted_samples(session, repository_id)
 
     random_numbers = tuple(

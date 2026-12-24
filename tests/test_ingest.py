@@ -48,7 +48,7 @@ def _settings() -> Settings:
     return Settings(
         database_url="postgresql+pg8000://unused:unused@127.0.0.1:55432/unused",
         test_database_url="postgresql+pg8000://unused:unused@127.0.0.1:55432/unused_test",
-        allowed_repositories=("owner/repo", "astral-sh/uv"),
+        allowed_repositories=("owner/repo", "owner/other", "astral-sh/uv"),
         incremental_overlap_seconds=300,
     )
 
@@ -374,6 +374,50 @@ def test_full_ingest_handles_several_pages_and_last_page(clean_db: Engine) -> No
         assert run.upstream_total_end == 5
         assert run.started_at == T4
         assert run.finished_at == T4
+
+
+def test_two_repositories_with_the_same_issue_numbers_do_not_mix(clean_db: Engine) -> None:
+    first_source = StubSource(_issues(3), repo_name="owner/repo", repo_node_id="R_repo")
+    second_issues = [
+        replace(
+            issue,
+            node_id=f"I_other{issue.number}",
+            url=f"https://example.test/owner/other/issues/{issue.number}",
+        )
+        for issue in _issues(2)
+    ]
+    second_source = StubSource(second_issues, repo_name="owner/other", repo_node_id="R_other")
+    first_result = _service(clean_db, first_source, page_size=2).ingest("owner/repo", full=True)
+    second_result = _service(clean_db, second_source, page_size=2).ingest("owner/other", full=True)
+    assert first_result.inserted == 3
+    assert second_result.inserted == 2
+
+    with Session(clean_db) as session:
+        repositories = session.scalars(select(Repository).order_by(Repository.name)).all()
+        assert [(repo.owner, repo.name) for repo in repositories] == [
+            ("owner", "other"),
+            ("owner", "repo"),
+        ]
+        per_repository = {
+            repo.name: session.scalars(
+                select(Issue.number).where(Issue.repository_id == repo.id).order_by(Issue.number)
+            ).all()
+            for repo in repositories
+        }
+        assert per_repository == {"other": [1, 2], "repo": [1, 2, 3]}
+        assert session.scalar(select(func.count(Issue.id))) == 5
+        assert session.scalar(select(func.count(IssueTextVersion.id))) == 10
+
+    statuses = collect_status(clean_db)
+    assert [(status.slug, status.issue_count) for status in statuses] == [
+        ("owner/other", 2),
+        ("owner/repo", 3),
+    ]
+
+    verification = verify_repository(clean_db, second_source, "owner/other")
+    assert verification.random_numbers == (1, 2)
+    assert verification.checked == 2
+    assert verification.mismatches == ()
 
 
 def test_full_ingest_of_empty_repository_completes(clean_db: Engine) -> None:
