@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -63,8 +64,10 @@ class DenseRetriever:
     _ready: dict[str, _ReadyState] = field(default_factory=dict, init=False, repr=False)
 
     def __post_init__(self) -> None:
+        # Without a configured folder the retriever reports ``model_missing``.
         if self.models_dir is None:
-            self.models_dir = _models_dir()
+            with suppress(IssueSenseError):
+                self.models_dir = _models_dir()
 
     @property
     def name(self) -> RetrieverName:

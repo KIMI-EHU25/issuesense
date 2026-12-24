@@ -23,7 +23,7 @@ SETTING = DENSE_SETTINGS[0]
 
 def _ready_dense(engine: Engine, root: Path, monkeypatch: pytest.MonkeyPatch) -> DenseRetriever:
     monkeypatch.setattr(dense_module, "verify_model_files", lambda *args, **kwargs: ())
-    retriever = DenseRetriever(engine, SETTING, index_root=root)
+    retriever = DenseRetriever(engine, SETTING, index_root=root, models_dir=root)
     return retriever
 
 
@@ -53,6 +53,17 @@ def test_dense_readiness_model_missing_missing_loading_incompatible(
     with pytest.raises(RetrieverUnavailableError):
         retriever.search(REPO, "any query", limit=10)
     assert ready.status is IndexStatus.INCOMPATIBLE
+
+
+def test_dense_without_a_configured_models_folder_is_model_missing(
+    clean_db: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ISSUESENSE_MODELS_DIR", raising=False)
+    monkeypatch.chdir(tmp_path)
+    retriever = DenseRetriever(clean_db, SETTING, index_root=tmp_path / "idx")
+    assert retriever.readiness(REPO).status is IndexStatus.MODEL_MISSING
+    with pytest.raises(RetrieverUnavailableError):
+        retriever.search(REPO, "any query", limit=10)
 
 
 def test_hybrid_readiness_propagates_component_and_ready_shape() -> None:
