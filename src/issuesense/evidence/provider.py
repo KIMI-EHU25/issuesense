@@ -49,7 +49,8 @@ from issuesense.models import (
 
 MAX_ITEMS = 8
 MAX_NEUTRAL_COMMENTS = 3
-DEFAULT_AUDITED_REPOSITORIES = ("astral-sh/uv",)
+# A repository is listed only after an audit of its own; see docs/evidence.md.
+DEFAULT_AUDITED_REPOSITORIES = ("astral-sh/uv", "astral-sh/ruff")
 
 # Lower is stronger.  The order is a presentation choice, not a confidence
 # score: no number is shown to a caller.

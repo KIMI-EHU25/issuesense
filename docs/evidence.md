@@ -167,10 +167,10 @@ source stays visible next to the fix.
 
 `StoredEvidenceProvider.get_many` reads only the database. It returns one
 `IssueEvidence` per requested node ID even when the issue has no state row.
-It accepts `audited_repositories` (default `astral-sh/uv` only); issues in
-every other repository are returned as `not_fetched` with `not_checked`
-even when evidence rows exist, while they remain searchable. `ruff` evidence
-is therefore shown as not checked until it has its own audit.
+It accepts `audited_repositories` (default `astral-sh/uv` and
+`astral-sh/ruff`); issues in every other repository are returned as
+`not_fetched` with `not_checked` even when evidence rows exist, while they
+remain searchable. A repository is added only after an audit of its own.
 It issues a fixed number of SQL queries independent of the number of issues.
 It returns at most eight evidence items, best first, with `items_total` and
 `truncated`; excerpts are at most 400 characters, start with the matched
@@ -181,5 +181,20 @@ starts with `https://github.com/`. No score or confidence number is exposed.
 
 ## Audit status
 
-Audit date: 2026-12-24, rules version 1.2. Precision figures are awaiting the
-Manager's confirmation and are intentionally not stated here yet.
+Date: 2026-12-25, rules version 1.2. The sample was drawn from issues that no
+earlier audit had used, and the code, the questions and the limits were fixed
+before the first claim was judged. Two AI agents judged every claim separately
+against GitHub, without seeing each other's answers; no person judged them. The
+table counts a claim as correct only if both agents did.
+
+| Label | uv | 95% interval | ruff | 95% interval |
+|---|---|---|---|---|
+| `closed_by_merged_pr` | 30 of 30 | 0.89 to 1.00 | 25 of 25 | 0.87 to 1.00 |
+| `related_merged_pr` | 30 of 30 | 0.89 to 1.00 | 24 of 25 | 0.80 to 0.99 |
+| `duplicate` | 30 of 30 | 0.89 to 1.00 | 25 of 25 | 0.87 to 1.00 |
+| `reopened` | 30 of 30 | 0.89 to 1.00 | 25 of 25 | 0.87 to 1.00 |
+
+The one claim that was not correct is a related PR that a comment mentions only
+in passing. The samples are small: they do not prove that 95% of all labels are
+correct. "Correct" means that the label says what GitHub records. It does not
+mean that a problem was solved.

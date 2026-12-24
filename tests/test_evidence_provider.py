@@ -19,7 +19,7 @@ from issuesense.contracts import (
 )
 from issuesense.evidence import provider as evidence_provider
 from issuesense.evidence import rules
-from issuesense.evidence.provider import StoredEvidenceProvider
+from issuesense.evidence.provider import DEFAULT_AUDITED_REPOSITORIES, StoredEvidenceProvider
 from issuesense.models import IssuePullRequestLink, PullRequest
 from tests.factories import T0, T1, T2, T3, T4
 from tests.test_evidence_support import (
@@ -936,12 +936,12 @@ def test_beta_switch_off_shows_disabled_workaround_as_unclassified_link(
 def test_unaudited_repository_is_not_checked_even_when_data_is_stored(
     evidence_db: Engine,
 ) -> None:
-    repository_id = seed_repository(evidence_db, "astral-sh/ruff")
+    repository_id = seed_repository(evidence_db, "example/widgets")
     issue_id = seed_issue(
         evidence_db,
         repository_id=repository_id,
         number=1,
-        node_id="I_ruff_1",
+        node_id="I_widgets_1",
     )
     seed_state(evidence_db, issue_id)
     seed_comment(
@@ -951,18 +951,22 @@ def test_unaudited_repository_is_not_checked_even_when_data_is_stored(
         author_association="MEMBER",
     )
     provider = StoredEvidenceProvider(evidence_db)
-    evidence = provider.get_many(["I_ruff_1"])["I_ruff_1"]
+    evidence = provider.get_many(["I_widgets_1"])["I_widgets_1"]
     assert evidence.availability is EvidenceAvailability.NOT_FETCHED
     assert evidence.labels == (ResolutionLabel.NOT_CHECKED,)
     assert evidence.items == ()
 
     audited_provider = StoredEvidenceProvider(
         evidence_db,
-        audited_repositories=("astral-sh/uv", "astral-sh/ruff"),
+        audited_repositories=("astral-sh/uv", "example/widgets"),
     )
-    audited = audited_provider.get_many(["I_ruff_1"])["I_ruff_1"]
+    audited = audited_provider.get_many(["I_widgets_1"])["I_widgets_1"]
     assert audited.availability is EvidenceAvailability.COMPLETE
     assert ResolutionLabel.DOCUMENTED_EXPLANATION in audited.labels
+
+
+def test_only_audited_repositories_show_evidence_by_default() -> None:
+    assert DEFAULT_AUDITED_REPOSITORIES == ("astral-sh/uv", "astral-sh/ruff")
 
 
 def _disable_all_comment_kinds(monkeypatch: pytest.MonkeyPatch) -> None:
