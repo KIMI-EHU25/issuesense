@@ -7,10 +7,13 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.16,<2",
     "bm25s==0.3.17",
+    "fastapi>=0.168,<1",
     "numpy>=2.5.5",
     "pg8000>=1.31,<2",
+    "pydantic>=2.14,<3",
     "pystemmer>=3.2.1",
     "sqlalchemy>=2.0,<3",
+    "uvicorn>=0.58,<1",
 ]
 
 [project.scripts]
@@ -25,6 +28,7 @@ packages = ["src/issuesense"]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29,<1",
     "mypy>=1.18,<2",
     "pytest>=8.4,<10",
     "ruff>=0.14,<1",

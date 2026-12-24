@@ -36,8 +36,9 @@ def db_engine(test_settings: Settings) -> Iterator[Engine]:
     require_test_database(database_url)
     engine = create_engine(database_url)
     with engine.begin() as connection:
-        connection.execute(text("DROP EXTENSION IF EXISTS vector"))
+        # The schema goes first: its tables use the extension's vector type.
         connection.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
+        connection.execute(text("DROP EXTENSION IF EXISTS vector"))
         connection.execute(text("CREATE SCHEMA public"))
     engine.dispose()
     command.upgrade(alembic_config(database_url), "head")

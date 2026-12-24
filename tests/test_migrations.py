@@ -13,6 +13,13 @@ EXPECTED_TABLES = {
     "issue",
     "issue_text_version",
     "duplicate_link",
+    "pull_request",
+    "changed_file",
+    "issue_pr_link",
+    "issue_comment",
+    "issue_evidence_state",
+    "embedding_index",
+    "issue_embedding",
 }
 
 

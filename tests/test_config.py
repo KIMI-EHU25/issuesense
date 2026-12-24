@@ -86,8 +86,16 @@ def test_parse_dotenv_and_bad_allowlist() -> None:
 
 def test_test_database_guard_rejects_development_database() -> None:
     require_test_database("postgresql+pg8000://u:p@localhost:55432/issuesense_test")
-    with pytest.raises(ConfigurationError):
-        require_test_database("postgresql+pg8000://u:p@127.0.0.1:55432/issuesense")
+    require_test_database("postgresql+pg8000://u:p@localhost:55432/issuesense_r3_test")
+    for name in (
+        "issuesense",
+        "issuesense_eval",
+        "issuesense_r3",
+        "other_test",
+        "issuesense_test_2",
+    ):
+        with pytest.raises(ConfigurationError):
+            require_test_database(f"postgresql+pg8000://u:p@127.0.0.1:55432/{name}")
 
 
 def test_test_suite_subprocess_refuses_development_database(
