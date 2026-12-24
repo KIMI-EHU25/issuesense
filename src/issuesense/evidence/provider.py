@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
@@ -31,6 +32,7 @@ from issuesense.evidence.rules import (
     CommentAssessment,
     assess_comment,
     author_role_from,
+    clean_comment_text,
     is_team_role,
     switched_comment_kind,
 )
@@ -46,6 +48,8 @@ from issuesense.models import (
 )
 
 MAX_ITEMS = 8
+MAX_NEUTRAL_COMMENTS = 3
+MIN_NEUTRAL_COMMENT_CHARACTERS = 20
 DEFAULT_AUDITED_REPOSITORIES = ("astral-sh/uv",)
 
 # Lower is stronger.  The order is a presentation choice, not a confidence
@@ -60,8 +64,13 @@ _PRIORITY_DECLINED = 6
 _PRIORITY_DUPLICATE = 7
 _PRIORITY_OTHER_PULL_REQUEST = 8
 _PRIORITY_UNCLASSIFIED = 9
+_PRIORITY_NEUTRAL_TEAM_COMMENT = 10
 
 _ACTUAL_CLOSING_SOURCES = frozenset({"closing_reference", "closed_event", "closed_event_commit"})
+_URL = re.compile(r"https?://\S+", re.IGNORECASE)
+_GREETING_PREFIX = re.compile(
+    r"(?i)\A\s*(?:(?:hi|hello|hey|thank\s+you|thanks|cheers|greetings)\b[\s,!.:;()\-]*)+"
+)
 
 
 @dataclass(frozen=True)
@@ -479,8 +488,35 @@ class StoredEvidenceProvider:
             and is_team_role(item.role)
         ]
         unclassified_to_show: list[_CommentAssessment] = []
-        if not classified:
-            unclassified_to_show = unclassified_team[-2:]
+        neutral_priorities: dict[int, int] = {}
+        neutral_mode = not classified
+        if neutral_mode:
+            signal: list[_CommentAssessment] = []
+            fallback: list[_CommentAssessment] = []
+            for item in comment_assessments:
+                assessment = item.assessment
+                if assessment is None:
+                    continue
+                if assessment.kind is not CommentKind.UNCLASSIFIED or assessment.problem_remains:
+                    signal.append(item)
+                elif is_team_role(item.role) and _comment_has_substance(item.row.body):
+                    fallback.append(item)
+            signal.sort(
+                key=lambda item: (item.row.created_at, item.row.node_id),
+                reverse=True,
+            )
+            fallback.sort(
+                key=lambda item: (item.row.created_at, item.row.node_id),
+                reverse=True,
+            )
+            unclassified_to_show = signal[:MAX_NEUTRAL_COMMENTS]
+            for item in unclassified_to_show:
+                neutral_priorities[id(item)] = _PRIORITY_UNCLASSIFIED
+            for item in fallback:
+                if len(unclassified_to_show) >= MAX_NEUTRAL_COMMENTS:
+                    break
+                unclassified_to_show.append(item)
+                neutral_priorities[id(item)] = _PRIORITY_NEUTRAL_TEAM_COMMENT
         else:
             contradictions = [
                 item
@@ -488,15 +524,15 @@ class StoredEvidenceProvider:
                 if item.assessment is not None and item.assessment.problem_remains
             ]
             unclassified_to_show = contradictions[-2:]
-        switched_off_comments = [
-            item
-            for item in comment_assessments
-            if item.assessment is not None
-            and item.assessment.kind is not CommentKind.UNCLASSIFIED
-            and switched_comment_kind(item.assessment.kind) is CommentKind.UNCLASSIFIED
-            and item not in unclassified_to_show
-        ]
-        unclassified_to_show.extend(switched_off_comments)
+            switched_off_comments = [
+                item
+                for item in comment_assessments
+                if item.assessment is not None
+                and item.assessment.kind is not CommentKind.UNCLASSIFIED
+                and switched_comment_kind(item.assessment.kind) is CommentKind.UNCLASSIFIED
+                and item not in unclassified_to_show
+            ]
+            unclassified_to_show.extend(switched_off_comments)
         for item in comment_assessments:
             assessment = item.assessment
             if assessment is None:
@@ -527,7 +563,9 @@ class StoredEvidenceProvider:
                 excerpt_truncated=assessment.excerpt_truncated,
                 referenced_pull_requests=referenced,
             )
-            if kind == CommentKind.FIX_REFERENCE:
+            if neutral_mode:
+                priority = neutral_priorities.get(id(item), _PRIORITY_UNCLASSIFIED)
+            elif kind == CommentKind.FIX_REFERENCE:
                 priority = _PRIORITY_FIX_REFERENCE
             elif kind == CommentKind.WORKAROUND:
                 priority = _PRIORITY_WORKAROUND
@@ -606,6 +644,21 @@ def _duplicate_evidence(duplicate_links: Sequence[DuplicateLink]) -> DuplicateEv
 
 def _github_url(value: str) -> bool:
     return value.startswith("https://github.com/")
+
+
+def _comment_has_substance(body: str) -> bool:
+    """A deliberately simple neutrality filter for fallback team comments.
+
+    Links and code are useful even when short.  Otherwise require at least 20
+    alphanumeric characters after removing a leading greeting; this drops
+    replies such as "Thanks for following up!" without interpreting meaning.
+    """
+
+    text = clean_comment_text(body)
+    if _URL.search(text) or "[code block]" in text:
+        return True
+    text = _GREETING_PREFIX.sub("", text)
+    return len(re.sub(r"[^A-Za-z0-9]+", "", text)) >= MIN_NEUTRAL_COMMENT_CHARACTERS
 
 
 def _negated_timestamp(value: datetime) -> float:

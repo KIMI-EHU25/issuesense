@@ -545,6 +545,33 @@ def test_small_refresh_is_bounded(evidence_db: Engine) -> None:
     assert result.selected == 1
 
 
+def test_small_refresh_takes_the_oldest_linked_open_prs_first(evidence_db: Engine) -> None:
+    repository_id = seed_repository(evidence_db)
+    for number, last_seen in ((1, T1), (2, T0), (3, T2)):
+        issue_id = seed_issue(evidence_db, repository_id=repository_id, number=number)
+        seed_state(evidence_db, issue_id)
+        pull_request_id = seed_pull_request(
+            evidence_db,
+            f"PR_stale_order_{number}",
+            number=30 + number,
+            state="OPEN",
+            merged_at=None,
+            last_seen_at=last_seen,
+        )
+        seed_link(evidence_db, issue_id, pull_request_id)
+    source = FakeEvidenceSource([_raw_issue(1), _raw_issue(2), _raw_issue(3)])
+    service = EvidenceFetchService(
+        evidence_db,
+        source,
+        now=lambda: T4,
+        open_pr_refresh_limit=2,
+    )
+    result = service.fetch("astral-sh/uv")
+    assert result.selected == 2
+    assert len(source.fetch_calls) == 1
+    assert set(source.fetch_calls[0]) == {node_for(1), node_for(2)}
+
+
 def test_small_refresh_skips_fresh_open_pr(evidence_db: Engine) -> None:
     repository_id = seed_repository(evidence_db)
     issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)

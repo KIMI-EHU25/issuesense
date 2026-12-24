@@ -96,9 +96,11 @@ Comment kinds, in priority order:
 * `explanation`: a team comment gives the reason for the present behaviour or
   says it is intended. Plans, implementation advice, "we do not support X
   yet" without a reason, and guesses such as "I do not know if" do not count.
-* `unclassified`: if nothing matches, at most two of the latest team comments
-  are shown as plain source links without a label. A later team comment that
-  contradicts a fix is also shown this way.
+* `unclassified`: comments are no longer labelled in the Beta. At most three
+  comments per issue are shown as plain source links: first comments where a
+  1.2 rule found something (newest first), then the latest team comments.
+  Comments that say nothing after removing a leading greeting are omitted
+  unless they contain a link or code block. The order is not a label.
 
 `DISABLED_COMMENT_KINDS` in `rules.py` is the one Beta switch: a comment kind
 whose audited precision is below 90% (unclear cases excluded) is listed
@@ -110,6 +112,9 @@ the 90% gate. For `declined` every one of the 83 uv comments was checked:
 43 correct, 32 wrong (mostly "closing due to lack of follow-up"), 8 unclear.
 The disabled comments remain visible as unclassified source links, so in the
 Beta a resolution label only comes from GitHub's own records.
+Every comment is returned as `unclassified`; their position gives no kind
+label. A later contradicting team comment counts as a rule signal for the
+neutral ordering.
 
 ## Labels: what each one says and does not say
 

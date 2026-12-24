@@ -304,6 +304,63 @@ def test_reopened_after_merge_then_closed_again_is_not_closed_by_merged_pr(
     }
 
 
+def test_old_closed_event_is_not_the_last_closing_event(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(
+        evidence_db,
+        repository_id=repository_id,
+        number=1,
+        state="CLOSED",
+        state_reason="COMPLETED",
+    )
+    seed_state(evidence_db, issue_id, last_closed_at=T4)
+    pull_request_id = seed_pull_request(evidence_db, "PR_old_event", merged_at=T2)
+    seed_link(
+        evidence_db,
+        issue_id,
+        pull_request_id,
+        source="closed_event",
+        source_key="CE_old",
+        linked_at=T2,
+    )
+    evidence = _evidence(evidence_db, 1)
+    assert ResolutionLabel.CLOSED_BY_MERGED_PR not in evidence.labels
+    assert ResolutionLabel.RELATED_MERGED_PR in evidence.labels
+
+
+def test_reopened_guard_blocks_a_named_last_event(
+    evidence_db: Engine,
+) -> None:
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(
+        evidence_db,
+        repository_id=repository_id,
+        number=1,
+        state="CLOSED",
+        state_reason="COMPLETED",
+    )
+    seed_state(
+        evidence_db,
+        issue_id,
+        last_closed_at=T2,
+        last_reopened_at=T2,
+    )
+    pull_request_id = seed_pull_request(evidence_db, "PR_reopened_guard", merged_at=T2)
+    seed_link(
+        evidence_db,
+        issue_id,
+        pull_request_id,
+        source="closed_event",
+        source_key="CE_reopened_guard",
+        linked_at=T2,
+    )
+    evidence = _evidence(evidence_db, 1)
+    assert ResolutionLabel.CLOSED_BY_MERGED_PR not in evidence.labels
+    assert ResolutionLabel.RELATED_MERGED_PR in evidence.labels
+
+
 def test_closing_reference_and_comment_name_the_same_pull_request(
     evidence_db: Engine,
 ) -> None:
@@ -898,3 +955,107 @@ def test_unaudited_repository_is_not_checked_even_when_data_is_stored(
     audited = audited_provider.get_many(["I_ruff_1"])["I_ruff_1"]
     assert audited.availability is EvidenceAvailability.COMPLETE
     assert ResolutionLabel.DOCUMENTED_EXPLANATION in audited.labels
+
+
+def _disable_all_comment_kinds(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        rules,
+        "DISABLED_COMMENT_KINDS",
+        frozenset(
+            {
+                CommentKind.FIX_REFERENCE,
+                CommentKind.WORKAROUND,
+                CommentKind.EXPLANATION,
+                CommentKind.DECLINED,
+            }
+        ),
+    )
+
+
+def test_neutral_comments_put_rule_matches_before_the_latest_team_comment(
+    evidence_db: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _disable_all_comment_kinds(monkeypatch)
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id)
+    seed_comment(
+        evidence_db,
+        issue_id,
+        node_id="C_rule",
+        body="As a workaround, run `uv pip install pkg==1.0.0`.",
+        author_association="NONE",
+        created_at=datetime(2025, 1, 1, 0, 1, tzinfo=UTC),
+    )
+    seed_comment(
+        evidence_db,
+        issue_id,
+        node_id="C_team",
+        body="I can reproduce this with the attached sample project.",
+        author_association="MEMBER",
+        created_at=datetime(2025, 1, 1, 0, 4, tzinfo=UTC),
+    )
+    evidence = _evidence(evidence_db, 1)
+    comments = [item for item in evidence.items if item.comment is not None]
+    assert [item.comment.node_id for item in comments if item.comment] == ["C_rule", "C_team"]
+    assert all(item.comment.kind is CommentKind.UNCLASSIFIED for item in comments if item.comment)
+
+
+def test_neutral_comments_keep_at_most_three_latest_team_fallbacks(
+    evidence_db: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _disable_all_comment_kinds(monkeypatch)
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id)
+    for index in range(5):
+        seed_comment(
+            evidence_db,
+            issue_id,
+            node_id=f"C_{index}",
+            body=f"I can reproduce this with the sample project, attempt {index}.",
+            author_association="MEMBER",
+            created_at=datetime(2025, 1, 1, 0, index, tzinfo=UTC),
+        )
+    evidence = _evidence(evidence_db, 1)
+    comment_items = [item for item in evidence.items if item.comment is not None]
+    assert [item.comment.node_id for item in comment_items if item.comment] == [
+        "C_4",
+        "C_3",
+        "C_2",
+    ]
+    assert evidence.items_total == 3
+    assert evidence.truncated is False
+
+
+@pytest.mark.parametrize(
+    ("body", "shown"),
+    [
+        ("Thanks for following up!", False),
+        ("Thank you for the report.", False),
+        ("Thanks, see https://example.com/the-details", True),
+        ("Thanks, this is the missing detail about the path.", True),
+    ],
+)
+def test_neutral_comment_substance_filter(
+    evidence_db: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    body: str,
+    shown: bool,
+) -> None:
+    _disable_all_comment_kinds(monkeypatch)
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id)
+    seed_comment(
+        evidence_db,
+        issue_id,
+        node_id="C_substance",
+        body=body,
+        author_association="MEMBER",
+    )
+    evidence = _evidence(evidence_db, 1)
+    assert any(item.comment is not None for item in evidence.items) is shown
+    assert evidence.items_total == (1 if shown else 0)
