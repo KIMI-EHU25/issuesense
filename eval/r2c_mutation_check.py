@@ -1,4 +1,5 @@
 """R2c mutation evidence: break one new rule at a time, observe a test, restore."""
+# ruff: noqa: E501
 
 from __future__ import annotations
 
