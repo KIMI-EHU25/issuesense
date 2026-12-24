@@ -3,7 +3,12 @@ import re
 import pytest
 import Stemmer  # type: ignore[import-not-found]
 
-from issuesense.evaluation.tokenizer import TOKENIZER_VERSIONS, Tokenizer, tokenizer
+from issuesense.evaluation.tokenizer import (
+    TOKENIZER_VERSIONS,
+    Tokenizer,
+    b2_parts,
+    tokenizer,
+)
 
 _R0_STEMMER = Stemmer.Stemmer("english")
 _R0_ISSUE_REF = re.compile(r"(?:https?://github\.com/\S+/(?:issues|pull)/\d+\S*)|#\d+")
@@ -131,3 +136,41 @@ def test_b_stack_trace_cleaning() -> None:
 def test_unknown_tokenizer_version_is_rejected() -> None:
     with pytest.raises(ValueError, match="unknown tokenizer version"):
         Tokenizer("C")
+
+
+@pytest.mark.parametrize(
+    ("word", "expected"),
+    [
+        ("E501", []),
+        ("F401", []),
+        ("py312", []),
+        ("utf8Decoder", []),
+        ("PEP508Error", []),
+        ("x86_64", ["x86", "64"]),
+        ("HTTPError", ["HTTP", "Error"]),
+        ("parseResponse", ["parse", "Response"]),
+        ("get_issue_by_number", ["get", "issue", "by", "number"]),
+        ("no-cache-dir", ["no", "cache", "dir"]),
+        ("ruff-0.1.2", ["ruff", "0", "1", "2"]),
+        ("3.12.3", []),
+        ("3.12.0rc1", []),
+        ("v1.2.3", []),
+        ("v2.9.0.post0", []),
+        ("3.11.7_1", []),
+        ("1.84.1-x86_64-unknown-linux-gnu", []),
+    ],
+)
+def test_b2_parts_are_exactly_the_corrected_rule(word: str, expected: list[str]) -> None:
+    assert b2_parts(word) == expected
+
+
+def test_b2_keeps_the_whole_word_and_adds_only_the_corrected_parts() -> None:
+    tokens = tokenizer("B2").tokenize("E501 F401 py312 x86_64 HTTPError parseResponse")
+    assert "e501" in tokens
+    assert "f401" in tokens
+    assert "py312" in tokens
+    assert "x86" in tokens and "64" in tokens
+    assert {"httperror", "http", "error"} <= set(tokens)
+    assert {"parserespons", "pars", "respons"} <= set(tokens)
+    assert "501" not in tokens
+    assert "401" not in tokens

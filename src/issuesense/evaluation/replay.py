@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import cache
 
+import numpy as np
+
 from issuesense.evaluation.bm25 import (
     BM25Setting,
     distinct_query_terms,
@@ -171,24 +173,66 @@ class ReplayState:
     ) -> list[dict[int, float]]:
         """Score the same postings for several (k1, b) pairs in one traversal."""
 
+        numbers, scores = self.scores_grid_dense(query_terms, variants)
+        return [
+            {
+                int(number): float(score)
+                for number, score in zip(numbers, row, strict=True)
+                if score > 0
+            }
+            for row in scores
+        ]
+
+    def scores_grid_dense(
+        self,
+        query_terms: Sequence[str],
+        variants: Sequence[tuple[float, float]],
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Dense variant-major scores for the active documents.
+
+        The additions below follow the same term order and scalar formula as
+        ``scores``; NumPy only evaluates the nine k1/b variants together.
+        """
+
         n_docs = self._document_count
         avg_length = self.average_length
-        score_maps: list[dict[int, float]] = [{} for _ in variants]
         if n_docs == 0 or avg_length == 0:
-            return score_maps
+            empty = np.empty(0, dtype=np.int64)
+            return empty, np.zeros((len(variants), n_docs), dtype=np.float64)
+        numbers = np.fromiter(sorted(self._active), dtype=np.int64, count=n_docs)
+        lengths = np.fromiter(
+            (self._doc_lengths[int(number)] for number in numbers),
+            dtype=np.float64,
+            count=n_docs,
+        )
+        positions = {int(number): position for position, number in enumerate(numbers)}
+        k1_values = np.asarray([k1 for k1, _b in variants], dtype=np.float64)
+        b_values = np.asarray([b for _k1, b in variants], dtype=np.float64)
+        scores = np.zeros((len(variants), n_docs), dtype=np.float64)
         for term in dict.fromkeys(query_terms):
             postings = self._postings.get(term)
             if not postings:
                 continue
             df = len(postings)
             idf = math.log(1.0 + (n_docs - df + 0.5) / (df + 0.5))
-            for number, tf in postings.items():
-                length = self._doc_lengths[number]
-                for position, (k1, b) in enumerate(variants):
-                    denominator = tf + k1 * (1.0 - b + b * length / avg_length)
-                    scores = score_maps[position]
-                    scores[number] = scores.get(number, 0.0) + idf * tf / denominator
-        return score_maps
+            doc_numbers = np.fromiter(postings.keys(), dtype=np.int64, count=df)
+            doc_positions = np.fromiter(
+                (positions[int(number)] for number in doc_numbers),
+                dtype=np.int64,
+                count=df,
+            )
+            term_frequencies = np.fromiter(
+                (float(value) for value in postings.values()),
+                dtype=np.float64,
+                count=df,
+            )
+            denominators = term_frequencies[None, :] + k1_values[:, None] * (
+                1.0
+                - b_values[:, None]
+                + b_values[:, None] * lengths[doc_positions][None, :] / avg_length
+            )
+            scores[:, doc_positions] += idf * term_frequencies[None, :] / denominators
+        return numbers, scores
 
     def ranked(
         self,

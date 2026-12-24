@@ -7,7 +7,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit, urlunsplit
 
 from issuesense.errors import ConfigurationError
 
@@ -15,6 +15,7 @@ _REPO_SLUG = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _DEFAULT_ALLOWLIST = ("astral-sh/uv",)
 _DEFAULT_OVERLAP_SECONDS = 300
 _TEST_DATABASE_NAME = "issuesense_test"
+_DEFAULT_EVALUATION_DATABASE_NAME = "issuesense_eval"
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,7 @@ class Settings:
     test_database_url: str = field(repr=False)
     allowed_repositories: tuple[str, ...]
     incremental_overlap_seconds: int
+    evaluation_database_url: str = field(default="", repr=False)
 
     @classmethod
     def from_environ(cls, values: Mapping[str, str]) -> Settings:
@@ -60,11 +62,19 @@ class Settings:
             "ISSUESENSE_INCREMENTAL_OVERLAP_SECONDS",
             values.get("ISSUESENSE_INCREMENTAL_OVERLAP_SECONDS", str(_DEFAULT_OVERLAP_SECONDS)),
         )
+        evaluation_database_url = values.get("ISSUESENSE_EVAL_DATABASE_URL", "").strip()
+        if not evaluation_database_url:
+            evaluation_database_name = (
+                values.get("ISSUESENSE_EVAL_DB_NAME", "").strip()
+                or _DEFAULT_EVALUATION_DATABASE_NAME
+            )
+            evaluation_database_url = _replace_database_name(database_url, evaluation_database_name)
         return cls(
             database_url=database_url,
             test_database_url=test_database_url,
             allowed_repositories=allowed,
             incremental_overlap_seconds=overlap,
+            evaluation_database_url=evaluation_database_url,
         )
 
     def repository_is_allowed(self, slug: str) -> bool:
@@ -149,3 +159,16 @@ def _build_database_url(
     quoted_password = quote(password, safe="")
     quoted_database = quote(database, safe="")
     return f"postgresql+pg8000://{quoted_user}:{quoted_password}@{host}:{port}/{quoted_database}"
+
+
+def _replace_database_name(url: str, database: str) -> str:
+    parts = urlsplit(url)
+    return urlunsplit(
+        (
+            parts.scheme,
+            parts.netloc,
+            f"/{quote(database, safe='')}",
+            parts.query,
+            parts.fragment,
+        )
+    )

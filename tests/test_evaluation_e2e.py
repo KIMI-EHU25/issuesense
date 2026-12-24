@@ -835,6 +835,10 @@ def test_real_evaluation_pipeline_on_two_invented_repositories(
         "org/alpha": 4,
         "org/beta": 4,
     }
+    assert (
+        run_evaluation(clean_db, dataset, tmp_path / "parallel", settings=settings, workers=2)
+        == result
+    )
 
 
 def test_replay_statistics_at_each_invented_query_time(clean_db: Engine) -> None:
