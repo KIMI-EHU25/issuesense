@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import threading
+from collections.abc import Sequence
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import cast
@@ -11,6 +13,8 @@ import pytest
 from sqlalchemy import event, insert, update
 from sqlalchemy.engine import Engine
 
+import issuesense.embeddings.index as index_module
+import issuesense.embeddings.registry as registry_module
 from issuesense.contracts import (
     IndexStatus,
     RetrieverName,
@@ -22,6 +26,7 @@ from issuesense.embeddings.index import (
     dense_index_config,
     index_directory,
 )
+from issuesense.embeddings.product import build_product_dense, product_index_root
 from issuesense.embeddings.registry import DENSE_SETTINGS
 from issuesense.embeddings.runtime import ModelRuntime, resolve_device
 from issuesense.embeddings.texts import document_text, text_digest
@@ -33,7 +38,10 @@ from issuesense.retrieval import dense as dense_module
 from issuesense.retrieval.dense import DenseRetriever
 from issuesense.services import DefaultSearchService
 from tests.contract_fakes import FIXTURE_REPOSITORY, FakeRetriever, fixture_summaries
+from tests.factories import T4
+from tests.stub_source import StubSource
 from tests.test_api_support import UnavailableRetriever
+from tests.test_ingest import _issues, _service
 from tests.test_services_search import MemoryRepository
 
 REPO = "org/repo"
@@ -215,6 +223,90 @@ def test_dense_ready_state_ignores_last_seen_but_not_title_change(
     assert retriever.readiness(REPO).status is IndexStatus.INCOMPATIBLE
     with pytest.raises(RetrieverUnavailableError):
         retriever.search(REPO, "alpha", limit=3)
+
+
+def _unit_embed(texts: Sequence[str]) -> np.ndarray:
+    rows = []
+    for _text in texts:
+        value = np.zeros(SETTING.model_spec.dimensions, dtype=np.float32)
+        value[0] = 1.0
+        rows.append(value)
+    return np.stack(rows)
+
+
+def test_two_scans_without_content_change_keep_ready_and_title_change_invalidates(
+    clean_db: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    source = StubSource(_issues(2))
+    first = _service(clean_db, source, page_size=1).ingest("owner/repo", full=True)
+    assert first.status == "completed"
+    root = tmp_path / "product"
+    build_product_dense(clean_db, "owner/repo", SETTING, _unit_embed, index_root=root, batch_size=2)
+    retriever = DenseRetriever(
+        clean_db,
+        SETTING,
+        index_root=product_index_root("owner/repo", root),
+        models_dir=root,
+        device="cpu",
+    )
+    monkeypatch.setattr(dense_module, "verify_model_files", lambda *args, **kwargs: ())
+    started = threading.Event()
+    release = threading.Event()
+    captured: dict[str, object] = {}
+    _started_loader(monkeypatch, started, release, captured)
+    release.set()
+    assert retriever.wait_until_ready("owner/repo", timeout=5).status is IndexStatus.READY
+
+    old_full = fingerprint_repository(clean_db, "owner/repo").fingerprint
+    old_content = content_fingerprint_repository(clean_db, "owner/repo").fingerprint
+    second = _service(clean_db, source, page_size=1, now=T4 + timedelta(hours=1)).ingest(
+        "owner/repo", full=True
+    )
+    assert second.status == "completed"
+    assert second.inserted == 0 and second.updated == 0
+    assert fingerprint_repository(clean_db, "owner/repo").fingerprint != old_full
+    assert content_fingerprint_repository(clean_db, "owner/repo").fingerprint == old_content
+    assert retriever.readiness("owner/repo").status is IndexStatus.READY
+
+    source.issues[0] = replace(
+        source.issues[0], title="Example renamed title", updated_at=T4 + timedelta(hours=2)
+    )
+    third = _service(clean_db, source, page_size=1, now=T4 + timedelta(hours=2)).ingest(
+        "owner/repo", full=True
+    )
+    assert third.status == "completed"
+    assert content_fingerprint_repository(clean_db, "owner/repo").fingerprint != old_content
+    assert retriever.readiness("owner/repo").status is IndexStatus.INCOMPATIBLE
+    with pytest.raises(RetrieverUnavailableError):
+        retriever.search("owner/repo", "Example", limit=3)
+
+
+def test_wrong_model_revision_budget_or_cleaning_version_is_refused(
+    clean_db: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, _ = _seed(clean_db, tmp_path, monkeypatch)
+
+    wrong_revision = replace(SETTING.model_spec, revision="f" * 40)
+    with monkeypatch.context() as context:
+        context.setitem(registry_module.MODEL_SPECS, SETTING.model, wrong_revision)
+        changed = _retriever(clean_db, root)
+        assert changed.readiness(REPO).status is IndexStatus.MISSING
+        with pytest.raises(RetrieverUnavailableError):
+            changed.search(REPO, "alpha", limit=3)
+
+    wrong_budget = replace(SETTING, budget=SETTING.budget + 1)
+    changed = _retriever(clean_db, root)
+    changed.setting = wrong_budget
+    assert changed.readiness(REPO).status is IndexStatus.MISSING
+    with pytest.raises(RetrieverUnavailableError):
+        changed.search(REPO, "alpha", limit=3)
+
+    with monkeypatch.context() as context:
+        context.setattr(index_module, "CLEANING_VERSION", "different-clean-version")
+        changed = _retriever(clean_db, root)
+        assert changed.readiness(REPO).status is IndexStatus.MISSING
+        with pytest.raises(RetrieverUnavailableError):
+            changed.search(REPO, "alpha", limit=3)
 
 
 def test_dense_readiness_notices_changed_index_without_restart(
