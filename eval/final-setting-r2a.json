@@ -1,0 +1,13 @@
+{
+  "config_hash": "7542987da135b09a6f881a87fa27ec97bf8cb032ce77596e49dda1eaad735caa",
+  "setting": {
+    "b": 0.75,
+    "index_mode": "title_body",
+    "k1": 1.6,
+    "method": "lucene",
+    "schema": "r2a-bm25-v1",
+    "title_weight": 4,
+    "tokenizer": "B"
+  },
+  "setting_index": 60
+}

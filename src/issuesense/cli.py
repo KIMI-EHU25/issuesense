@@ -15,7 +15,14 @@ from issuesense.config import load_settings
 from issuesense.db import make_engine
 from issuesense.errors import IssueSenseError
 from issuesense.evaluation.dataset import load_dataset
+from issuesense.evaluation.final_setting import load_final_setting
 from issuesense.evaluation.runner import run_evaluation
+from issuesense.evaluation.search import (
+    build_search_index,
+    format_search_hits,
+    index_directory,
+    search_repository,
+)
 from issuesense.github.client import GraphQLClient, resolve_github_token
 from issuesense.github.source import GitHubSource
 from issuesense.ingest import IngestResult, IngestService
@@ -54,6 +61,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="ignored directory for deterministic evaluation artifacts",
     )
 
+    index_command = subparsers.add_parser("index", help="build the local bm25s index")
+    index_command.add_argument("repository", help="stored GitHub owner/name")
+
+    search_command = subparsers.add_parser("search", help="search the local bm25s index")
+    search_command.add_argument("repository", help="stored GitHub owner/name")
+    search_command.add_argument(
+        "query",
+        nargs="?",
+        help="query text; omit it and pipe the query on standard input for private text",
+    )
+    search_command.add_argument("--limit", type=int, default=10)
+
     subparsers.add_parser("status", help="show local ingestion status")
     return parser
 
@@ -72,6 +91,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_verify(args.repository)
         if args.command == "evaluate":
             return _run_evaluate(args.dataset, args.output_dir)
+        if args.command == "index":
+            return _run_index(args.repository)
+        if args.command == "search":
+            query = args.query if args.query is not None else sys.stdin.read()
+            return _run_search(args.repository, query, limit=args.limit)
         if args.command == "status":
             return _run_status()
     except KeyboardInterrupt:
@@ -165,6 +189,38 @@ def _run_evaluate(dataset_path: str, output_dir: str) -> int:
         f"settings={len(result['settings'])} chosen_on={chosen} "
         f"final_setting={selection['final_setting_index']} output={output_dir}"
     )
+    return 0
+
+
+def _run_index(repository: str) -> int:
+    settings = load_settings()
+    if not settings.repository_is_allowed(repository):
+        raise IssueSenseError("Repository is not in the configured allow-list")
+    setting_index, setting = load_final_setting()
+    engine = make_engine(settings.database_url)
+    try:
+        manifest = build_search_index(engine, repository, setting)
+    finally:
+        engine.dispose()
+    print(
+        f"indexed {repository} issues={manifest['issue_count']} "
+        f"setting={setting_index} config_hash={setting.config_hash} "
+        f"directory={index_directory(repository)}"
+    )
+    return 0
+
+
+def _run_search(repository: str, query: str, *, limit: int) -> int:
+    settings = load_settings()
+    engine = make_engine(settings.database_url)
+    try:
+        _, setting = load_final_setting()
+        hits = search_repository(engine, repository, query, setting, limit=limit)
+    finally:
+        engine.dispose()
+    output = format_search_hits(hits)
+    if output:
+        print(output)
     return 0
 
 
