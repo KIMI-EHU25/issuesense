@@ -88,15 +88,26 @@ uv run python eval/r6_evaluate.py --dataset runs/r6/dataset.json --index-root ru
 uv run python eval/r6_decide.py runs/r6/results.json --dataset runs/r6/dataset.json --protocol-freeze eval/r6-protocol-freeze.json --dataset-freeze eval/r6-dataset-freeze.json
 ```
 
-### 8. CPU speed, after the decision, in its own file
+### 8. CPU speed on Linux without a GPU, after the decision, own file
+
+Run on a CPU-only Linux container (the same `python:3.12.13-slim` / Colima
+pattern used by `eval/r2c_linux_*.py`), from the same worktree and with the
+run's database env plus the container DB host. `r6_speed.py` builds its own
+`runs/r6/bm25` keyword index, and creates only `embedding_index` rows
+(dense 1 and dense 3, status ready, using the already finished
+`runs/r6/dense` vectors) for the product retriever; it snapshots the dataset
+fingerprints before and after, refuses if they differ, and records
+`fingerprint_unchanged_after_speed_rows=true`. Issue/version/link tables and
+the frozen dataset bytes are not edited. It prints times only and writes
+`runs/r6/speed.json`; `results.json` is read but never rewritten.
 
 ```
-uv run python eval/r6_speed.py --dataset runs/r6/dataset.json --results runs/r6/results.json --index-root runs/r6/dense --bm25-index-root runs/r6/bm25 --protocol-freeze eval/r6-protocol-freeze.json --dataset-freeze eval/r6-dataset-freeze.json --output runs/r6/speed.json
+MODELS_DIR=$(uv run python -c "from issuesense.embeddings.registry import get_models_dir; print(get_models_dir())"); docker run --rm --network host --add-host host.docker.internal:host-gateway -v "$PWD":/work -v "$MODELS_DIR":/models:ro -w /work -e ISSUESENSE_DB_HOST=host.docker.internal -e ISSUESENSE_DB_NAME=issuesense_r6 -e ISSUESENSE_EVAL_DB_NAME=issuesense_r6 -e ISSUESENSE_ALLOWED_REPOSITORIES=microsoft/playwright,vitejs/vite,pydantic/pydantic -e ISSUESENSE_MODELS_DIR=/models -e ISSUESENSE_DENSE_DEVICE=cpu python:3.12.13-slim bash -lc 'python -m pip install --quiet uv && uv sync --frozen --extra dense >/tmp/r6-speed-sync.log && uv run python eval/r6_speed.py --dataset runs/r6/dataset.json --results runs/r6/results.json --index-root runs/r6/dense --bm25-index-root runs/r6/bm25 --protocol-freeze eval/r6-protocol-freeze.json --dataset-freeze eval/r6-dataset-freeze.json --output runs/r6/speed.json'
 ```
 
-The speed step builds its own `runs/r6/bm25` search index from the same R6
-database when it is missing/mismatched. This reads `results.json` and writes only
-`runs/r6/speed.json`; `results.json` is not changed afterwards.
+The same command is used in the rehearsal (point 8) with the ruff test
+database and `runs/r6-literal/dense`; the report records whether the runtime
+identified itself as Linux and CPU. `results.json` is unchanged afterwards.
 
 ### 9. Report
 

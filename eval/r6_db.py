@@ -68,6 +68,8 @@ def _command(argv: Sequence[str] | None = None) -> int:
     name = require_r6_database(settings=settings)
     if name not in {R6_DATABASE, R6_REHEARSAL_DATABASE}:
         raise R6DatabaseError("init/drop is only for the dedicated R6 databases, not dev")
+    if args.action == "drop" and name == R6_DATABASE:
+        raise R6DatabaseError("issuesense_r6 is the final database and must never be dropped")
     admin = make_url(settings.database_url).set(database="postgres")
     engine = create_engine(admin, isolation_level="AUTOCOMMIT")
     try:

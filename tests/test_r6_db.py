@@ -65,3 +65,15 @@ def test_rehearsal_database_is_limited_to_its_accepted_names() -> None:
     )
     with pytest.raises(r6_db.R6DatabaseError):
         r6_db.require_r6_database(settings=_settings("some_other_database", ("astral-sh/ruff",)))
+
+
+def test_drop_never_drops_the_final_issuesense_r6_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    import issuesense.config
+
+    monkeypatch.setattr(
+        issuesense.config,
+        "load_settings",
+        lambda: _settings("issuesense_r6", tuple(FINAL_REPOSITORIES)),
+    )
+    with pytest.raises(r6_db.R6DatabaseError, match="must never be dropped"):
+        r6_db._command(["drop", "--yes"])

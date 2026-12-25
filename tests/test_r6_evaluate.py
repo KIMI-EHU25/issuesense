@@ -18,6 +18,15 @@ from issuesense.evaluation.metrics import QueryOutcome  # noqa: E402
 DEV = ROOT / "eval" / "datasets" / "dev-v1.json"
 
 
+@pytest.fixture(autouse=True)
+def _no_local_env_database_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The unit tests must not depend on the local .env database names."""
+
+    monkeypatch.setattr(
+        r6_evaluate, "require_r6_database", lambda *args, **kwargs: "issuesense_eval"
+    )
+
+
 def _out(
     repository: str,
     number: int,

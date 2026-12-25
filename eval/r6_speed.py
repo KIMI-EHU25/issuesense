@@ -155,6 +155,60 @@ def main(argv: list[str] | None = None) -> int:
         bm25_load[repo] = time.perf_counter() - t
         node_ids[repo] = _node_ids(engine, repo)
     adapters = {repo: _BM25Adapter(bm25_loaded[repo], node_ids[repo]) for repo in repositories}
+    from datetime import UTC, datetime
+
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from issuesense.embeddings.index import dense_index_config, index_key_for_config
+    from issuesense.embeddings.product import current_snapshot_texts
+    from issuesense.evaluation.fingerprint import fingerprint_repository
+    from issuesense.evaluation.search import content_fingerprint_repository
+    from issuesense.models import EmbeddingIndex, Repository
+
+    before = {repo: fingerprint_repository(engine, repo).fingerprint for repo in repositories}
+    for repo in repositories:
+        owner, _, name = repo.partition("/")
+        with Session(engine) as session:
+            repository_row = session.scalar(
+                select(Repository).where(Repository.owner == owner, Repository.name == name)
+            )
+            if repository_row is None:
+                raise ValueError(f"repository not stored: {repo}")
+            for setting_index in (final_dense, hybrid_dense):
+                setting = DENSE_SETTINGS[setting_index]
+                config = dense_index_config(setting, setting.model_spec)
+                key = index_key_for_config(config)
+                row = session.scalar(
+                    select(EmbeddingIndex).where(
+                        EmbeddingIndex.repository_id == repository_row.id,
+                        EmbeddingIndex.index_key == key,
+                    )
+                )
+                values = {
+                    "config": dict(config),
+                    "dimensions": int(config["dimensions"]),
+                    "content_fingerprint": content_fingerprint_repository(engine, repo).fingerprint,
+                    "issue_count": len(current_snapshot_texts(engine, repo)),
+                }
+                if row is None:
+                    row = EmbeddingIndex(
+                        repository_id=int(repository_row.id),
+                        index_key=key,
+                        status="ready",
+                        completed_at=datetime.now(UTC),
+                        **values,
+                    )
+                    session.add(row)
+                else:
+                    for field, value in values.items():
+                        setattr(row, field, value)
+                    row.status = "ready"
+                session.flush()
+            session.commit()
+    after = {repo: fingerprint_repository(engine, repo).fingerprint for repo in repositories}
+    if before != after:
+        raise RuntimeError("speed row preparation changed a dataset fingerprint")
     cache: dict[int, DenseRetriever] = {}
     dense_load: dict[int, dict[str, float]] = {}
     for index in sorted({final_dense, hybrid_dense}):
@@ -227,6 +281,9 @@ def main(argv: list[str] | None = None) -> int:
     ):
         raise ValueError("speed query count differs from results title query count")
     output = {
+        "fingerprint_unchanged_after_speed_rows": before == after,
+        "fingerprints_before": before,
+        "fingerprints_after": after,
         "device": "cpu",
         "cpu_description": {
             "platform": platform.platform(),
