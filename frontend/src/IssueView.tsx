@@ -7,6 +7,7 @@ import EvidenceView from "./EvidenceView";
 import IssueBody from "./IssueBody";
 import { toUiError, type UiError } from "./errors";
 import { formatDate, issueStateLabel } from "./format";
+import InlineText from "./InlineText";
 import { GitHubAnchor, isGitHubUrl } from "./urls";
 
 type LoadState =
@@ -63,7 +64,9 @@ function ReadyIssue({
         {summary.ref.repository} #{summary.ref.number}
       </p>
       <h2 id="issue-view-title" className="issue-view-title">
-        <GitHubAnchor url={summary.url}>{summary.title}</GitHubAnchor>
+        <GitHubAnchor url={summary.url}>
+          <InlineText text={summary.title} />
+        </GitHubAnchor>
       </h2>
       <p className="issue-meta">
         <span className={`state-label state-${summary.state.toLowerCase()}`}>

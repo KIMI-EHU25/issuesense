@@ -29,17 +29,15 @@ export function firstWords(text: string, limit = 120): string {
 }
 
 function commentSource(comment: CommentEvidence): string {
+  return commentAuthorPhrase(comment);
+}
+
+export function commentAuthorPhrase(comment: CommentEvidence): string {
   if (PROJECT_TEAM_ROLES.has(comment.author_role)) {
-    return "a project member";
+    return "the project team";
   }
   if (comment.is_issue_author) {
     return "the issue author";
-  }
-  if (comment.author_role === "bot") {
-    return "a bot";
-  }
-  if (comment.author_role === "contributor") {
-    return "a contributor";
   }
   return "a GitHub user";
 }
@@ -54,6 +52,64 @@ function findComment(
     }
   }
   return null;
+}
+
+export interface LatestComment {
+  readonly comment: CommentEvidence;
+  readonly sourceUrl: string;
+}
+
+function isNewerComment(candidate: CommentEvidence, current: CommentEvidence): boolean {
+  const candidateTime = Date.parse(candidate.created_at);
+  const currentTime = Date.parse(current.created_at);
+  if (candidateTime !== currentTime) {
+    return candidateTime > currentTime;
+  }
+  return candidate.node_id < current.node_id;
+}
+
+/** The newest comment of any kind or role; a date tie is broken by node ID. */
+export function latestComment(evidence: IssueEvidence): LatestComment | null {
+  let best: LatestComment | null = null;
+  for (const item of evidence.items ?? []) {
+    if (!item.comment) {
+      continue;
+    }
+    if (best === null || isNewerComment(item.comment, best.comment)) {
+      best = { comment: item.comment, sourceUrl: item.source_url };
+    }
+  }
+  return best;
+}
+
+const COMMENT_PREVIEW_LIMIT = 120;
+
+/** Beginning of a comment excerpt for the result line; ellipsis means it was cut. */
+export function commentPreviewText(comment: CommentEvidence): string {
+  const normalized = comment.excerpt.replace(/\s+/g, " ").trim();
+  const shortened = normalized.length > COMMENT_PREVIEW_LIMIT;
+  const shown = shortened
+    ? normalized.slice(0, COMMENT_PREVIEW_LIMIT).trimEnd()
+    : normalized;
+  if (!shortened && !comment.excerpt_truncated) {
+    return shown;
+  }
+  return shown.endsWith("...") ? shown : `${shown}...`;
+}
+
+/** True only when the one-line evidence is just a state, never a PR or duplicate. */
+export function isStateOnlyEvidence(evidence: IssueEvidence): boolean {
+  const labels = new Set<string>(evidence.labels ?? []);
+  for (const label of BEST_EVIDENCE_ORDER) {
+    if (labels.has(label)) {
+      return false;
+    }
+  }
+  return (
+    labels.has("reopened") ||
+    labels.has("closed_without_verified_fix") ||
+    labels.has("open_without_evidence")
+  );
 }
 
 function findPullRequest(
@@ -84,9 +140,11 @@ function lineForLabel(
   switch (label) {
     case "closed_by_merged_pr": {
       const pullRequest = findPullRequest(items, "closing", "MERGED");
-      return pullRequest
-        ? `PR ${pullRequest.repository} #${pullRequest.number}, merged`
-        : null;
+      if (!pullRequest) {
+        return null;
+      }
+      const repository = pullRequest.same_repository ? "" : `${pullRequest.repository} `;
+      return `Closed by PR ${repository}#${pullRequest.number} (merged)`;
     }
     case "fix_reported_by_team": {
       const comment = findComment(items, "fix_reference");
@@ -130,9 +188,11 @@ function lineForLabel(
     }
     case "related_merged_pr": {
       const pullRequest = findPullRequest(items, null, "MERGED");
-      return pullRequest
-        ? `Related PR ${pullRequest.repository} #${pullRequest.number}, merged`
-        : null;
+      if (!pullRequest) {
+        return null;
+      }
+      const repository = pullRequest.same_repository ? "" : `${pullRequest.repository} `;
+      return `Related PR ${repository}#${pullRequest.number} (merged)`;
     }
     default:
       return null;

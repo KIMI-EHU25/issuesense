@@ -87,16 +87,20 @@ describe("evidence items", () => {
     expect(screen.getAllByText("Showing 1 of 2 changed files; the list was cut.")).toHaveLength(3);
   });
 
-  it("shows comment kind, role wording, excerpt and source link", () => {
+  it("shows one comment byline, excerpt and source link", () => {
     renderEvidence({
       ...evidenceOne,
       items: [commentItem],
       items_total: 1,
     });
 
-    expect(screen.getByText("Kind: Workaround")).toBeInTheDocument();
-    expect(screen.getByText("Role: member, as listed by GitHub")).toBeInTheDocument();
-    expect(screen.getByText("Comment author: Project team")).toBeInTheDocument();
+    const byline = screen.getByText(/^Comment · GitHub role: member ·/);
+    expect(byline).toBeInTheDocument();
+    expect(byline).toHaveTextContent("2025-06-01");
+    expect(screen.queryByText(/Kind:/)).toBeNull();
+    expect(screen.queryByText(/^Role:/)).toBeNull();
+    expect(screen.queryByText(/Comment author:/)).toBeNull();
+    expect(screen.queryByText(/project team/i)).toBeNull();
     expect(
       screen.getByText("Set WIDGET_CACHE=always before starting the widget service."),
     ).toBeInTheDocument();
@@ -106,7 +110,7 @@ describe("evidence items", () => {
     );
   });
 
-  it("shows the 'other' GitHub role as User", () => {
+  it("shows the 'other' role as a GitHub user in the same one byline", () => {
     const baseComment = commentItem.comment;
     expect(baseComment).not.toBeUndefined();
     const otherItem: EvidenceItem = {
@@ -115,9 +119,11 @@ describe("evidence items", () => {
     };
     renderEvidence({ ...evidenceOne, items: [otherItem], items_total: 1 });
 
-    expect(screen.getByText("Role: User, as listed by GitHub")).toBeInTheDocument();
-    expect(screen.getByText("Comment author: GitHub user")).toBeInTheDocument();
-    expect(screen.queryByText("Role: other, as listed by GitHub")).toBeNull();
+    expect(
+      screen.getByText(/^Comment · GitHub role: other ·/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Role:/)).toBeNull();
+    expect(screen.queryByText(/project team/i)).toBeNull();
   });
 
   it("shows the first five changed files and opens the full list from 'and N more files'", () => {
