@@ -94,9 +94,9 @@ describe("evidence items", () => {
       items_total: 1,
     });
 
-    expect(
-      screen.getByText(/^Comment from the project team \(member\) ·/),
-    ).toBeInTheDocument();
+    const byline = screen.getByText(/^Comment from the project team \(member\) ·/);
+    expect(byline).toBeInTheDocument();
+    expect(byline).toHaveTextContent("2025-06-01");
     expect(screen.queryByText(/Kind:/)).toBeNull();
     expect(screen.queryByText(/Role:/)).toBeNull();
     expect(screen.queryByText(/Comment author:/)).toBeNull();
