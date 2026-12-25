@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -85,3 +86,14 @@ def test_preparing_checks_the_freeze_records_first(
     with pytest.raises(PermissionError, match="freeze check reached"):
         r6_speed.main(arguments)
     assert not (tmp_path / "identity.json").exists()
+
+
+@pytest.mark.parametrize(("system", "reported"), [("linux", 2_000_000), ("darwin", 2_048_000_000)])
+def test_peak_memory_knows_the_unit_of_the_system(
+    monkeypatch: pytest.MonkeyPatch, system: str, reported: int
+) -> None:
+    monkeypatch.setattr(r6_speed.sys, "platform", system)
+    monkeypatch.setattr(
+        r6_speed.resource, "getrusage", lambda who: SimpleNamespace(ru_maxrss=reported)
+    )
+    assert r6_speed._peak_rss_gb() == 2.05

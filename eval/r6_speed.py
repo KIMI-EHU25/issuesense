@@ -17,6 +17,7 @@ import hashlib
 import json
 import platform
 import resource
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -103,6 +104,13 @@ def _node_ids(engine: Any, repository: str) -> dict[int, str]:
                 .where(Repository.owner == owner, Repository.name == name)
             )
         }
+
+
+def _peak_rss_gb() -> float:
+    """Peak memory of this process; Linux counts in KiB, macOS in bytes."""
+
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return round(peak * (1 if sys.platform == "darwin" else 1024) / 1e9, 2)
 
 
 def _identity(args: argparse.Namespace) -> dict[str, str | None]:
@@ -347,9 +355,7 @@ def main(argv: list[str] | None = None) -> int:
             "dense_index_and_runtime": {str(key): value for key, value in dense_load.items()},
         },
         "memory": {
-            "process_peak_rss_gb": round(
-                resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e9, 2
-            ),
+            "process_peak_rss_gb": _peak_rss_gb(),
             "mps_driver_gb": mps_memory,
         },
         "total_script_seconds": time.perf_counter() - started,
