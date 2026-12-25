@@ -155,9 +155,10 @@ first five in **12** cases for Semantic Search and **14** for Keyword Search.
   the allow-list and imported; their search quality has not been evaluated.
 - Evidence is stored only for issues already imported. Both `astral-sh/uv` and
   `astral-sh/ruff` have an audited evidence set. The audit is a sample: two AI
-  agents judged every claim separately against GitHub, and no person judged them.
-  See [docs/evidence.md](docs/evidence.md) for the sample and its limits; it is
-  not a precision for all labels.
+  agents judged 220 claims separately against GitHub. The project owner then
+  checked ten of them; this is a spot check, not an independent review. See
+  [docs/evidence.md](docs/evidence.md) for the sample and its limits; it is not
+  a precision for all labels.
 - Search uses the stored current title/body snapshot. It is not a live GitHub
   search. Re-import issues, rebuild the indexes and refresh evidence to see
   later changes.

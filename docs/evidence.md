@@ -185,7 +185,7 @@ starts with `https://github.com/`. No score or confidence number is exposed.
 Date: 2026-12-25, rules version 1.2. The sample was drawn from issues that no
 earlier audit had used, and the code, the questions and the limits were fixed
 before the first claim was judged. Two AI agents judged every claim separately
-against GitHub, without seeing each other's answers; no person judged them. The
+against GitHub, without seeing each other's answers. The
 table counts a claim as correct only if both agents did.
 
 | Label | uv | 95% interval | ruff | 95% interval |
@@ -194,6 +194,11 @@ table counts a claim as correct only if both agents did.
 | `related_merged_pr` | 30 of 30 | 0.89 to 1.00 | 24 of 25 | 0.80 to 0.99 |
 | `duplicate` | 30 of 30 | 0.89 to 1.00 | 25 of 25 | 0.87 to 1.00 |
 | `reopened` | 30 of 30 | 0.89 to 1.00 | 25 of 25 | 0.87 to 1.00 |
+
+Afterwards one person, the project owner, checked ten of the 220 claims against
+GitHub without seeing the answers of the AI agents. The ten were drawn at random
+within the four labels. All ten were judged correct (95% interval 0.72 to 1.00).
+This is a small spot check, not an independent annotation of the sample.
 
 In the sample 219 of 220 claims are correct. Separately, the two judges gave the
 same answer for 219 of 220 claims. The two numbers are equal by chance and mean
