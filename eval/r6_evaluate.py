@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 from r6_dataset import exclusion_summary, load_frozen_dataset
+from r6_decide import decide_from_results
 from r6_guard import guard_repositories, protocol_sha256
 
 from issuesense.config import load_settings
@@ -28,8 +29,8 @@ from issuesense.embeddings.registry import DENSE_SETTINGS
 from issuesense.embeddings.texts import creation_query_text, document_text_at
 from issuesense.evaluation.bm25 import all_settings
 from issuesense.evaluation.corpus import RepositoryCorpus, load_corpus
-from issuesense.evaluation.dataset import EvaluationDataset
-from issuesense.evaluation.metrics import QueryOutcome, aggregate_metrics
+from issuesense.evaluation.dataset import EvaluationDataset, ensure_dataset_fingerprints
+from issuesense.evaluation.metrics import QueryOutcome, aggregate_metrics, hit
 from issuesense.evaluation.r2b import (
     bm25_top_lists,
     dense_outcomes,
@@ -491,6 +492,21 @@ def _long_error_report(
     return result
 
 
+def _hit_counts(
+    dense: Mapping[str, tuple[QueryOutcome, ...]],
+    bm25: Mapping[str, tuple[QueryOutcome, ...]],
+) -> dict[str, Any]:
+    repositories = sorted(dense)
+    dense_hits = {repo: sum(hit(outcome, 5) for outcome in dense[repo]) for repo in repositories}
+    bm25_hits = {repo: sum(hit(outcome, 5) for outcome in bm25[repo]) for repo in repositories}
+    queries = {repo: len(dense[repo]) for repo in repositories}
+    return {
+        "dense": {"per_repository": dense_hits, "pooled": sum(dense_hits.values())},
+        "bm25": {"per_repository": bm25_hits, "pooled": sum(bm25_hits.values())},
+        "queries": {"per_repository": queries, "pooled": sum(queries.values())},
+    }
+
+
 def build_results(
     dataset: EvaluationDataset, index_root: Path
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -498,6 +514,7 @@ def build_results(
 
     settings = load_settings()
     engine = make_engine(settings.evaluation_database_url)
+    ensure_dataset_fingerprints(engine, dataset)
     corpora = {repo: load_corpus(engine, repo) for repo in sorted(dataset.repositories)}
     engine.dispose()
     systems, config = _load_outcomes(dataset, corpora, index_root)
@@ -521,25 +538,31 @@ def build_results(
                     metric,
                 )
 
-    primary = panels["replay"]["title"]["hit_at_5"]
-    secondary = panels["replay"]["title_body"]["hit_at_5"]
+    primary_panel = panels["replay"]["title"]["hit_at_5"]
+    secondary_panel = panels["replay"]["title_body"]["hit_at_5"]
     primary = {
         "name": "dense_1_minus_bm25_60",
         "metric": "hit_at_5",
         "mode": "replay",
         "form": "title",
-        "difference": primary["difference"],
-        "a": primary["a"],
-        "b": primary["b"],
+        "difference": primary_panel["difference"],
+        "a": primary_panel["a"],
+        "b": primary_panel["b"],
+        "hit_counts": _hit_counts(
+            systems["dense_1"]["replay"]["title"], systems["bm25_60"]["replay"]["title"]
+        ),
     }
     secondary = {
         "name": "dense_1_minus_bm25_60",
         "metric": "hit_at_5",
         "mode": "replay",
         "form": "title_body",
-        "difference": secondary["difference"],
-        "a": secondary["a"],
-        "b": secondary["b"],
+        "difference": secondary_panel["difference"],
+        "a": secondary_panel["a"],
+        "b": secondary_panel["b"],
+        "hit_counts": _hit_counts(
+            systems["dense_1"]["replay"]["title_body"], systems["bm25_60"]["replay"]["title_body"]
+        ),
     }
 
     wins_losses = {
@@ -636,7 +659,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     else:
         results["speed"] = {"status": "not_measured"}
     _write_outputs(args.output_dir, results, rows)
-    print(json.dumps({"primary": results["primary"], "n_rows": len(rows)}, sort_keys=True))
+    decision = decide_from_results(results)
+    print(f"results: {args.output_dir / 'results.json'}")
+    print(f"per-query: {args.output_dir / 'per-query.jsonl'}")
+    print(decision.text)
     return 0
 
 

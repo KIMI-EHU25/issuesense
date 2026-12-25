@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -96,3 +98,50 @@ def test_stopped_evaluation_writes_no_readable_result(
     assert not (out / "results.json").exists()
     assert not (out / "per-query.jsonl").exists()
     assert capsys.readouterr().out == ""
+
+
+def test_frozen_fingerprint_mismatch_is_refused_before_ranking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = json.loads(DEV.read_text())
+    first_repo = sorted(payload["repositories"])[0]
+    payload["repositories"][first_repo]["fingerprint"] = "0" * 64
+    dataset_path = tmp_path / "dataset.json"
+    dataset_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    dataset_path.with_name(dataset_path.name + ".sha256").write_text(
+        hashlib.sha256(dataset_path.read_bytes()).hexdigest() + "  dataset.json\n"
+    )
+    called = False
+
+    def should_not_rank(*args: object, **kwargs: object) -> None:
+        nonlocal called
+        called = True
+        raise AssertionError("ranking must not start")
+
+    monkeypatch.setattr(r6_evaluate, "_load_outcomes", should_not_rank)
+    with pytest.raises(Exception, match="fingerprint"):
+        r6_evaluate.main(["--dataset", str(dataset_path), "--output-dir", str(tmp_path / "out")])
+    assert called is False
+    assert not (tmp_path / "out" / "results.json").exists()
+
+
+def test_successful_output_prints_paths_and_decider_check_not_raw_primary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dataset_path = tmp_path / "dataset.json"
+    r6_dataset.write_frozen_dataset(r6_dataset.load_dataset(DEV), dataset_path)
+    tiny_results: dict[str, object] = {
+        "primary": {},
+        "repositories": ["astral-sh/uv", "astral-sh/ruff"],
+    }
+    monkeypatch.setattr(r6_evaluate, "build_results", lambda dataset, root: (tiny_results, []))
+    assert (
+        r6_evaluate.main(["--dataset", str(dataset_path), "--output-dir", str(tmp_path / "out")])
+        == 0
+    )
+    text = capsys.readouterr().out
+    assert str(tmp_path / "out" / "results.json") in text
+    assert str(tmp_path / "out" / "per-query.jsonl") in text
+    assert "NO DECISION" in text
+    assert '"primary"' not in text
+    assert '"point"' not in text
