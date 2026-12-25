@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Sequence
 import urllib.error
 from dataclasses import dataclass
 from email.message import Message
@@ -136,8 +137,8 @@ def test_final_reference_access_requires_and_accepts_valid_protocol_freeze(
     seen: list[list[tuple[str, str]]] = []
     monkeypatch.setattr(r6_reference_check, "require_r6_database", lambda *a, **k: "issuesense_r6")
 
-    def record_run(candidates: object, output: object, **kwargs: object) -> int:
-        seen.append(list(candidates))  # type: ignore[arg-type]
+    def record_run(candidates: Sequence[tuple[str, str]], output: object, **kwargs: object) -> int:
+        seen.append(list(candidates))
         return 0
 
     monkeypatch.setattr(r6_reference_check, "run", record_run)
