@@ -7,7 +7,15 @@ import pytest
 from sqlalchemy.engine import Engine
 
 from issuesense.config import Settings
-from issuesense.contracts import IssueEvidence
+from issuesense.contracts import (
+    IndexReadiness,
+    IndexStatus,
+    IssueEvidence,
+    RankedIssue,
+    RetrievalResult,
+    RetrieverName,
+    RetrieverUnavailableError,
+)
 from tests.contract_fakes import FIXTURE_REPOSITORY, fixture_response
 from tests.test_api_support import (
     ListedRetriever,
@@ -16,6 +24,43 @@ from tests.test_api_support import (
     seed_fixture_issues,
     seed_issues,
 )
+
+
+class RecordingRetriever:
+    """A stub retriever that records the exact arguments passed by the API."""
+
+    def __init__(
+        self,
+        name: RetrieverName,
+        *,
+        status: IndexStatus = IndexStatus.READY,
+        items: Sequence[RankedIssue] = (),
+    ) -> None:
+        self._name = name
+        self._status = status
+        self._items = tuple(items)
+        self.calls: list[tuple[str, str, int]] = []
+
+    @property
+    def name(self) -> RetrieverName:
+        return self._name
+
+    def readiness(self, repository: str) -> IndexReadiness:
+        return IndexReadiness(
+            repository=repository,
+            retriever=self._name,
+            status=self._status,
+            index_id=f"{self._name.value}-index" if self._status is IndexStatus.READY else None,
+        )
+
+    def search(self, repository: str, query: str, *, limit: int) -> RetrievalResult:
+        self.calls.append((repository, query, limit))
+        if self._status is not IndexStatus.READY:
+            raise RetrieverUnavailableError(self.readiness(repository))
+        return RetrievalResult(
+            index_id=f"{self._name.value}-index",
+            items=self._items[:limit],
+        )
 
 
 def test_repositories_endpoint_lists_stored_repositories(
@@ -359,3 +404,137 @@ def test_large_result_set_uses_constant_queries(clean_db: Engine, test_settings:
             counts.append(counter.count)
     # One repository lookup and one issue batch query, for either result count.
     assert counts == [2, 2]
+
+
+def test_search_passes_the_chosen_repository_and_query_to_the_retriever(
+    clean_db: Engine, test_settings: Settings
+) -> None:
+    seed_issues(clean_db, count=1)
+    seed_issues(clean_db, slug="example/gadgets", count=1)
+    retriever = RecordingRetriever(RetrieverName.BM25)
+    with fixture_client(
+        clean_db,
+        test_settings,
+        retriever=retriever,
+        allowed_repositories=(FIXTURE_REPOSITORY, "example/gadgets"),
+    ) as client:
+        response = client.post(
+            "/api/v1/search",
+            json={"repository": "example/gadgets", "query": "Widget Cache --Keep Case"},
+        )
+    assert response.status_code == 200
+    assert response.json()["repository"] == "example/gadgets"
+    assert retriever.calls == [("example/gadgets", "Widget Cache --Keep Case", 10)]
+
+
+def test_api_uses_the_chosen_named_method(clean_db: Engine, test_settings: Settings) -> None:
+    seed_fixture_issues(clean_db)
+    refs = [result.issue.ref for result in fixture_response().results]
+    dense = RecordingRetriever(
+        RetrieverName.DENSE,
+        items=tuple(
+            RankedIssue(issue=ref, rank=rank, retriever=RetrieverName.DENSE)
+            for rank, ref in enumerate(refs, start=1)
+        ),
+    )
+    bm25 = RecordingRetriever(RetrieverName.BM25)
+    with fixture_client(
+        clean_db,
+        test_settings,
+        retrievers={RetrieverName.DENSE: dense, RetrieverName.BM25: bm25},
+        default_retriever=RetrieverName.BM25,
+    ) as client:
+        response = client.post(
+            "/api/v1/search",
+            json={
+                "repository": FIXTURE_REPOSITORY,
+                "query": "widget",
+                "retriever": "dense",
+            },
+        )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["retriever"]["requested"] == "dense"
+    assert payload["retriever"]["used"] == "dense"
+    assert payload["results"]
+    assert dense.calls == [(FIXTURE_REPOSITORY, "widget", 10)]
+    assert bm25.calls == []
+
+
+def test_api_fallback_names_the_used_method_and_reason(
+    clean_db: Engine, test_settings: Settings
+) -> None:
+    seed_fixture_issues(clean_db)
+    dense = RecordingRetriever(RetrieverName.DENSE, status=IndexStatus.MODEL_MISSING)
+    bm25 = RecordingRetriever(RetrieverName.BM25)
+    with fixture_client(
+        clean_db,
+        test_settings,
+        retrievers={RetrieverName.DENSE: dense, RetrieverName.BM25: bm25},
+        default_retriever=RetrieverName.DENSE,
+    ) as client:
+        response = client.post(
+            "/api/v1/search",
+            json={"repository": FIXTURE_REPOSITORY, "query": "widget"},
+        )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["retriever"]["requested"] is None
+    assert payload["retriever"]["used"] == "bm25"
+    assert payload["retriever"]["fallback_reason"] == "model_missing"
+    assert dense.calls == []
+    assert bm25.calls == [(FIXTURE_REPOSITORY, "widget", 10)]
+
+
+def test_named_unavailable_method_is_an_error_and_never_uses_the_fallback(
+    clean_db: Engine, test_settings: Settings
+) -> None:
+    seed_fixture_issues(clean_db)
+    dense = RecordingRetriever(RetrieverName.DENSE, status=IndexStatus.MODEL_MISSING)
+    bm25 = RecordingRetriever(RetrieverName.BM25)
+    with fixture_client(
+        clean_db,
+        test_settings,
+        retrievers={RetrieverName.DENSE: dense, RetrieverName.BM25: bm25},
+        default_retriever=RetrieverName.DENSE,
+    ) as client:
+        response = client.post(
+            "/api/v1/search",
+            json={
+                "repository": FIXTURE_REPOSITORY,
+                "query": "widget",
+                "retriever": "dense",
+            },
+        )
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "model_missing"
+    assert "results" not in response.json()
+    assert dense.calls == []
+    assert bm25.calls == []
+
+
+def test_api_preserves_the_retriever_result_order_and_ranks(
+    clean_db: Engine, test_settings: Settings
+) -> None:
+    refs = seed_issues(clean_db, count=3)
+    retriever = RecordingRetriever(
+        RetrieverName.BM25,
+        items=(
+            RankedIssue(issue=refs[2], rank=17, retriever=RetrieverName.BM25),
+            RankedIssue(issue=refs[0], rank=4, retriever=RetrieverName.BM25),
+            RankedIssue(issue=refs[1], rank=9, retriever=RetrieverName.BM25),
+        ),
+    )
+    with fixture_client(clean_db, test_settings, retriever=retriever) as client:
+        response = client.post(
+            "/api/v1/search",
+            json={"repository": FIXTURE_REPOSITORY, "query": "widget", "limit": 3},
+        )
+    assert response.status_code == 200
+    results = response.json()["results"]
+    assert [result["rank"] for result in results] == [17, 4, 9]
+    assert [result["issue"]["ref"]["number"] for result in results] == [
+        refs[2].number,
+        refs[0].number,
+        refs[1].number,
+    ]

@@ -1022,7 +1022,7 @@ def test_latest_neutral_comments_keep_at_most_three(
     repository_id = seed_repository(evidence_db)
     issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
     seed_state(evidence_db, issue_id)
-    for index in range(5):
+    for index in range(14):
         seed_comment(
             evidence_db,
             issue_id,
@@ -1034,12 +1034,12 @@ def test_latest_neutral_comments_keep_at_most_three(
     evidence = _evidence(evidence_db, 1)
     comment_items = [item for item in evidence.items if item.comment is not None]
     assert [item.comment.node_id for item in comment_items if item.comment] == [
-        "C_4",
-        "C_3",
-        "C_2",
+        "C_13",
+        "C_12",
+        "C_11",
     ]
-    assert evidence.items_total == 3
-    assert evidence.truncated is False
+    assert evidence.items_total == 14
+    assert evidence.truncated is True
 
 
 @pytest.mark.parametrize(
@@ -1135,6 +1135,42 @@ def test_latest_neutral_comments_do_not_depend_on_classification(
 
     monkeypatch.setattr(evidence_provider, "assess_comment", other_assessment)
     assert shown(_evidence(evidence_db, 1)) == before
+
+
+def test_bot_comment_is_not_eligible_even_when_a_classifier_accepts_it(
+    evidence_db: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _disable_all_comment_kinds(monkeypatch)
+    repository_id = seed_repository(evidence_db)
+    issue_id = seed_issue(evidence_db, repository_id=repository_id, number=1)
+    seed_state(evidence_db, issue_id)
+    seed_comment(
+        evidence_db, issue_id, node_id="C_user", body="A real user comment.", created_at=T1
+    )
+    seed_comment(
+        evidence_db,
+        issue_id,
+        node_id="C_bot",
+        body="A newer bot comment should never be eligible.",
+        author_kind="bot",
+        created_at=T2,
+    )
+
+    def accepts_everything(*args: object, **kwargs: object) -> rules.CommentAssessment:
+        return rules.CommentAssessment(
+            kind=CommentKind.UNCLASSIFIED,
+            excerpt="ignored",
+            excerpt_truncated=False,
+            problem_remains=False,
+        )
+
+    monkeypatch.setattr(evidence_provider, "assess_comment", accepts_everything)
+    evidence = _evidence(evidence_db, 1)
+    assert [item.comment.node_id for item in evidence.items if item.comment is not None] == [
+        "C_user"
+    ]
+    assert evidence.items_total == 1
 
 
 @pytest.mark.parametrize("long", [False, True])

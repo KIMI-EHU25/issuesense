@@ -150,14 +150,12 @@ def _search_usability(
     keyword_index_root: Path | None,
     vector_index_root: Path | None,
     models_dir: Path | None,
-    device: str | None,
 ) -> str:
-    """Ask the real retriever readiness instead of inferring from completed steps."""
+    """Check the real indexes and model files instead of inferring from completed steps."""
 
     from issuesense.embeddings.__main__ import final_dense_setting
-    from issuesense.embeddings.product import PRODUCT_INDEX_ROOT, product_index_root
+    from issuesense.embeddings.registry import get_models_dir, verify_model_files
     from issuesense.retrieval.bm25 import BM25Retriever
-    from issuesense.retrieval.dense import DenseRetriever
 
     try:
         keyword = BM25Retriever(
@@ -172,21 +170,24 @@ def _search_usability(
     except Exception:
         keyword_phrase = "Keyword Search readiness could not be checked"
     try:
-        dense = DenseRetriever(
+        setting = final_dense_setting()
+        dense_current, _issue_count, _text_count = _dense_index_is_current(
             engine,
-            final_dense_setting(),
-            index_root=product_index_root(
-                repository,
-                vector_index_root or PRODUCT_INDEX_ROOT,
-            ),
-            models_dir=models_dir,
-            device=device,
-        ).readiness(repository)
-        dense_phrase = (
-            "Semantic Search is ready"
-            if dense.status.value == "ready"
-            else f"Semantic Search is not ready ({dense.status.value})"
+            repository,
+            setting,
+            vector_index_root,
         )
+        try:
+            verify_model_files(models_dir or get_models_dir(), setting.model_spec)
+            model_present = True
+        except (OSError, IssueSenseError):
+            model_present = False
+        if not model_present:
+            dense_phrase = "Semantic Search is not ready (model missing)"
+        elif not dense_current:
+            dense_phrase = "Semantic Search is not ready (index not current)"
+        else:
+            dense_phrase = "Semantic Search is ready"
     except Exception:
         dense_phrase = "Semantic Search readiness could not be checked"
     return f"{keyword_phrase}; {dense_phrase}"
@@ -378,7 +379,6 @@ def update_repository(
             keyword_index_root=keyword_index_root,
             vector_index_root=vector_index_root,
             models_dir=models_dir,
-            device=device,
         )
 
     started = clock()

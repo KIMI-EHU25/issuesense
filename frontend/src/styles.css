@@ -251,6 +251,15 @@ textarea.query-input.compact {
   font-weight: 650;
 }
 
+.method-default {
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
 .method-description {
   margin: 0.15rem 0 0;
   color: var(--muted);
@@ -559,12 +568,31 @@ button:disabled {
   color: var(--text);
 }
 
+.best-evidence-lines {
+  grid-area: evidence;
+}
+
 .best-evidence {
   grid-area: evidence;
   margin: 0.1rem 0 0;
   font-size: 0.9rem;
   line-height: 1.35;
   color: var(--text);
+}
+
+.comment-preview {
+  margin: 0.05rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.inline-code {
+  padding: 0 0.2rem;
+  border-radius: 0.2rem;
+  background: var(--surface-alt);
+  font-family: var(--font);
+  overflow-wrap: anywhere;
 }
 
 .result-actions {
@@ -673,7 +701,7 @@ a:hover {
   font-size: 0.82rem;
 }
 
-.comment-author-class {
+.comment-byline {
   margin: 0.08rem 0;
   font-weight: 650;
   font-size: 0.82rem;

@@ -322,6 +322,7 @@ export default function SearchPage({ onOpenIssue }: SearchPageProps) {
                       onChange={() => chooseMethod("dense")}
                     />
                     <label htmlFor="method-dense">Semantic Search</label>
+                    {denseReady ? <span className="method-default">Default</span> : null}
                   </div>
                   <p id="method-dense-description" className="method-description">
                     {SEARCH_METHOD_DESCRIPTION.dense}

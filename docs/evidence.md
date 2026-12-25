@@ -173,8 +173,10 @@ It accepts `audited_repositories` (default `astral-sh/uv` and
 remain searchable. A repository is added only after an audit of its own.
 It issues a fixed number of SQL queries independent of the number of issues.
 It returns at most eight evidence items, best first, with `items_total` and
-`truncated`; excerpts are at most 400 characters and start at the beginning of
-the cleaned comment. A removed fenced code block is represented by
+`truncated`. `items_total` includes every eligible comment even when only the
+latest three comment items are returned; `truncated` is true whenever an item
+or eligible comment is omitted. Excerpts are at most 400 characters and start
+at the beginning of the cleaned comment. A removed fenced code block is represented by
 `[code block]`. Control and invisible characters are removed. Every source URL
 starts with `https://github.com/`. No score or confidence number is exposed.
 
