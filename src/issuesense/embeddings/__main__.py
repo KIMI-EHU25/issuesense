@@ -38,7 +38,9 @@ def final_dense_setting() -> DenseSetting:
         payload = json.loads(FINAL_SETTINGS.read_text())
         index = int(payload["dense"]["setting_index"])
     except (OSError, ValueError, KeyError, TypeError) as exc:
-        raise IssueSenseError("the frozen dense and hybrid evaluation setting is missing or invalid") from exc
+        raise IssueSenseError(
+            "the frozen dense and hybrid evaluation setting is missing or invalid"
+        ) from exc
     for setting in DENSE_SETTINGS:
         if setting.index == index:
             return setting

@@ -1,4 +1,7 @@
-"""Natural-text construction for the dense and hybrid evaluation and the complete state/query text universe."""
+"""Natural-text construction for the dense and hybrid evaluation.
+
+The complete state/query text universe is constructed here.
+"""
 
 from __future__ import annotations
 

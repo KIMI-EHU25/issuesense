@@ -16,9 +16,7 @@ BUILT_ASSETS = ROOT / "src" / "issuesense" / "api" / "static"
 
 # A round name as a word of its own: R0..R9, optionally one lower-case letter
 # and digit (R2a, R2a1), or a dotted/underscored sub-round (R3.2, R3_2).
-ROUND_NAME = re.compile(
-    r"(?<![A-Za-z0-9_])R[0-9](?:[a-z][0-9]?|[._][0-9])?(?![A-Za-z0-9_])"
-)
+ROUND_NAME = re.compile(r"(?<![A-Za-z0-9_])R[0-9](?:[a-z][0-9]?|[._][0-9])?(?![A-Za-z0-9_])")
 ROLE_WORD = re.compile(r"\b(?:Worker|Manager|Advisor|Product Owner)s?\b")
 PRIVATE_FOLDER = re.compile(r"\.private")
 ASSIGNMENT = re.compile(r"\bassignment\b")
