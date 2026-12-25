@@ -134,8 +134,9 @@ for this repository.”
 
 ## Evaluation results
 
-These are development results only. The final test on other repositories has
-not been run.
+These are results from the two development repositories only. The final
+evaluation on three other repositories has its own protocol and freeze records;
+its result is not part of this file.
 
 In 439 duplicate reports from `astral-sh/uv` and `astral-sh/ruff`, the first
 correct issue appeared among the first five results in **199** cases for
@@ -151,8 +152,9 @@ first five in **12** cases for Semantic Search and **14** for Keyword Search.
 
 ## Limits
 
-- Development data are two repositories. Other repositories need to be added to
-  the allow-list and imported; their search quality has not been evaluated.
+- These numbers cover two development repositories. Other repositories need to
+  be added to the allow-list and imported; their search quality is not measured
+  here.
 - Evidence is stored only for issues already imported. Both `astral-sh/uv` and
   `astral-sh/ruff` have an audited evidence set. The audit is a sample: two AI
   agents judged 220 claims separately against GitHub. The project owner then

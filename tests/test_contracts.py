@@ -38,7 +38,7 @@ SCHEMA = Path(__file__).resolve().parents[1] / "docs" / "contracts" / "v1.schema
 
 def test_published_schema_matches_the_code() -> None:
     assert json.loads(SCHEMA.read_text(encoding="utf-8")) == contract_schema(), (
-        "The contract changed. Contract v1 is frozen; ask the Engineering Manager."
+        "The contract changed. Contract v1 is frozen; request a contract change."
     )
 
 

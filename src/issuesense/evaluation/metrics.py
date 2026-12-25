@@ -1,4 +1,4 @@
-"""Rank-based retrieval metrics for the R2a evaluation."""
+"""Rank-based retrieval metrics for the BM25 evaluation."""
 
 from __future__ import annotations
 

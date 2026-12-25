@@ -1,6 +1,7 @@
 """Shared contract v1: the only types that retrieval, evidence, API and UI may exchange.
 
-Owner: the Engineering Manager. Do not change this file in a feature branch.
+The contract v1 is frozen. Do not change this file in a feature branch without a
+contract change.
 A change needs a new contract version and a new ``docs/contracts/v1.schema.json``.
 
 Rules that the types cannot express:

@@ -1,1 +1,1 @@
-"""Dense embedding text, model, index and build utilities for R2b."""
+"""Dense embedding text, model, index and build utilities for the dense and hybrid evaluation."""

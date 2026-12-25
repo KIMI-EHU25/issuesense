@@ -97,11 +97,11 @@ def parse_dotenv(path: Path) -> dict[str, str]:
         if not stripped or stripped.startswith("#"):
             continue
         if "=" not in stripped:
-            raise ConfigurationError(f"Malformed .env assignment on line {line_number}")
+            raise ConfigurationError(f"Malformed .env entry on line {line_number}")
         key, raw_value = stripped.split("=", 1)
         key = key.strip()
         if not key:
-            raise ConfigurationError(f"Malformed .env assignment on line {line_number}")
+            raise ConfigurationError(f"Malformed .env entry on line {line_number}")
         value = raw_value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
             value = value[1:-1]

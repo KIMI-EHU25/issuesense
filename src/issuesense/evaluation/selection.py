@@ -1,4 +1,4 @@
-"""Selection rule and cross-scoring helpers for R2a."""
+"""Selection rule and cross-scoring helpers for the BM25 evaluation."""
 
 from __future__ import annotations
 

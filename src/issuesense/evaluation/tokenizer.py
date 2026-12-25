@@ -13,8 +13,8 @@ TOKENIZER_VERSIONS = ("A", "B", "B2")
 _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 _ISSUE_REFERENCE_RE = re.compile(r"(?:https?://github\.com/\S+/(?:issues|pull)/\d+\S*)|#\d+")
 _WORD_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.\-]*")
-# This is the identifier-part expression from the R0 pilot. It is used only
-# for tokenizer B, except that whole version numbers bypass it.
+# This is the identifier-part expression from the initial baseline pilot. It is
+# used only for tokenizer B, except that whole version numbers bypass it.
 _IDENTIFIER_PART_RE = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 _VERSION_RE = re.compile(
     r"^(?:[vV]\d+(?:\.\d+)*(?:[-+][A-Za-z0-9.-]+)?|\d+(?:\.\d+)+(?:[-+]?[A-Za-z0-9.+-]*)?)$"
@@ -39,7 +39,8 @@ def b2_parts(word: str) -> list[str]:
 
 @dataclass(frozen=True)
 class Tokenizer:
-    """One named tokenizer version; both share the R0 cleaning and whole-word stem."""
+    """One named tokenizer version; both share the initial baseline cleaning and
+    whole-word stem."""
 
     version: str
 

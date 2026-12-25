@@ -1,4 +1,4 @@
-# Private management, research and career material: never commit
+# local notes, never part of the repository
 .private/
 
 # Secrets

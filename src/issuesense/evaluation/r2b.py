@@ -1,4 +1,4 @@
-"""R2b dense and hybrid evaluation primitives (after the frozen protocol)."""
+"""Dense and hybrid evaluation primitives (after the frozen protocol)."""
 
 from __future__ import annotations
 
@@ -365,7 +365,7 @@ def load_bm25_outcomes(
     dataset: EvaluationDataset,
     indices: set[int],
 ) -> dict[tuple[int, str, str, str], tuple[QueryOutcome, ...]]:
-    """Read frozen R2a1 per-query rows (no text) for selected settings."""
+    """Read frozen corrected BM25 per-query rows (no text) for selected settings."""
 
     queries = {(query.repository, query.number): query for query in dataset.queries}
     grouped: dict[tuple[int, str, str, str], list[QueryOutcome]] = defaultdict(list)

@@ -1,4 +1,7 @@
-"""R2b natural-text construction and the complete state/query text universe."""
+"""Natural-text construction for the dense and hybrid evaluation.
+
+The complete state/query text universe is constructed here.
+"""
 
 from __future__ import annotations
 
@@ -16,7 +19,7 @@ TEXT_DIGEST_VERSION = "sha256-utf8-v1"
 
 
 def clean(text: str | None) -> str:
-    """Use the R2a cleaning rule; natural text is neither lowered nor stemmed."""
+    """Use the BM25 evaluation cleaning rule; natural text is neither lowered nor stemmed."""
 
     return tokenizer("A").clean(text or "").strip()
 
@@ -45,7 +48,7 @@ def creation_query_text(issue: IssueRecord, form: str) -> str:
 
 
 def document_text_at(issue: IssueRecord, moment: datetime) -> str:
-    """Document text at the strict Replay time used by R2a BM25."""
+    """Document text at the strict Replay time used by the BM25 evaluation."""
 
     return document_text(
         issue.text_before("title", moment),

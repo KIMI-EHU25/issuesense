@@ -1,4 +1,4 @@
-"""Build and load the number-only development dataset for R2a."""
+"""Build and load the number-only development dataset for the BM25 evaluation."""
 
 from __future__ import annotations
 
