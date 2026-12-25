@@ -222,11 +222,14 @@ files are shown and "and N more files" opens the full list. The closing PR line
 reads "Closed by PR #1649 (merged)" and the related line reads "Related PR
 #4366 (merged)"; the repository is named only when the PR is from another
 repository. After a state-only line such as "Closed without verified fix", the
-beginning of the first comment item in server order is shown neutrally (for
-example `Comment from the project team: "..."`, or "the issue author" / "a
-GitHub user"); it never calls the comment an answer, solution, workaround or
-reason. Comments show one byline, "Comment from the project team (member) ·
-2025-04-04", the excerpt and a source link; duplicate links are displayed too.
+beginning of the newest comment is shown below it as a source finding:
+`Latest comment · 2025-04-04 · "..." · View on GitHub`. The label is "Recent
+comment" instead when evidence availability is not complete. The newest comment
+is chosen by date, with ties by node ID, never by kind or role. The line has no
+author name and carries "..." when the comment text is cut. It is not shown
+under a PR or duplicate result. Comments show one byline, "Comment · GitHub
+role: member · 2025-04-04", the excerpt and a source link; duplicate links are
+displayed too.
 A cut evidence list or changed-file list says so explicitly. "Evidence not checked" is
 shown once for `not_fetched` and does not imply that no resolution exists. When
 no loaded result has checked evidence, one message above the results reads

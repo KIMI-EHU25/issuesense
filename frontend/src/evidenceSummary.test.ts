@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { CommentKind, EvidenceItem, IssueEvidence, ResolutionLabel } from "./contracts";
 import {
   bestEvidenceLine,
-  commentPreviewLine,
-  firstComment,
+  commentPreviewText,
+  isStateOnlyEvidence,
+  latestComment,
 } from "./evidenceSummary";
 import { commentItem, duplicateItem, evidenceOne, pullRequestItem } from "./test/fixtures";
 
@@ -132,66 +133,90 @@ describe("best evidence one-liner", () => {
     ).toBe("Related PR other/repo #12 (merged)");
   });
 
-  it("previews the first comment item in server order without classification words", () => {
-    const firstCommentItem: EvidenceItem = {
+  it("chooses the newest comment by date, not by kind, role or item order", () => {
+    const base = commentItem.comment;
+    if (!base) {
+      throw new Error("the comment fixture is missing");
+    }
+    const older: EvidenceItem = {
       ...commentItem,
-      comment: commentItem.comment
-        ? {
-            ...commentItem.comment,
-            kind: "unclassified",
-            author_role: "member",
-            excerpt: "First useful text.",
-          }
-        : null,
+      comment: {
+        ...base,
+        kind: "workaround",
+        author_role: "member",
+        created_at: "2025-01-01T00:00:00Z",
+        excerpt: "Older text.",
+      },
     };
-    const secondCommentItem: EvidenceItem = {
+    const newest: EvidenceItem = {
       ...commentItem,
-      comment: commentItem.comment
-        ? { ...commentItem.comment, excerpt: "Second text that must not be shown." }
-        : null,
+      comment: {
+        ...base,
+        kind: "unclassified",
+        author_role: "other",
+        created_at: "2025-05-01T00:00:00Z",
+        excerpt: "Newest text.",
+      },
     };
     const evidence: IssueEvidence = {
       ...evidenceOne,
       labels: ["closed_without_verified_fix"],
-      items: [pullRequestItem, firstCommentItem, secondCommentItem],
-      items_total: 3,
+      items: [older, newest],
     };
-
-    expect(firstComment(evidence)?.excerpt).toBe("First useful text.");
-    const preview = commentPreviewLine(evidence) ?? "";
-    expect(preview).toBe('Comment from the project team: "First useful text."');
-    expect(preview.toLowerCase()).not.toMatch(/answer|solution|workaround|reason/);
+    const chosen = latestComment(evidence);
+    expect(chosen?.comment.excerpt).toBe("Newest text.");
+    expect(chosen?.sourceUrl).toBe(commentItem.source_url);
   });
 
-  it.each([
-    [
-      'Comment from the issue author: "Useful text."',
-      { author_role: "contributor" as const, is_issue_author: true },
-    ],
-    [
-      'Comment from a GitHub user: "Useful text."',
-      { author_role: "other" as const, is_issue_author: false },
-    ],
-  ])("names who wrote the comment (%s)", (expected, changes) => {
-    const comment = commentItem.comment;
-    if (!comment) {
+  it("breaks an equal-date newest-comment tie by node ID", () => {
+    const base = commentItem.comment;
+    if (!base) {
       throw new Error("the comment fixture is missing");
     }
+    const sameDate = "2025-05-01T00:00:00Z";
     const evidence: IssueEvidence = {
       ...evidenceOne,
       labels: ["closed_without_verified_fix"],
       items: [
-        {
-          ...commentItem,
-          comment: { ...comment, ...changes, excerpt: "Useful text." },
-        },
+        { ...commentItem, comment: { ...base, node_id: "C_c", created_at: sameDate } },
+        { ...commentItem, comment: { ...base, node_id: "C_b", created_at: sameDate } },
       ],
     };
-    expect(commentPreviewLine(evidence)).toBe(expected);
+    expect(latestComment(evidence)?.comment.node_id).toBe("C_b");
   });
 
-  it("has no preview when the evidence has no comment", () => {
-    expect(commentPreviewLine({ ...evidenceOne, items: [pullRequestItem] })).toBeNull();
+  it("returns no latest comment when the evidence has no comment", () => {
+    expect(latestComment({ ...evidenceOne, items: [pullRequestItem] })).toBeNull();
+  });
+
+  it("adds three dots only when the comment text is cut", () => {
+    const base = commentItem.comment;
+    if (!base) {
+      throw new Error("the comment fixture is missing");
+    }
+    expect(commentPreviewText({ ...base, excerpt: "Short text." })).toBe("Short text.");
+    expect(commentPreviewText({ ...base, excerpt: "Cut by provider", excerpt_truncated: true })).toBe(
+      "Cut by provider...",
+    );
+    const long = commentPreviewText({ ...base, excerpt: "word ".repeat(60) });
+    expect(long.endsWith("...")).toBe(true);
+    expect(long.length).toBeLessThan(125);
+  });
+
+  it("allows the comment line only below a state-only line", () => {
+    for (const label of ["reopened", "closed_without_verified_fix", "open_without_evidence"] as const) {
+      expect(isStateOnlyEvidence({ ...evidenceOne, labels: [label] })).toBe(true);
+    }
+    for (const label of [
+      "closed_by_merged_pr",
+      "related_merged_pr",
+      "duplicate",
+      "documented_workaround",
+      "declined",
+      "not_checked",
+    ] as const) {
+      expect(isStateOnlyEvidence({ ...evidenceOne, labels: [label] })).toBe(false);
+    }
   });
 
   it("keeps the honest fallback labels exact", () => {

@@ -32,6 +32,16 @@ function commentSource(comment: CommentEvidence): string {
   return commentAuthorPhrase(comment);
 }
 
+export function commentAuthorPhrase(comment: CommentEvidence): string {
+  if (PROJECT_TEAM_ROLES.has(comment.author_role)) {
+    return "the project team";
+  }
+  if (comment.is_issue_author) {
+    return "the issue author";
+  }
+  return "a GitHub user";
+}
+
 function findComment(
   items: readonly EvidenceItem[],
   kind: string,
@@ -44,33 +54,62 @@ function findComment(
   return null;
 }
 
-/** The one neutral author phrase used for comment previews and details. */
-export function commentAuthorPhrase(comment: CommentEvidence): string {
-  if (PROJECT_TEAM_ROLES.has(comment.author_role)) {
-    return "the project team";
-  }
-  if (comment.is_issue_author) {
-    return "the issue author";
-  }
-  return "a GitHub user";
+export interface LatestComment {
+  readonly comment: CommentEvidence;
+  readonly sourceUrl: string;
 }
 
-/** The first comment in server order, regardless of its label or kind. */
-export function firstComment(evidence: IssueEvidence): CommentEvidence | null {
+function isNewerComment(candidate: CommentEvidence, current: CommentEvidence): boolean {
+  const candidateTime = Date.parse(candidate.created_at);
+  const currentTime = Date.parse(current.created_at);
+  if (candidateTime !== currentTime) {
+    return candidateTime > currentTime;
+  }
+  return candidate.node_id < current.node_id;
+}
+
+/** The newest comment of any kind or role; a date tie is broken by node ID. */
+export function latestComment(evidence: IssueEvidence): LatestComment | null {
+  let best: LatestComment | null = null;
   for (const item of evidence.items ?? []) {
-    if (item.comment) {
-      return item.comment;
+    if (!item.comment) {
+      continue;
+    }
+    if (best === null || isNewerComment(item.comment, best.comment)) {
+      best = { comment: item.comment, sourceUrl: item.source_url };
     }
   }
-  return null;
+  return best;
 }
 
-export function commentPreviewLine(evidence: IssueEvidence): string | null {
-  const comment = firstComment(evidence);
-  if (!comment || comment.excerpt.trim() === "") {
-    return null;
+const COMMENT_PREVIEW_LIMIT = 120;
+
+/** Beginning of a comment excerpt for the result line; ellipsis means it was cut. */
+export function commentPreviewText(comment: CommentEvidence): string {
+  const normalized = comment.excerpt.replace(/\s+/g, " ").trim();
+  const shortened = normalized.length > COMMENT_PREVIEW_LIMIT;
+  const shown = shortened
+    ? normalized.slice(0, COMMENT_PREVIEW_LIMIT).trimEnd()
+    : normalized;
+  if (!shortened && !comment.excerpt_truncated) {
+    return shown;
   }
-  return `Comment from ${commentAuthorPhrase(comment)}: "${firstWords(comment.excerpt)}"`;
+  return shown.endsWith("...") ? shown : `${shown}...`;
+}
+
+/** True only when the one-line evidence is just a state, never a PR or duplicate. */
+export function isStateOnlyEvidence(evidence: IssueEvidence): boolean {
+  const labels = new Set<string>(evidence.labels ?? []);
+  for (const label of BEST_EVIDENCE_ORDER) {
+    if (labels.has(label)) {
+      return false;
+    }
+  }
+  return (
+    labels.has("reopened") ||
+    labels.has("closed_without_verified_fix") ||
+    labels.has("open_without_evidence")
+  );
 }
 
 function findPullRequest(

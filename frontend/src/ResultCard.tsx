@@ -2,7 +2,12 @@ import { useState } from "react";
 
 import type { SearchResult } from "./contracts";
 import EvidenceView from "./EvidenceView";
-import { bestEvidenceLine, commentPreviewLine } from "./evidenceSummary";
+import {
+  bestEvidenceLine,
+  commentPreviewText,
+  isStateOnlyEvidence,
+  latestComment,
+} from "./evidenceSummary";
 import { formatDate, issueStateLabel } from "./format";
 import InlineText from "./InlineText";
 import { GitHubAnchor } from "./urls";
@@ -19,7 +24,11 @@ export default function ResultCard({ result, onOpenIssue }: ResultCardProps) {
   const detailId = `issue-detail-${issue.ref.node_id}-${result.rank}`;
   const titleId = `issue-title-${issue.ref.node_id}-${result.rank}`;
   const evidenceLine = bestEvidenceLine(result.evidence);
-  const commentPreview = commentPreviewLine(result.evidence);
+  const commentPreview = isStateOnlyEvidence(result.evidence)
+    ? latestComment(result.evidence)
+    : null;
+  const commentLabel =
+    result.evidence.availability === "complete" ? "Latest comment" : "Recent comment";
 
   return (
     <article className={`result-card${expanded ? " expanded" : ""}`} aria-labelledby={titleId}>
@@ -42,7 +51,17 @@ export default function ResultCard({ result, onOpenIssue }: ResultCardProps) {
           <p className="best-evidence">{evidenceLine}</p>
           {commentPreview ? (
             <p className="comment-preview">
-              <InlineText text={commentPreview} />
+              {commentLabel}
+              {" · "}
+              <time dateTime={commentPreview.comment.created_at}>
+                {formatDate(commentPreview.comment.created_at)}
+              </time>
+              {" · "}
+              {'"'}
+              <InlineText text={commentPreviewText(commentPreview.comment)} />
+              {'"'}
+              {" · "}
+              <GitHubAnchor url={commentPreview.sourceUrl}>View on GitHub</GitHubAnchor>
             </p>
           ) : null}
         </div>

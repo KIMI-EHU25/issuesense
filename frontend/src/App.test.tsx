@@ -249,29 +249,35 @@ describe("result states", () => {
     }
   });
 
-  it("previews the first comment after closed without verified fix, neutrally", async () => {
+  it("shows the newest comment under a state-only line with date, quote and source link", async () => {
     const baseComment = commentItem.comment;
     if (!baseComment) {
       throw new Error("the comment fixture is missing");
     }
-    const firstCommentItem: EvidenceItem = {
+    const olderCommentItem: EvidenceItem = {
+      ...commentItem,
+      comment: {
+        ...baseComment,
+        created_at: "2025-01-01T00:00:00Z",
+        excerpt: "Older comment text.",
+      },
+    };
+    const newestCommentItem: EvidenceItem = {
       ...commentItem,
       comment: {
         ...baseComment,
         kind: "unclassified",
         author_role: "member",
         is_issue_author: false,
-        excerpt: "Check the cache directory before reinstalling.",
+        created_at: "2025-06-01T00:00:00Z",
+        excerpt: "Newest comment text.",
       },
-    };
-    const secondCommentItem: EvidenceItem = {
-      ...commentItem,
-      comment: { ...baseComment, excerpt: "A later comment that must not be previewed." },
     };
     const evidence: IssueEvidence = {
       ...evidenceOne,
       labels: ["closed_without_verified_fix"],
-      items: [pullRequestItem, firstCommentItem, secondCommentItem],
+      availability: "complete",
+      items: [pullRequestItem, olderCommentItem, newestCommentItem],
       items_total: 3,
     };
     installFetch(
@@ -286,12 +292,61 @@ describe("result states", () => {
     submitSearch();
 
     expect(await screen.findByText("Closed without verified fix")).toBeInTheDocument();
-    const preview = screen.getByText(
-      'Comment from the project team: "Check the cache directory before reinstalling."',
+    const preview = screen.getByText(/^Latest comment ·/);
+    expect(preview).toHaveTextContent(
+      'Latest comment · 2025-06-01 · "Newest comment text." · View on GitHub',
     );
-    expect(preview).toBeInTheDocument();
-    expect(preview.textContent ?? "").not.toMatch(/answer|solution|workaround|reason/i);
-    expect(screen.queryByText(/later comment/i)).toBeNull();
+    const source = within(preview).getByRole("link", { name: "View on GitHub" });
+    expect(source).toHaveAttribute("href", commentItem.source_url);
+    expect(preview.textContent ?? "").not.toMatch(
+      /Comment from|project team|issue author|GitHub user|answer|solution|workaround|reason|recommended|team/i,
+    );
+    expect(screen.queryByText(/older comment text/i)).toBeNull();
+  });
+
+  it("calls it a Recent comment when availability is not complete", async () => {
+    const baseComment = commentItem.comment;
+    if (!baseComment) {
+      throw new Error("the comment fixture is missing");
+    }
+    const evidence: IssueEvidence = {
+      ...evidenceOne,
+      labels: ["reopened"],
+      availability: "incomplete",
+      items: [
+        {
+          ...commentItem,
+          comment: { ...baseComment, excerpt: "A comment from an incomplete fetch." },
+        },
+      ],
+      items_total: 1,
+    };
+    installFetch(
+      searchRoute(
+        makeSearchResponse({
+          results: [{ rank: 1, issue: issueOne, evidence }],
+        }),
+      ),
+    );
+    await renderWithRepositories();
+    fillQuery("widget cache");
+    submitSearch();
+
+    expect(await screen.findByText("Reopened after closing")).toBeInTheDocument();
+    expect(screen.getByText(/^Recent comment ·/)).toHaveTextContent(
+      'Recent comment · 2025-06-01 · "A comment from an incomplete fetch." · View on GitHub',
+    );
+    expect(screen.queryByText(/^Latest comment ·/)).toBeNull();
+  });
+
+  it("does not put a comment line under a PR or a duplicate result", async () => {
+    installFetch(searchRoute());
+    await renderWithRepositories();
+    fillQuery("widget cache");
+    submitSearch();
+    await screen.findByRole("heading", { name: "Widget cache is not cleared" });
+
+    expect(screen.queryByText(/Latest comment ·|Recent comment ·/)).toBeNull();
   });
 
   it("renders code in titles and comment excerpts as text nodes, never HTML", async () => {
