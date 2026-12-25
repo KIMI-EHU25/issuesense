@@ -1,0 +1,11 @@
+{
+ "colima_profile": "issuesense",
+ "docker_context": "colima-issuesense",
+ "docker_server": "29.5.2",
+ "driver": "overlayfs",
+ "python_image_digest": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+ "vm_architecture": "aarch64",
+ "vm_cpus": 2,
+ "vm_mem_total_bytes": 4095574016,
+ "vm_os": "Ubuntu 24.04.4 LTS"
+}
