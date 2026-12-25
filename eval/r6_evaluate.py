@@ -66,8 +66,9 @@ def _confirmatory_flags(
 ) -> tuple[bool, bool]:
     """Primary first; the secondary claim is allowed only if the primary gate is open."""
 
-    primary_confirmed, secondary_confirmed = _confirmatory_flags(
-        primary_interval, secondary_interval
+    primary_confirmed = bool(primary_interval and primary_interval[0] > 0)
+    secondary_confirmed = bool(
+        primary_confirmed and secondary_interval and secondary_interval[0] > 0
     )
     return primary_confirmed, secondary_confirmed
 
