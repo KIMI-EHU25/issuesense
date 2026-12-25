@@ -132,7 +132,7 @@ class DemoRetriever:
             retriever=self._name,
             status=IndexStatus.READY if known else IndexStatus.MISSING,
             index_id=f"demo-{self._name.value}-index" if known else None,
-            issue_count=8 if known else None,
+            issue_count=len(_fixture().results) if known else None,
         )
 
     def search(self, repository: str, query: str, *, limit: int) -> Any:

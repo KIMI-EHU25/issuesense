@@ -1,26 +1,27 @@
 {
+  "api_version": "v1",
   "repository": "example/widgets",
   "results": [
     {
       "rank": 1,
       "issue": {
         "ref": {
-          "node_id": "I_fixture_1",
+          "node_id": "I_demo_1",
           "repository": "example/widgets",
           "number": 1
         },
-        "title": "Widget cache is not cleared",
+        "title": "Widget cache is kept after the reset command",
         "state": "CLOSED",
         "state_reason": "COMPLETED",
         "labels": [
           "bug"
         ],
-        "created_at": "2025-01-01T00:00:00Z",
-        "closed_at": "2025-02-01T00:00:00Z",
+        "created_at": "2025-01-10T00:00:00Z",
+        "closed_at": "2025-02-12T00:00:00Z",
         "url": "https://github.com/example/widgets/issues/1"
       },
       "evidence": {
-        "issue_node_id": "I_fixture_1",
+        "issue_node_id": "I_demo_1",
         "availability": "complete",
         "labels": [
           "closed_by_merged_pr"
@@ -28,22 +29,22 @@
         "items": [
           {
             "category": "pull_request",
-            "source_url": "https://github.com/example/widgets/pull/11",
+            "source_url": "https://github.com/example/widgets/pull/12",
             "pull_request": {
-              "node_id": "PR_fixture_11",
+              "node_id": "PR_demo_12",
               "repository": "example/widgets",
-              "number": 11,
-              "title": "Invented pull request 11",
+              "number": 12,
+              "title": "Clear the widget cache on reset",
               "state": "MERGED",
-              "merged_at": "2025-02-01T00:00:00Z",
+              "merged_at": "2025-02-12T00:00:00Z",
               "relation": "closing",
               "same_repository": true,
               "changed_files": [
                 {
                   "path": "src/cache.rs",
                   "change_type": "MODIFIED",
-                  "additions": 4,
-                  "deletions": 1
+                  "additions": 8,
+                  "deletions": 2
                 }
               ],
               "changed_files_total": 1
@@ -53,136 +54,107 @@
         "items_total": 1,
         "truncated": false,
         "fetched_at": "2025-07-01T00:00:00Z",
-        "rules_version": "fixture"
+        "rules_version": "demo-v1"
       }
     },
     {
       "rank": 2,
       "issue": {
         "ref": {
-          "node_id": "I_fixture_2",
+          "node_id": "I_demo_2",
           "repository": "example/widgets",
           "number": 2
         },
-        "title": "Widget fails behind a proxy",
-        "state": "OPEN",
-        "state_reason": null,
+        "title": "Widget settings change after an upgrade",
+        "state": "CLOSED",
+        "state_reason": "COMPLETED",
         "labels": [
-          "bug"
+          "question"
         ],
         "created_at": "2025-02-01T00:00:00Z",
-        "closed_at": null,
+        "closed_at": "2025-03-01T00:00:00Z",
         "url": "https://github.com/example/widgets/issues/2"
       },
       "evidence": {
-        "issue_node_id": "I_fixture_2",
+        "issue_node_id": "I_demo_2",
         "availability": "complete",
         "labels": [
-          "documented_workaround"
+          "related_merged_pr"
         ],
         "items": [
           {
-            "category": "comment",
-            "source_url": "https://github.com/example/widgets/issues/2#issuecomment-21",
-            "comment": {
-              "node_id": "IC_fixture_21",
-              "kind": "workaround",
-              "author_role": "member",
-              "is_issue_author": false,
-              "created_at": "2025-06-01T00:00:00Z",
-              "excerpt": "Invented text: set WIDGET_PROXY before starting.",
-              "referenced_pull_requests": []
+            "category": "pull_request",
+            "source_url": "https://github.com/example/widgets/pull/22",
+            "pull_request": {
+              "node_id": "PR_demo_22",
+              "repository": "example/widgets",
+              "number": 22,
+              "title": "Rework widget settings parsing",
+              "state": "MERGED",
+              "merged_at": "2025-02-20T00:00:00Z",
+              "relation": "mentioned",
+              "same_repository": true,
+              "changed_files": [],
+              "changed_files_total": null
             }
           }
         ],
         "items_total": 1,
         "truncated": false,
         "fetched_at": "2025-07-01T00:00:00Z",
-        "rules_version": "fixture"
+        "rules_version": "demo-v1"
       }
     },
     {
       "rank": 3,
       "issue": {
         "ref": {
-          "node_id": "I_fixture_3",
+          "node_id": "I_demo_3",
           "repository": "example/widgets",
           "number": 3
         },
-        "title": "Widget prints a warning",
+        "title": "Widget resets the preference file on every start",
         "state": "CLOSED",
         "state_reason": "COMPLETED",
         "labels": [
           "bug"
         ],
-        "created_at": "2025-03-01T00:00:00Z",
-        "closed_at": "2025-04-01T00:00:00Z",
+        "created_at": "2025-02-15T00:00:00Z",
+        "closed_at": "2025-04-05T00:00:00Z",
         "url": "https://github.com/example/widgets/issues/3"
       },
       "evidence": {
-        "issue_node_id": "I_fixture_3",
+        "issue_node_id": "I_demo_3",
         "availability": "complete",
         "labels": [
           "closed_without_verified_fix"
         ],
-        "items": [],
-        "items_total": 0,
-        "truncated": false,
-        "fetched_at": "2025-07-01T00:00:00Z",
-        "rules_version": "fixture"
-      }
-    },
-    {
-      "rank": 4,
-      "issue": {
-        "ref": {
-          "node_id": "I_fixture_4",
-          "repository": "example/widgets",
-          "number": 4
-        },
-        "title": "Widget needs a new option",
-        "state": "CLOSED",
-        "state_reason": "NOT_PLANNED",
-        "labels": [
-          "bug"
-        ],
-        "created_at": "2025-04-01T00:00:00Z",
-        "closed_at": "2025-05-01T00:00:00Z",
-        "url": "https://github.com/example/widgets/issues/4"
-      },
-      "evidence": {
-        "issue_node_id": "I_fixture_4",
-        "availability": "complete",
-        "labels": [
-          "declined"
-        ],
         "items": [
           {
-            "category": "pull_request",
-            "source_url": "https://github.com/example/widgets/pull/41",
-            "pull_request": {
-              "node_id": "PR_fixture_41",
-              "repository": "example/widgets",
-              "number": 41,
-              "title": "Invented pull request 41",
-              "state": "CLOSED",
-              "merged_at": null,
-              "relation": "closing",
-              "same_repository": true,
-              "changed_files": [],
-              "changed_files_total": null
+            "category": "comment",
+            "source_url": "https://github.com/example/widgets/issues/3#issuecomment-304",
+            "comment": {
+              "node_id": "C_demo_3_new",
+              "kind": "unclassified",
+              "author_role": "other",
+              "is_issue_author": false,
+              "created_at": "2025-04-04T00:00:00Z",
+              "excerpt": "This is invented demo text. Try `widget reset --keep-settings` first, then start the widget service again. If the warning remains, attach the last lines of the log so the example reporter can compare the steps on another machine.",
+              "excerpt_truncated": false,
+              "referenced_pull_requests": []
             }
           },
           {
             "category": "comment",
-            "source_url": "https://github.com/example/widgets/issues/4#issuecomment-42",
+            "source_url": "https://github.com/example/widgets/issues/3#issuecomment-303",
             "comment": {
-              "node_id": "IC_fixture_42",
-              "kind": "declined",
-              "author_role": "collaborator",
+              "node_id": "C_demo_3_old",
+              "kind": "unclassified",
+              "author_role": "member",
               "is_issue_author": false,
-              "created_at": "2025-06-01T00:00:00Z",
-              "excerpt": "Invented text: this is outside the project's scope.",
+              "created_at": "2025-03-02T00:00:00Z",
+              "excerpt": "An older invented comment that must not be the latest one.",
+              "excerpt_truncated": false,
               "referenced_pull_requests": []
             }
           }
@@ -190,126 +162,60 @@
         "items_total": 2,
         "truncated": false,
         "fetched_at": "2025-07-01T00:00:00Z",
-        "rules_version": "fixture"
+        "rules_version": "demo-v1"
+      }
+    },
+    {
+      "rank": 4,
+      "issue": {
+        "ref": {
+          "node_id": "I_demo_4",
+          "repository": "example/widgets",
+          "number": 4
+        },
+        "title": "Widget window closes when the laptop wakes",
+        "state": "CLOSED",
+        "state_reason": "REOPENED",
+        "labels": [
+          "question"
+        ],
+        "created_at": "2025-01-20T00:00:00Z",
+        "closed_at": "2025-03-15T00:00:00Z",
+        "url": "https://github.com/example/widgets/issues/4"
+      },
+      "evidence": {
+        "issue_node_id": "I_demo_4",
+        "availability": "complete",
+        "labels": [
+          "reopened"
+        ],
+        "items": [],
+        "items_total": 0,
+        "truncated": false,
+        "fetched_at": "2025-07-01T00:00:00Z",
+        "rules_version": "demo-v1"
       }
     },
     {
       "rank": 5,
       "issue": {
         "ref": {
-          "node_id": "I_fixture_5",
+          "node_id": "I_demo_5",
           "repository": "example/widgets",
           "number": 5
         },
-        "title": "Widget installer ignores settings",
-        "state": "CLOSED",
-        "state_reason": "COMPLETED",
-        "labels": [
-          "bug"
-        ],
-        "created_at": "2025-05-01T00:00:00Z",
-        "closed_at": "2025-06-01T00:00:00Z",
-        "url": "https://github.com/example/widgets/issues/5"
-      },
-      "evidence": {
-        "issue_node_id": "I_fixture_5",
-        "availability": "incomplete",
-        "labels": [
-          "closed_by_merged_pr"
-        ],
-        "items": [
-          {
-            "category": "pull_request",
-            "source_url": "https://github.com/example/installer/pull/51",
-            "pull_request": {
-              "node_id": "PR_fixture_51",
-              "repository": "example/installer",
-              "number": 51,
-              "title": "Invented pull request 51",
-              "state": "MERGED",
-              "merged_at": "2025-06-01T00:00:00Z",
-              "relation": "closing",
-              "same_repository": false,
-              "changed_files": [],
-              "changed_files_total": null
-            }
-          }
-        ],
-        "items_total": 7,
-        "truncated": true,
-        "fetched_at": "2025-07-01T00:00:00Z",
-        "rules_version": "fixture"
-      }
-    },
-    {
-      "rank": 6,
-      "issue": {
-        "ref": {
-          "node_id": "I_fixture_6",
-          "repository": "example/widgets",
-          "number": 6
-        },
-        "title": "Widget crashes again",
-        "state": "OPEN",
-        "state_reason": "REOPENED",
-        "labels": [
-          "bug"
-        ],
-        "created_at": "2025-06-01T00:00:00Z",
-        "closed_at": null,
-        "url": "https://github.com/example/widgets/issues/6"
-      },
-      "evidence": {
-        "issue_node_id": "I_fixture_6",
-        "availability": "complete",
-        "labels": [
-          "reopened",
-          "related_merged_pr"
-        ],
-        "items": [
-          {
-            "category": "pull_request",
-            "source_url": "https://github.com/example/widgets/pull/61",
-            "pull_request": {
-              "node_id": "PR_fixture_61",
-              "repository": "example/widgets",
-              "number": 61,
-              "title": "Invented pull request 61",
-              "state": "MERGED",
-              "merged_at": "2025-06-10T00:00:00Z",
-              "relation": "closing",
-              "same_repository": true,
-              "changed_files": [],
-              "changed_files_total": null
-            }
-          }
-        ],
-        "items_total": 1,
-        "truncated": false,
-        "fetched_at": "2025-07-01T00:00:00Z",
-        "rules_version": "fixture"
-      }
-    },
-    {
-      "rank": 7,
-      "issue": {
-        "ref": {
-          "node_id": "I_fixture_7",
-          "repository": "example/widgets",
-          "number": 7
-        },
-        "title": "Widget hangs",
+        "title": "Widget installer hangs on Windows",
         "state": "CLOSED",
         "state_reason": "DUPLICATE",
         "labels": [
           "bug"
         ],
-        "created_at": "2025-07-01T00:00:00Z",
-        "closed_at": "2025-08-01T00:00:00Z",
-        "url": "https://github.com/example/widgets/issues/7"
+        "created_at": "2025-02-20T00:00:00Z",
+        "closed_at": "2025-03-03T00:00:00Z",
+        "url": "https://github.com/example/widgets/issues/5"
       },
       "evidence": {
-        "issue_node_id": "I_fixture_7",
+        "issue_node_id": "I_demo_5",
         "availability": "complete",
         "labels": [
           "duplicate"
@@ -327,29 +233,60 @@
         "items_total": 1,
         "truncated": false,
         "fetched_at": "2025-07-01T00:00:00Z",
-        "rules_version": "fixture"
+        "rules_version": "demo-v1"
       }
     },
     {
-      "rank": 8,
+      "rank": 6,
       "issue": {
         "ref": {
-          "node_id": "I_fixture_8",
+          "node_id": "I_demo_6",
           "repository": "example/widgets",
-          "number": 8
+          "number": 6
         },
-        "title": "Widget is slow",
+        "title": "Widget preview is dark after a theme switch",
         "state": "OPEN",
         "state_reason": null,
         "labels": [
-          "bug"
+          "question"
         ],
-        "created_at": "2025-08-01T00:00:00Z",
+        "created_at": "2025-04-01T00:00:00Z",
         "closed_at": null,
-        "url": "https://github.com/example/widgets/issues/8"
+        "url": "https://github.com/example/widgets/issues/6"
       },
       "evidence": {
-        "issue_node_id": "I_fixture_8",
+        "issue_node_id": "I_demo_6",
+        "availability": "complete",
+        "labels": [
+          "open_without_evidence"
+        ],
+        "items": [],
+        "items_total": 0,
+        "truncated": false,
+        "fetched_at": "2025-07-01T00:00:00Z",
+        "rules_version": "demo-v1"
+      }
+    },
+    {
+      "rank": 7,
+      "issue": {
+        "ref": {
+          "node_id": "I_demo_7",
+          "repository": "example/widgets",
+          "number": 7
+        },
+        "title": "Widget asks for a missing plugin at startup",
+        "state": "OPEN",
+        "state_reason": null,
+        "labels": [
+          "question"
+        ],
+        "created_at": "2025-04-02T00:00:00Z",
+        "closed_at": null,
+        "url": "https://github.com/example/widgets/issues/7"
+      },
+      "evidence": {
+        "issue_node_id": "I_demo_7",
         "availability": "not_fetched",
         "labels": [
           "not_checked"
@@ -358,15 +295,18 @@
         "items_total": 0,
         "truncated": false,
         "fetched_at": null,
-        "rules_version": "fixture"
+        "rules_version": "not-fetched"
       }
     }
   ],
   "retriever": {
     "requested": null,
-    "used": "bm25",
-    "index_id": "fixture-index"
+    "used": "dense",
+    "index_id": "demo-dense-index",
+    "fallback_reason": null
   },
+  "query_truncated": false,
+  "evidence_available": true,
   "timing": {
     "total_ms": 0,
     "retrieval_ms": 0,
