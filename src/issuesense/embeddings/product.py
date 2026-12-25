@@ -2,18 +2,27 @@
 
 from __future__ import annotations
 
+import errno
+import os
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+try:
+    import fcntl as _fcntl
+except ImportError:  # Windows: keyword search must still import and work.
+    _fcntl = None  # type: ignore[assignment]
 
 import numpy as np
 from sqlalchemy import delete, insert, select
 from sqlalchemy.orm import Session
 
 from issuesense.embeddings.index import (
+    PENDING_MANIFEST_NAME,
     DenseIndex,
     DenseIndexError,
     build_dense_index,
@@ -21,6 +30,7 @@ from issuesense.embeddings.index import (
     index_directory,
     index_key_for_config,
     load_dense_index,
+    publish_dense_index,
 )
 from issuesense.embeddings.registry import DenseSetting
 from issuesense.embeddings.texts import document_text, text_digest
@@ -29,6 +39,51 @@ from issuesense.models import EmbeddingIndex, Issue, IssueEmbedding, Repository
 
 PRODUCT_INDEX_ROOT = Path("data/embeddings-product")
 Progress = Callable[[str], None]
+BUILD_LOCK_NAME = "BUILDING.lock"
+
+
+@contextmanager
+def _build_lock(directory: Path) -> Iterator[None]:
+    """Hold an exclusive advisory lock while this process is building."""
+
+    if _fcntl is None:
+        raise DenseIndexError(
+            "dense vector building needs fcntl (macOS/Linux); keyword search still works without it"
+        )
+    directory.mkdir(parents=True, exist_ok=True)
+    fd = os.open(directory / BUILD_LOCK_NAME, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        try:
+            _fcntl.flock(fd, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+        except OSError as exc:
+            if exc.errno not in (errno.EACCES, errno.EAGAIN):
+                raise
+            raise DenseIndexError("a dense build is already running for this repository") from exc
+        yield
+    finally:
+        os.close(fd)
+
+
+def build_is_active(directory: Path) -> bool:
+    """Whether another open file description currently holds the build lock."""
+
+    if _fcntl is None:
+        return False
+    try:
+        fd = os.open(directory / BUILD_LOCK_NAME, os.O_RDONLY)
+    except OSError:
+        return False
+    try:
+        try:
+            _fcntl.flock(fd, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+        except OSError as exc:
+            if exc.errno in (errno.EACCES, errno.EAGAIN):
+                return True
+            raise
+        _fcntl.flock(fd, _fcntl.LOCK_UN)
+        return False
+    finally:
+        os.close(fd)
 
 
 def product_index_root(repository: str, root: Path = PRODUCT_INDEX_ROOT) -> Path:
@@ -116,7 +171,7 @@ def _repository_row(session: Session, repository: str) -> Repository | None:
     return session.query(Repository).filter_by(owner=owner, name=name).one_or_none()
 
 
-def build_product_dense(
+def _build_product_dense_locked(
     engine: Any,
     repository: str,
     setting: DenseSetting,
@@ -126,6 +181,7 @@ def build_product_dense(
     batch_size: int = 8,
     progress: Progress | None = None,
     sort_key: Callable[[str], int] | None = None,
+    force: bool = False,
 ) -> BuildResult:
     """Build/refresh one repository's product dense index.
 
@@ -173,7 +229,7 @@ def build_product_dense(
         session.commit()
 
     previous: DenseIndex | None = None
-    if (directory / "manifest.json").is_file():
+    if (directory / "manifest.json").is_file() and not force:
         previous = load_dense_index(root, config)
     previous_digests = set(previous.text_digests) if previous is not None else set()
     needed = set(texts) - previous_digests
@@ -200,6 +256,8 @@ def build_product_dense(
         precomputed_digests=set(texts) & previous_digests,
         sort_key=sort_key,
         allow_changed_texts=True,
+        force=force,
+        publish=False,
     )
     content_after = content_fingerprint_repository(engine, repository).fingerprint
     if content_after != content_fingerprint or built.index_key != index_key:
@@ -221,12 +279,6 @@ def build_product_dense(
             ).all()
         )
         rows_match = existing_rows == desired
-        structural_match = (
-            index_row.status == "ready"
-            and index_row.content_fingerprint == content_fingerprint
-            and int(index_row.issue_count) == len(current)
-            and int(index_row.dimensions) == int(config["dimensions"])
-        )
         if not rows_match:
             session.execute(
                 delete(IssueEmbedding).where(IssueEmbedding.embedding_index_id == index_row.id)
@@ -242,14 +294,22 @@ def build_product_dense(
             ]
             session.execute(insert(IssueEmbedding), insert_rows)
             db_rows_written = len(insert_rows)
-        if not structural_match:
-            index_row.status = "ready"
-            index_row.completed_at = datetime.now(UTC)
-        # Restore the metadata in case this was a resume after a file-only build.
+        # Keep the row "building" until the pending manifest is the live one.
         index_row.config = dict(config)
         index_row.dimensions = int(config["dimensions"])
         index_row.content_fingerprint = content_fingerprint
         index_row.issue_count = len(current)
+        index_row.status = "building"
+        session.commit()
+
+    if (directory / PENDING_MANIFEST_NAME).is_file():
+        publish_dense_index(root, config)
+
+    with Session(engine) as session:
+        repo_row = _repository_row(session, repository)
+        assert repo_row is not None
+        index_row = _embedding_index_row(session, int(repo_row.id), index_key)
+        assert index_row is not None
         index_row.status = "ready"
         if index_row.completed_at is None:
             index_row.completed_at = datetime.now(UTC)
@@ -271,16 +331,47 @@ def build_product_dense(
         new_or_changed_texts=len(needed) if not already_complete else 0,
         reused_texts=len(set(texts) & previous_digests),
         build_seconds=round(seconds, 2),
-        index_bytes=(directory / "vectors.npy").stat().st_size,
+        index_bytes=int(built.vectors.nbytes),
         already_complete=already_complete,
         db_rows_written=db_rows_written,
     )
+
+
+def build_product_dense(
+    engine: Any,
+    repository: str,
+    setting: DenseSetting,
+    embed: Callable[[Sequence[str]], np.ndarray],
+    *,
+    index_root: Path = PRODUCT_INDEX_ROOT,
+    batch_size: int = 8,
+    progress: Progress | None = None,
+    sort_key: Callable[[str], int] | None = None,
+    force: bool = False,
+) -> BuildResult:
+    """Build one repository under an exclusive directory lock."""
+
+    config = dense_index_config(setting, setting.model_spec)
+    directory = index_directory(product_index_root(repository, index_root), config)
+    with _build_lock(directory):
+        return _build_product_dense_locked(
+            engine,
+            repository,
+            setting,
+            embed,
+            index_root=index_root,
+            batch_size=batch_size,
+            progress=progress,
+            sort_key=sort_key,
+            force=force,
+        )
 
 
 __all__ = [
     "PRODUCT_INDEX_ROOT",
     "BuildResult",
     "CurrentSnapshotText",
+    "build_is_active",
     "build_product_dense",
     "current_snapshot_texts",
     "product_index_root",

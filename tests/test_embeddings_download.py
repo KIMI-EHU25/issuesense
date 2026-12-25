@@ -154,3 +154,27 @@ def test_download_confirmation_can_cancel_before_network(
     assert "Licence: Apache-2.0" in output.getvalue()
     assert "cancelled" in output.getvalue().lower()
     assert not (tmp_path / spec.folder / "1_Pooling" / "config.json").exists()
+
+
+def test_download_wrong_size_reports_size_not_only_hash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    spec = _spec()
+    monkeypatch.setitem(MODEL_SPECS, "granite", spec)
+    payloads = _payloads(spec)
+    first = file_url(spec, spec.files[0], base_url="https://example.test")
+    payloads[first] = b"bad"
+    assert (
+        download_model(
+            models_dir=tmp_path,
+            yes=True,
+            output=io.StringIO(),
+            opener=_Opener(payloads),
+            base_url="https://example.test",
+        )
+        == 1
+    )
+    error = capsys.readouterr().err
+    assert "downloaded model file has the wrong size" in error
+    assert "SHA-256 mismatch" not in error
+    assert not (tmp_path / spec.folder / spec.files[0].name).exists()

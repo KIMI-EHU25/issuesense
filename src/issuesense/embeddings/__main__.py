@@ -18,6 +18,7 @@ from issuesense.embeddings.index import (
 )
 from issuesense.embeddings.product import (
     PRODUCT_INDEX_ROOT,
+    build_is_active,
     build_product_dense,
     current_snapshot_texts,
 )
@@ -168,16 +169,37 @@ def _status(args: argparse.Namespace) -> int:
                 except IssueSenseError:
                     content = None
             directory = index_directory(root / repository.replace("/", "__"), config)
+            active_build = build_is_active(directory)
+            stale_building = row is not None and row.status == "building" and not active_build
             if row is None:
                 state = "missing"
-            elif row.status == "building":
+            elif row.status == "building" and active_build:
                 state = "loading"
+            elif stale_building:
+                if not (directory / "manifest.json").is_file():
+                    state = "missing"
+                elif row.dimensions != int(config["dimensions"]) or (
+                    content is not None and row.content_fingerprint != content
+                ):
+                    state = "incompatible"
+                else:
+                    state = "incompatible"
+                    try:
+                        old_index = load_dense_index(root / repository.replace("/", "__"), config)
+                    except IssueSenseError:
+                        pass
+                    else:
+                        snapshot = current_snapshot_texts(engine, repository)
+                        if int(row.issue_count) == len(snapshot) and set(
+                            old_index.text_digests
+                        ) >= {item.digest for item in snapshot}:
+                            state = "ready"
             elif row.dimensions != int(config["dimensions"]) or (
                 content is not None and row.content_fingerprint != content
             ):
                 state = "incompatible"
             elif not (directory / "manifest.json").is_file():
-                state = "loading" if (directory / "BUILDING.json").is_file() else "missing"
+                state = "loading" if active_build else "missing"
             else:
                 try:
                     load_dense_index(root / repository.replace("/", "__"), config)
@@ -188,6 +210,16 @@ def _status(args: argparse.Namespace) -> int:
             if row is not None:
                 print(f" -- issues {row.issue_count}, index {row.index_key}", end="")
             print()
+            if state in {"missing", "incompatible"}:
+                print(f"  next: python -m issuesense.embeddings build {repository}")
+            elif state == "ready" and stale_building:
+                print(
+                    "  next: the previous complete index is still usable; rerun "
+                    "python -m issuesense.embeddings build "
+                    f"{repository} to finish the interrupted rebuild"
+                )
+            elif state == "loading":
+                print("  next: wait for the running build to finish")
     finally:
         engine.dispose()
     return 0

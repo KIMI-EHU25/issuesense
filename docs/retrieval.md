@@ -85,6 +85,16 @@ The R2b evaluation indices live in `data/embeddings/<index_key>/` and are not
 the product indices. Pass an explicit `index_root` to use a non-default
 location.
 
+A product build holds an advisory `BUILDING.lock` in its index directory for
+the whole operation. `loading` is reported only while that lock is actually
+held by a live build. After a crash or Ctrl-C the operating system releases
+the lock: a complete previous index is used again if its digest coverage and
+issue count still fit the current snapshot; otherwise readiness is
+`incompatible` (or `missing` when there is no complete manifest), never
+`loading` for ever. `status` prints the `python -m issuesense.embeddings
+build <repository>` command when a rebuild is needed. The lock is a file, not
+a new database table or column.
+
 ## Hybrid
 
 Hybrid is reciprocal-rank fusion:

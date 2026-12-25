@@ -28,6 +28,7 @@ POOLING = "cls"
 NORMALISATION = "l2"
 NUMBER_TYPE = "float32"
 MANIFEST_NAME = "manifest.json"
+PENDING_MANIFEST_NAME = "manifest.pending.json"
 VECTOR_FILE = "vectors.npy"
 BUILDING_NAME = "BUILDING.json"
 PARTS_DIR = "parts"
@@ -208,6 +209,8 @@ def build_dense_index(
     precomputed_digests: set[str] | None = None,
     sort_key: Callable[[str], int] | None = None,
     allow_changed_texts: bool = False,
+    force: bool = False,
+    publish: bool = True,
 ) -> DenseIndex:
     """Build/resume an index. ``texts`` maps digest -> text, never persisted."""
 
@@ -220,9 +223,11 @@ def build_dense_index(
     dimensions = int(config["dimensions"])
     if (directory / MANIFEST_NAME).is_file():
         existing = load_dense_index(index_root, config)
-        if set(existing.text_digests) == set(texts):
+        if set(existing.text_digests) == set(texts) and not force:
+            if not publish:
+                (directory / PENDING_MANIFEST_NAME).unlink(missing_ok=True)
             return existing
-        if not allow_changed_texts:
+        if set(existing.text_digests) != set(texts) and not allow_changed_texts:
             raise DenseIndexError("existing dense index covers different texts")
 
     directory.mkdir(parents=True, exist_ok=True)
@@ -274,9 +279,13 @@ def build_dense_index(
             done[digest] = vector
 
     vectors = np.stack([done[digest] for digest in ordered]).astype(np.float32, copy=False)
-    temp = directory / ".vectors.tmp.npy"
+    fd, temp_name = tempfile.mkstemp(dir=directory, prefix=".vectors-", suffix=".npy")
+    os.close(fd)
+    temp = Path(temp_name)
     np.save(temp, vectors)
-    vector_path = directory / VECTOR_FILE
+    vector_sha256 = _sha256_file(temp)
+    vector_name = f"vectors-{vector_sha256}.npy"
+    vector_path = directory / vector_name
     os.replace(temp, vector_path)
     manifest = {
         "schema": INDEX_SCHEMA,
@@ -286,10 +295,35 @@ def build_dense_index(
         "text_count": len(ordered),
         "vector_count": len(ordered),
         "text_digests": ordered,
-        "vector_file": VECTOR_FILE,
-        "vector_sha256": _sha256_file(vector_path),
+        "vector_file": vector_name,
+        "vector_sha256": vector_sha256,
     }
-    _write_json_atomic(directory / MANIFEST_NAME, manifest)
+    if publish:
+        _write_json_atomic(directory / MANIFEST_NAME, manifest)
+        building = directory / BUILDING_NAME
+        if building.exists():
+            building.unlink()
+        parts = directory / PARTS_DIR
+        if parts.exists():
+            shutil.rmtree(parts)
+        return load_dense_index(index_root, config)
+    _write_json_atomic(directory / PENDING_MANIFEST_NAME, manifest)
+    return DenseIndex(
+        config=dict(config),
+        index_key=key,
+        text_digests=tuple(ordered),
+        vectors=vectors,
+    )
+
+
+def publish_dense_index(index_root: Path, config: Mapping[str, Any]) -> DenseIndex:
+    """Atomically switch to a fully built pending manifest and clean its staging files."""
+
+    directory = index_root / index_key_for_config(config)
+    pending = directory / PENDING_MANIFEST_NAME
+    if not pending.is_file():
+        raise DenseIndexError("pending dense index manifest is missing")
+    os.replace(pending, directory / MANIFEST_NAME)
     building = directory / BUILDING_NAME
     if building.exists():
         building.unlink()
@@ -309,4 +343,5 @@ __all__ = [
     "index_directory",
     "index_key_for_config",
     "load_dense_index",
+    "publish_dense_index",
 ]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -25,7 +26,6 @@ from issuesense.contracts import (
     RetrieverUnavailableError,
 )
 from issuesense.embeddings.index import (
-    BUILDING_NAME,
     DenseIndex,
     DenseIndexError,
     dense_index_config,
@@ -110,13 +110,19 @@ class DenseRetriever:
 
     def _signature(self, repository: str) -> tuple[tuple[int, int, int, int], ...] | None:
         directory = index_directory(self._root(repository), self._config())
-        signature: list[tuple[int, int, int, int]] = []
-        for name in ("manifest.json", "vectors.npy"):
-            try:
-                stat = (directory / name).stat()
-            except OSError:
+        manifest_path = directory / "manifest.json"
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            vector_name = str(manifest.get("vector_file", "vectors.npy"))
+            if Path(vector_name).name != vector_name:
                 return None
-            signature.append((stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
+            paths = (manifest_path, directory / vector_name)
+            signature = []
+            for path in paths:
+                stat = path.stat()
+                signature.append((stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
+        except (OSError, ValueError, TypeError):
+            return None
         return tuple(signature)
 
     def _status_readiness(
@@ -194,9 +200,12 @@ class DenseRetriever:
             return self._status_readiness(repository, IndexStatus.MODEL_MISSING)
         config = self._config()
         directory = index_directory(self._root(repository), config)
-        if (directory / BUILDING_NAME).exists() and not (directory / "manifest.json").is_file():
-            return self._status_readiness(repository, IndexStatus.LOADING)
+        from issuesense.embeddings.product import build_is_active
+
+        building_active = build_is_active(directory)
         if not (directory / "manifest.json").is_file():
+            if building_active:
+                return self._status_readiness(repository, IndexStatus.LOADING)
             return self._status_readiness(repository, IndexStatus.MISSING)
         try:
             index = load_dense_index(self._root(repository), config)
@@ -207,8 +216,12 @@ class DenseRetriever:
             if row is None:
                 return self._status_readiness(repository, IndexStatus.MISSING)
             if row.status == "building":
-                return self._status_readiness(repository, IndexStatus.LOADING)
-            if row.status != "ready" or row.dimensions != index.config["dimensions"]:
+                if building_active:
+                    return self._status_readiness(repository, IndexStatus.LOADING)
+                # A stale record must not block forever.  Fall through to the
+                # full content check and old-index validation; the worker
+                # verifies digest coverage before any use.
+            elif row.status != "ready" or row.dimensions != index.config["dimensions"]:
                 return self._status_readiness(repository, IndexStatus.INCOMPATIBLE)
             if content_fingerprint is None:
                 content_fingerprint = self._current_content_fingerprint(repository)
