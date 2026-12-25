@@ -91,11 +91,12 @@ uv run python eval/r6_decide.py runs/r6/results.json --dataset runs/r6/dataset.j
 ### 8. CPU speed, after the decision, in its own file
 
 ```
-uv run python eval/r6_speed.py --dataset runs/r6/dataset.json --results runs/r6/results.json --index-root runs/r6/dense --protocol-freeze eval/r6-protocol-freeze.json --dataset-freeze eval/r6-dataset-freeze.json --output runs/r6/speed.json
+uv run python eval/r6_speed.py --dataset runs/r6/dataset.json --results runs/r6/results.json --index-root runs/r6/dense --bm25-index-root runs/r6/bm25 --protocol-freeze eval/r6-protocol-freeze.json --dataset-freeze eval/r6-dataset-freeze.json --output runs/r6/speed.json
 ```
 
-This reads `results.json` and writes only `runs/r6/speed.json`; `results.json`
-is not changed afterwards.
+The speed step builds its own `runs/r6/bm25` search index from the same R6
+database when it is missing/mismatched. This reads `results.json` and writes only
+`runs/r6/speed.json`; `results.json` is not changed afterwards.
 
 ### 9. Report
 

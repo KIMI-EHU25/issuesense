@@ -31,7 +31,7 @@ from issuesense.embeddings.texts import state_text
 from issuesense.evaluation.bm25 import all_settings
 from issuesense.evaluation.corpus import load_corpus
 from issuesense.evaluation.dataset import load_dataset
-from issuesense.evaluation.search import LoadedSearchIndex, load_search_index
+from issuesense.evaluation.search import LoadedSearchIndex, build_search_index, load_search_index
 from issuesense.models import Issue, Repository
 from issuesense.retrieval.dense import DenseRetriever
 from issuesense.retrieval.hybrid import HybridRetriever
@@ -141,9 +141,17 @@ def main(argv: list[str] | None = None) -> int:
     node_ids: dict[str, dict[int, str]] = {}
     for repo in repositories:
         t = time.perf_counter()
-        bm25_loaded[repo] = load_search_index(
-            engine, repo, bm25_all[final_bm25_index], index_root=args.bm25_index_root
-        )
+        try:
+            bm25_loaded[repo] = load_search_index(
+                engine, repo, bm25_all[final_bm25_index], index_root=args.bm25_index_root
+            )
+        except Exception:
+            build_search_index(
+                engine, repo, bm25_all[final_bm25_index], index_root=args.bm25_index_root
+            )
+            bm25_loaded[repo] = load_search_index(
+                engine, repo, bm25_all[final_bm25_index], index_root=args.bm25_index_root
+            )
         bm25_load[repo] = time.perf_counter() - t
         node_ids[repo] = _node_ids(engine, repo)
     adapters = {repo: _BM25Adapter(bm25_loaded[repo], node_ids[repo]) for repo in repositories}
