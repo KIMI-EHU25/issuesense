@@ -1,0 +1,18 @@
+{
+ "distinct_issues": 120,
+ "excluded_issues": 1464,
+ "quotas": {
+  "closed_by_merged_pr": 30,
+  "duplicate": 30,
+  "related_merged_pr": 30,
+  "reopened": 30
+ },
+ "seed": 20261229,
+ "selected": {
+  "closed_by_merged_pr": 30,
+  "duplicate": 30,
+  "related_merged_pr": 30,
+  "reopened": 30
+ },
+ "verdicts": null
+}

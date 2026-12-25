@@ -96,9 +96,16 @@ Comment kinds, in priority order:
 * `explanation`: a team comment gives the reason for the present behaviour or
   says it is intended. Plans, implementation advice, "we do not support X
   yet" without a reason, and guesses such as "I do not know if" do not count.
-* `unclassified`: if nothing matches, at most two of the latest team comments
-  are shown as plain source links without a label. A later team comment that
-  contradicts a fix is also shown this way.
+* `unclassified`: comments are no longer labelled in the Beta. At most three
+  comments per issue are shown as plain source links: the latest eligible
+  comments, newest first, with ties broken by `created_at` and then node ID.
+  Eligible means a stored public comment that is not by a bot, not minimized,
+  and not empty after quoted lines and HTML comments are removed. The
+  author's role does not matter, and there is no length or greeting filter.
+  The excerpt starts at the beginning of the cleaned comment. The order is
+  not a label. If fewer comments than `comments_total` are stored, the
+  evidence availability is `incomplete` rather than `complete`, so the page
+  can say the newest comment might not be the latest.
 
 `DISABLED_COMMENT_KINDS` in `rules.py` is the one Beta switch: a comment kind
 whose audited precision is below 90% (unclear cases excluded) is listed
@@ -110,6 +117,12 @@ the 90% gate. For `declined` every one of the 83 uv comments was checked:
 43 correct, 32 wrong (mostly "closing due to lack of follow-up"), 8 unclear.
 The disabled comments remain visible as unclassified source links, so in the
 Beta a resolution label only comes from GitHub's own records.
+Every comment is returned as `unclassified`; their position gives no kind
+label. A later contradicting team comment still withholds
+`closed_by_merged_pr`; that is a label caution, not a reason to choose which
+comments appear. The stored comment rules and all four switched-off kinds
+remain in `rules.py` for later research, but the displayed comment list is
+the same no matter what the classifier returns.
 
 ## Labels: what each one says and does not say
 
@@ -154,19 +167,43 @@ source stays visible next to the fix.
 
 `StoredEvidenceProvider.get_many` reads only the database. It returns one
 `IssueEvidence` per requested node ID even when the issue has no state row.
-It accepts `audited_repositories` (default `astral-sh/uv` only); issues in
-every other repository are returned as `not_fetched` with `not_checked`
-even when evidence rows exist, while they remain searchable. `ruff` evidence
-is therefore shown as not checked until it has its own audit.
+It accepts `audited_repositories` (default `astral-sh/uv` and
+`astral-sh/ruff`); issues in every other repository are returned as
+`not_fetched` with `not_checked` even when evidence rows exist, while they
+remain searchable. A repository is added only after an audit of its own.
 It issues a fixed number of SQL queries independent of the number of issues.
 It returns at most eight evidence items, best first, with `items_total` and
-`truncated`; excerpts are at most 400 characters, start with the matched
-sentence and continue with the text after it. A numbered list marker such as
-`1.` does not end the sentence. A removed fenced code block is represented by
+`truncated`; excerpts are at most 400 characters and start at the beginning of
+the cleaned comment. A removed fenced code block is represented by
 `[code block]`. Control and invisible characters are removed. Every source URL
 starts with `https://github.com/`. No score or confidence number is exposed.
 
 ## Audit status
 
-Audit date: 2026-12-24, rules version 1.2. Precision figures are awaiting the
-Manager's confirmation and are intentionally not stated here yet.
+Date: 2026-12-25, rules version 1.2. The sample was drawn from issues that no
+earlier audit had used, and the code, the questions and the limits were fixed
+before the first claim was judged. Two AI agents judged every claim separately
+against GitHub, without seeing each other's answers; no person judged them. The
+table counts a claim as correct only if both agents did.
+
+| Label | uv | 95% interval | ruff | 95% interval |
+|---|---|---|---|---|
+| `closed_by_merged_pr` | 30 of 30 | 0.89 to 1.00 | 25 of 25 | 0.87 to 1.00 |
+| `related_merged_pr` | 30 of 30 | 0.89 to 1.00 | 24 of 25 | 0.80 to 0.99 |
+| `duplicate` | 30 of 30 | 0.89 to 1.00 | 25 of 25 | 0.87 to 1.00 |
+| `reopened` | 30 of 30 | 0.89 to 1.00 | 25 of 25 | 0.87 to 1.00 |
+
+In the sample 219 of 220 claims are correct. Separately, the two judges gave the
+same answer for 219 of 220 claims. The two numbers are equal by chance and mean
+different things: both judges found the one claim that is not correct (ruff
+3893, related PR 10158), but one called it wrong and the other unclear.
+
+That claim rests only on a comment of a project member that names a PR in
+passing. This is the weakest source of `related_merged_pr`: 484 of 1,588 labels
+in uv and 236 of 1,450 in ruff have no other one. One AI agent read 60 more of
+them, chosen at random, 30 per repository: in 55 the PR deals with the subject of
+the issue, in 5 it is mentioned in passing (95% interval of the share 0.82 to
+0.96). The label stays, because it only says that the PR is related, and the
+page links the source. The samples are small: they do not prove that 95% of all labels are
+correct. "Correct" means that the label says what GitHub records. It does not
+mean that a problem was solved.
