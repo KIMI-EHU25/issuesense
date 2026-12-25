@@ -225,7 +225,7 @@ repository. After a state-only line such as "Closed without verified fix", the
 beginning of the newest comment is shown below it as a source finding:
 `Latest comment · 2025-04-04 · "..." · View on GitHub`. The label is "Recent
 comment" instead when evidence availability is not complete. The newest comment
-is chosen by date, with ties by node ID, never by kind or role. The line has no
+is chosen by date, with ties by the higher node ID as in the server, never by kind or role. The line has no
 author name and carries "..." when the comment text is cut. It is not shown
 under a PR or duplicate result. Comments show one byline, "Comment · GitHub
 role: member · 2025-04-04", the excerpt and a source link; duplicate links are

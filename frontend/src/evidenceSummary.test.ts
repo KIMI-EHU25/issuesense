@@ -168,7 +168,7 @@ describe("best evidence one-liner", () => {
     expect(chosen?.sourceUrl).toBe(commentItem.source_url);
   });
 
-  it("breaks an equal-date newest-comment tie by node ID", () => {
+  it("breaks an equal-date tie like the server, whatever the order of the items", () => {
     const base = commentItem.comment;
     if (!base) {
       throw new Error("the comment fixture is missing");
@@ -178,11 +178,12 @@ describe("best evidence one-liner", () => {
       ...evidenceOne,
       labels: ["closed_without_verified_fix"],
       items: [
-        { ...commentItem, comment: { ...base, node_id: "C_c", created_at: sameDate } },
         { ...commentItem, comment: { ...base, node_id: "C_b", created_at: sameDate } },
+        { ...commentItem, comment: { ...base, node_id: "C_c", created_at: sameDate } },
+        { ...commentItem, comment: { ...base, node_id: "C_a", created_at: sameDate } },
       ],
     };
-    expect(latestComment(evidence)?.comment.node_id).toBe("C_b");
+    expect(latestComment(evidence)?.comment.node_id).toBe("C_c");
   });
 
   it("returns no latest comment when the evidence has no comment", () => {

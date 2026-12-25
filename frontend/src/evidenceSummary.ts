@@ -65,7 +65,8 @@ function isNewerComment(candidate: CommentEvidence, current: CommentEvidence): b
   if (candidateTime !== currentTime) {
     return candidateTime > currentTime;
   }
-  return candidate.node_id < current.node_id;
+  // Same order as the server: newest first, then the higher node ID.
+  return candidate.node_id > current.node_id;
 }
 
 /** The newest comment of any kind or role; a date tie is broken by node ID. */
