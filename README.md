@@ -107,13 +107,15 @@ The page has three main screens:
 | ![The search form](docs/screenshots/search.png) | ![An issue with its sources and labels](docs/screenshots/issue-view.png) |
 
 Results are short at first: rank, title, state, date and one evidence line.
+A state-only line such as “Closed without verified fix” adds the newest comment
+with its date, a quoted beginning and a “View on GitHub” source link.
 The details button opens the issue labels, evidence items, changed files
 and GitHub links. The Issue view has its own address
 (`#/issue/astral-sh/uv/…`) and survives back, forward and reload. In the detail
 list, pull requests show their repository, number and state; up to five changed
-files are shown first and “and N more files” opens the rest. Comments show who
-wrote them, their date, excerpt and a source link. A cut list or an unchecked
-evidence state is stated explicitly.
+files are shown first and “and N more files” opens the rest. Comments show a
+line with their GitHub role and date, excerpt and a source link. A cut list or
+an unchecked evidence state is stated explicitly.
 
 ## What the labels mean
 
