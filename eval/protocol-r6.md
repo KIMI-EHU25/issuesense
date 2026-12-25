@@ -1,7 +1,7 @@
 # IssueSense R6 — protocol of the final evaluation
 
-**STATUS: reviewed by the Advisor on 2026-12-25 and amended as required. NOT
-FROZEN. No playwright, vite or pydantic data have been fetched and no R6 score
+**STATUS: reviewed by the Advisor on 2026-12-25, amended as required, and the
+reading of unrecorded text changes approved the same day. NOT FROZEN. No playwright, vite or pydantic data have been fetched and no R6 score
 exists.** Nothing of R6 starts before the protocol freeze of section 6 exists.
 
 ## 1. Fixed inputs
@@ -148,21 +148,79 @@ equal rounded sums tie to lower issue number. No extra weight is used.
   - A stored version marked as a gap is unavailable until the next version.
   - A title is unavailable between two renames whose old and new title do not
     fit together.
-  - The newest stored version can differ from the current text although no edit
-    is missing: GitHub does not record a ticked checkbox as an edit, and it
+  - The newest stored body can differ from the current text although no edit is
+    missing: GitHub does not record a ticked checkbox as an edit, and it
     rewrites issue references itself when an issue moves to another repository.
-    If the two texts are equal after checkbox marks, issue and pull request
-    references and white space are normalised, the newest stored version stays
-    in force. Otherwise the body is unavailable after that version. Report the
-    number of issues in each of these groups.
+    The approved policy for this case follows below.
   - The original text at creation stays available, so queries do not change.
     Snapshot uses the current text and does not change.
+
+  Policy for unrecorded changes, approved by the Advisor on 2026-12-25:
+
+  When the newest stored historical body differs from the currently returned
+  body, but no intermediate edit history is known to be missing, the newest
+  stored historical version may remain in force if the entire difference is
+  attributable exclusively to recognized checkbox-state changes, verifiable
+  GitHub-generated issue-reference rewrites associated with issue transfers, or
+  insignificant formatting differences arising from those transformations.
+
+  Normalization is used only to classify the discrepancy.
+
+  Historical Replay must continue to use the stored historical text itself. It
+  must not substitute the current body, insert subsequently rewritten
+  references, or introduce future content.
+
+  Normalization must be deterministic, narrowly scoped and frozen before final
+  repository access.
+
+  Whitespace normalization must not conceal substantive changes to source-code
+  indentation, code blocks, technical logs or other meaningful content.
+
+  If any unexplained substantive difference remains, treat the affected body as
+  unavailable after the last supported historical version until a valid version
+  can again be established.
+
+  This exception does not override the missing-history policy for known
+  intermediate edit-history gaps.
+
+  Count and report all applications of this exception by repository and
+  discrepancy category.
+
+  The exact test for this policy. All of these must hold, otherwise the
+  difference is unexplained:
+
+  1. GitHub's time of the last edit of the body equals the time of the newest
+     stored version, or GitHub records no edit and only the original is stored.
+  2. Both texts are cut at two kinds of places: a checkbox `[ ]` or `[x]` right
+     after a list marker at the start of a line, and an issue or pull request
+     reference, written `#N`, `owner/name#N` or
+     `https://github.com/owner/name/issues/N` (or `/pull/N`). Everything between
+     these places is identical byte for byte. **No white space is ignored.**
+     The number, order and kind of the places are the same.
+  3. Text in code blocks and inline code is not cut; it must be identical.
+  4. A checkbox may differ only in its mark. A reference may differ in two ways:
+     the new form is the full name of the same issue (`#7` in `own/repo` becomes
+     `own/repo#7`), or it names another address because the issue moved. A short
+     reference may not lose its repository, and an address stays an address; the
+     anchor of a comment may be lost when the issue moved.
+  5. A moved address counts only if GitHub confirms it: one read-only request
+     for the old address, made during the single acquisition, must lead to the
+     new one. After a network error the request is repeated before the dataset
+     freeze; any other answer means unexplained.
+
+  Categories in the report: checkbox; full name of the same issue; moved issue;
+  their combinations; unexplained.
 
   Effect on the development data (Manager's calculation): six issues are at the
   limit (uv 2658, 22043; ruff 970, 4798, 10578, 18972). In Replay some ranks
   move, but no Hit@1, 3, 5 or 10 changes for BM25 60, dense 1 or hybrid 13, and
-  MRR@10 changes by at most 0.0002. In 37 issues the newest version differs from
-  the current text, all of them only by checkboxes or references.
+  MRR@10 changes by at most 0.0002. Hit@5 for Replay titles stays 176, 199 and
+  210 of 439. The 210 belongs to the fixed hybrid 13; the cross-scored hybrid of
+  the development report, 205 of 439, is a different number and stays as it is.
+  In 37 issues (3 uv, 34 ruff) the newest version differs from the current text.
+  All pass the test: 22 checkbox, 4 full name of the same issue, 5 moved issue,
+  4 both kinds of reference, 2 checkbox with both kinds of reference. GitHub
+  confirmed all 18 moved addresses. None is unexplained.
 - **Ground truth is the duplicate-link snapshot at the corpus freeze**, not
   a time-travel reconstruction of links. Start from duplicate_link rows with
   `is_current=true` whose target is a stored issue in the same repository;
@@ -412,4 +470,8 @@ planning numbers. Reviewed text: SHA-256
 Advisor required seven amendments, which are included here: history gaps
 (3.3), corpus time (1), order of the confirmatory claims (4), two freeze
 records (1, 6), text-free files (6), undefined cases (4), defects and
-interruptions (8). The final SHA-256 is written in the protocol freeze.
+interruptions (8). SHA-256 of the text with these amendments:
+`cd2b5f3a6872bfa4d8c2664caad83c1a9b56ed09ba7b877bc10290469203230b`. The policy
+for unrecorded changes in 3.3 was approved afterwards, on the same day, and is
+the only addition since then. The final SHA-256 is written in the protocol
+freeze.
