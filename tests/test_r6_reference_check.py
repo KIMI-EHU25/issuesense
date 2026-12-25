@@ -135,11 +135,12 @@ def test_final_reference_access_requires_and_accepts_valid_protocol_freeze(
     called: list[object] = []
     seen: list[list[tuple[str, str]]] = []
     monkeypatch.setattr(r6_reference_check, "require_r6_database", lambda *a, **k: "issuesense_r6")
-    monkeypatch.setattr(
-        r6_reference_check,
-        "run",
-        lambda candidates, output, **kwargs: seen.append(list(candidates)) or 0,
-    )
+
+    def record_run(candidates: object, output: object, **kwargs: object) -> int:
+        seen.append(list(candidates))  # type: ignore[arg-type]
+        return 0
+
+    monkeypatch.setattr(r6_reference_check, "run", record_run)
 
     def record_valid(path: object) -> dict[str, object]:
         called.append(path)
