@@ -156,8 +156,10 @@ first five in **12** cases for Semantic Search and **14** for Keyword Search.
   later changes.
 - Evidence lists can be cut: at most eight items and 400 characters per comment
   excerpt are shown, and the page says when a list was cut.
-- No user names are stored or shown. Author information is limited to the
-  GitHub role at fetch time and whether the commenter opened the issue.
+- Names, logins and avatars of authors are not requested or stored. Text written
+  by people is shown as it is and can contain names. Author information is
+  limited to the GitHub role at fetch time and whether the commenter opened the
+  issue.
 - The evidence rules are heuristics on stored text, not a model or a verdict.
   Read the linked sources before treating an issue as a fix.
 - Hybrid retrieval is not offered by the page; it remains an evaluation tool.
