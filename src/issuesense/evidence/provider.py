@@ -547,13 +547,15 @@ class StoredEvidenceProvider:
             )
         )
         ordered = [entry[2] for entry in items]
-        total = len(ordered)
-        truncated = total > MAX_ITEMS
+        shown_comments = sum(1 for item in ordered if item.comment is not None)
+        total = len(ordered) - shown_comments + len(comment_assessments)
+        displayed = tuple(ordered[:MAX_ITEMS])
+        truncated = total != len(displayed)
         return IssueEvidence(
             issue_node_id=issue.node_id,
             availability=availability,
             labels=labels,
-            items=tuple(ordered[:MAX_ITEMS]),
+            items=displayed,
             items_total=total,
             truncated=truncated,
             fetched_at=state.fetched_at,

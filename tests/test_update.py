@@ -566,3 +566,27 @@ def test_after_an_issue_change_a_stop_in_evidence_reports_keyword_search_ready(
     message = str(caught.value)
     assert "update stopped at evidence" in message
     assert "Keyword Search is ready" in message
+
+
+def test_stop_readiness_uses_the_existing_dense_index_check_not_a_new_retriever(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class _ReadyBM25:
+        def readiness(self, repository: str) -> SimpleNamespace:
+            return SimpleNamespace(status=SimpleNamespace(value="ready"))
+
+    monkeypatch.setattr(
+        "issuesense.retrieval.bm25.BM25Retriever",
+        lambda *args, **kwargs: _ReadyBM25(),
+    )
+    monkeypatch.setattr(update, "_dense_index_is_current", lambda *args: (True, 2, 2))
+    message = update._search_usability(
+        _unused_engine(),
+        "astral-sh/uv",
+        keyword_index_root=Path("/tmp/not-used-keyword"),
+        vector_index_root=Path("/tmp/not-used-vectors"),
+        models_dir=None,
+        device=None,
+    )
+    assert "Semantic Search is ready" in message
+    assert "loading" not in message
