@@ -1,10 +1,9 @@
 # Retrieval
 
-IssueSense's dense and hybrid evaluation added dense and hybrid retrieval beside
-the existing BM25 index. The dense product-readiness checks made the dense path
-ready for product use with current-text indices and
-`python -m issuesense.embeddings` commands. The frozen dense and hybrid
-evaluation rules remain in
+IssueSense offers dense retrieval and BM25 keyword retrieval; hybrid retrieval
+exists for evaluation only. The product builds its dense index from the current
+issue texts with the `python -m issuesense.embeddings` commands. The frozen rules
+of the dense and hybrid evaluation are in
 [`eval/protocol-r2b.md`](../eval/protocol-r2b.md).
 
 ## Texts and vectors
@@ -84,8 +83,8 @@ manifest and their `issue_embedding` rows are replaced. Partial `parts/` plus
 contains counts only, never issue text.
 
 The dense and hybrid evaluation indices live in
-`data/embeddings/<index_key>/` and are not the product indices. Pass an explicit `index_root` to use a non-default
-location.
+`data/embeddings/<index_key>/` and are not the product indices. Pass an explicit
+`index_root` to use a non-default location.
 
 A product build holds an advisory `BUILDING.lock` in its index directory for
 the whole operation. `loading` is reported only while that lock is actually
@@ -209,10 +208,11 @@ ordered dense index, k, depth (k 20 then 60; depth 50 then 100). Tests live in
 - A content change invalidates the cached dense state (content fingerprint);
   rerun `build` to re-embed only new/changed texts and refresh the index.
 - The PG mirror is optional for the dense and hybrid benchmark. pgvector is
-  exact `<=>` cosine. Scores are compared before rounding within `0.000001`; order may differ
-  only for file-score gaps below `0.000002` (those cases are listed separately).
-- Dense and hybrid retrieval are not enabled in the product until the dense
-  and hybrid evaluation's shipping gate is passed.
+  exact `<=>` cosine. Scores are compared before rounding within `0.000001`;
+  order may differ only for file-score gaps below `0.000002` (those cases are listed separately).
+- Dense retrieval (Semantic Search) is the default of the product and BM25
+  (Keyword Search) its named fallback. Hybrid retrieval stays an evaluation
+  tool and is not offered.
 
 ## Frozen dense and hybrid settings and local gate result
 
