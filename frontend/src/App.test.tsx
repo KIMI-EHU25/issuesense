@@ -477,7 +477,7 @@ describe("result states", () => {
     submitSearch();
 
     const message = await screen.findAllByText(
-      "Resolution evidence has not been evaluated for this repository.",
+      "Resolution evidence is not enabled for this repository.",
     );
     expect(message).toHaveLength(1);
     expect(document.body.textContent ?? "").not.toMatch(/no solution/i);

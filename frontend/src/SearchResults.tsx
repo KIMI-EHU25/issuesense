@@ -186,7 +186,7 @@ export default function SearchResults({
       ) : null}
       {noCheckedEvidence ? (
         <p className="evidence-not-evaluated" role="note">
-          Resolution evidence has not been evaluated for this repository.
+          Resolution evidence is not enabled for this repository.
         </p>
       ) : null}
 

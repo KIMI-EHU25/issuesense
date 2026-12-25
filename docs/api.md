@@ -233,7 +233,7 @@ displayed too.
 A cut evidence list or changed-file list says so explicitly. "Evidence not checked" is
 shown once for `not_fetched` and does not imply that no resolution exists. When
 no loaded result has checked evidence, one message above the results reads
-"Resolution evidence has not been evaluated for this repository." It is not
+"Resolution evidence is not enabled for this repository." It is not
 repeated for each result and does not mean that no solution exists. The
 `complete` evidence state reads "All linked pull requests and comments were
 read."

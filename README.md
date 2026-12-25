@@ -124,7 +124,7 @@ that it fixes the reported problem.
 The page never shows scores or percentages. `Closed without verified fix` and
 `Open, no resolution evidence found` are shown as prominently as
 `Closed by PR #1649 (merged)`. If no loaded result has checked evidence, the
-page says once above the results: “Resolution evidence has not been evaluated
+page says once above the results: “Resolution evidence is not enabled
 for this repository.”
 
 ## Evaluation results
@@ -150,7 +150,7 @@ first five in **12** cases for Semantic Search and **14** for Keyword Search.
   the allow-list and imported; their search quality has not been evaluated.
 - Evidence is stored only for issues already imported. In this Beta only
   `astral-sh/uv` has an audited evidence set; `astral-sh/ruff` shows “Resolution
-  evidence has not been evaluated for this repository.”
+  evidence is not enabled for this repository.”
 - Search uses the stored current title/body snapshot. It is not a live GitHub
   search. Re-import issues, rebuild the indexes and refresh evidence to see
   later changes.
