@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from dataclasses import dataclass, replace
+from dataclasses import field as dataclass_field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -45,6 +46,8 @@ class DatasetRepository:
     link_count: int
     link_accounting: dict[str, int]
     query_count: int
+    acquisition_started_at: str | None = None
+    acquisition_completed_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -55,6 +58,8 @@ class EvaluationDataset:
     repositories: dict[str, DatasetRepository]
     queries: tuple[DatasetQuery, ...]
     excluded_sources: tuple[dict[str, object], ...]
+    reference_confirmations: tuple[dict[str, object], ...] = ()
+    acquisition_windows: dict[str, dict[str, str]] = dataclass_field(default_factory=dict)
 
 
 def build_dataset(
@@ -275,6 +280,16 @@ def dataset_to_json(dataset: EvaluationDataset) -> dict[str, Any]:
                 "link_count": repo.link_count,
                 "link_accounting": repo.link_accounting,
                 "query_count": repo.query_count,
+                **(
+                    {"acquisition_started_at": repo.acquisition_started_at}
+                    if repo.acquisition_started_at is not None
+                    else {}
+                ),
+                **(
+                    {"acquisition_completed_at": repo.acquisition_completed_at}
+                    if repo.acquisition_completed_at is not None
+                    else {}
+                ),
             }
             for slug, repo in dataset.repositories.items()
         },
@@ -291,6 +306,16 @@ def dataset_to_json(dataset: EvaluationDataset) -> dict[str, Any]:
             for query in dataset.queries
         ],
         "excluded_sources": list(dataset.excluded_sources),
+        **(
+            {"reference_confirmations": list(dataset.reference_confirmations)}
+            if dataset.reference_confirmations
+            else {}
+        ),
+        **(
+            {"acquisition_windows": dataset.acquisition_windows}
+            if dataset.acquisition_windows
+            else {}
+        ),
     }
 
 
@@ -314,6 +339,14 @@ def load_dataset(path: Path) -> EvaluationDataset:
             link_count=int(value["link_count"]),
             link_accounting={str(k): int(v) for k, v in value["link_accounting"].items()},
             query_count=int(value["query_count"]),
+            acquisition_started_at=(
+                str(value["acquisition_started_at"]) if "acquisition_started_at" in value else None
+            ),
+            acquisition_completed_at=(
+                str(value["acquisition_completed_at"])
+                if "acquisition_completed_at" in value
+                else None
+            ),
         )
         for slug, value in repo_values
     }
@@ -338,6 +371,13 @@ def load_dataset(path: Path) -> EvaluationDataset:
         repositories=repositories,
         queries=queries,
         excluded_sources=tuple(dict(item) for item in raw.get("excluded_sources", [])),
+        reference_confirmations=tuple(
+            dict(item) for item in raw.get("reference_confirmations", [])
+        ),
+        acquisition_windows={
+            str(slug): {str(k): str(v) for k, v in values.items()}
+            for slug, values in raw.get("acquisition_windows", {}).items()
+        },
     )
 
 

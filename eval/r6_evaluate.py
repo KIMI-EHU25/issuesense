@@ -14,8 +14,10 @@ from typing import Any
 
 import numpy as np
 from r6_dataset import exclusion_summary, load_frozen_dataset
+from r6_db import require_r6_database
 from r6_decide import decide_from_results
-from r6_guard import guard_repositories, protocol_sha256
+from r6_freeze import guard_for_scoring
+from r6_guard import protocol_sha256
 
 from issuesense.config import load_settings
 from issuesense.db import make_engine
@@ -33,6 +35,7 @@ from issuesense.evaluation.dataset import EvaluationDataset, ensure_dataset_fing
 from issuesense.evaluation.metrics import QueryOutcome, aggregate_metrics, hit
 from issuesense.evaluation.r2b import (
     bm25_top_lists,
+    candidate_dense_documents,
     dense_outcomes,
     hybrid_outcomes,
     hybrid_settings,
@@ -56,8 +59,26 @@ TRAINING_LIMIT = (
 )
 
 
-def _average(per_repository: Mapping[str, Mapping[str, float | int]]) -> dict[str, float]:
+def _unavailable(n: int, reason: str) -> dict[str, Any]:
+    return {"status": "unavailable", "n": n, "reason": reason}
+
+
+def _confirmatory_flags(
+    primary_interval: Sequence[float], secondary_interval: Sequence[float]
+) -> tuple[bool, bool]:
+    """Primary first; the secondary claim is allowed only if the primary gate is open."""
+
+    primary_confirmed = bool(primary_interval and primary_interval[0] > 0)
+    secondary_confirmed = bool(
+        primary_confirmed and secondary_interval and secondary_interval[0] > 0
+    )
+    return primary_confirmed, secondary_confirmed
+
+
+def _average(per_repository: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     repositories = sorted(per_repository)
+    if any(per_repository[repo].get("status") == "unavailable" for repo in repositories):
+        return _unavailable(0, "unweighted average unavailable: a repository has no observations")
     return {
         metric: sum(float(per_repository[repo][metric]) for repo in repositories)
         / len(repositories)
@@ -66,8 +87,19 @@ def _average(per_repository: Mapping[str, Mapping[str, float | int]]) -> dict[st
 
 
 def _summary(outcomes: Mapping[str, tuple[QueryOutcome, ...]]) -> dict[str, Any]:
-    per_repository = {repo: aggregate_metrics(values) for repo, values in outcomes.items()}
-    pooled = aggregate_metrics(tuple(value for values in outcomes.values() for value in values))
+    per_repository: dict[str, Any] = {}
+    for repo, values in outcomes.items():
+        per_repository[repo] = (
+            aggregate_metrics(values)
+            if values
+            else _unavailable(0, "no eligible observations for this metric panel")
+        )
+    pooled_values = tuple(value for values in outcomes.values() for value in values)
+    pooled = (
+        aggregate_metrics(pooled_values)
+        if pooled_values
+        else _unavailable(0, "no eligible observations for this metric panel")
+    )
     return {
         "per_repository": per_repository,
         "pooled": pooled,
@@ -507,15 +539,88 @@ def _hit_counts(
     }
 
 
+def _history_impact(
+    dataset: EvaluationDataset,
+    corpora: Mapping[str, RepositoryCorpus],
+    legacy_corpora: Mapping[str, RepositoryCorpus] | None,
+) -> dict[str, Any]:
+    if legacy_corpora is None:
+        return {"status": "not_applicable_legacy"}
+    old_docs = candidate_dense_documents(dict(legacy_corpora), dataset)
+    new_docs = candidate_dense_documents(dict(corpora), dataset)
+    pairs = 0
+    queries: set[tuple[str, int]] = set()
+    candidates: set[tuple[str, int]] = set()
+    for query in dataset.queries:
+        old_row = old_docs[(query.repository, query.number, "replay")]
+        new_row = new_docs[(query.repository, query.number, "replay")]
+        for number, old_digest, new_digest in zip(
+            old_row.numbers.tolist(), old_row.digests, new_row.digests, strict=True
+        ):
+            if old_digest == new_digest:
+                continue
+            pairs += 1
+            queries.add((query.repository, query.number))
+            candidates.add((query.repository, int(number)))
+    reports = [corpus.history_report or {} for corpus in corpora.values()]
+    affected_fields = 0
+    only_original = 0
+    for report in reports:
+        affected = report.get("affected_fields", 0)
+        original = report.get("limit_100_fields", 0)
+        if isinstance(affected, int):
+            affected_fields += affected
+        if isinstance(original, int):
+            only_original += original
+    return {
+        "affected_fields": affected_fields,
+        "only_original_fields": only_original,
+        "affected_candidate_documents": pairs,
+        "distinct_affected_candidate_issues": len(candidates),
+        "affected_evaluation_queries": len(queries),
+        "definition": (
+            "candidate documents are replay query-candidate pairs whose document digest "
+            "differs from the legacy-history corpus; distinct affected candidate issues "
+            "and evaluation queries are counted separately"
+        ),
+    }
+
+
 def build_results(
-    dataset: EvaluationDataset, index_root: Path
+    dataset: EvaluationDataset,
+    index_root: Path,
+    *,
+    history_rule: str = "r6",
+    reference_confirmations: Mapping[str, str] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Compute every R6 outcome and all report sections before any result is written."""
 
     settings = load_settings()
     engine = make_engine(settings.evaluation_database_url)
     ensure_dataset_fingerprints(engine, dataset)
-    corpora = {repo: load_corpus(engine, repo) for repo in sorted(dataset.repositories)}
+    confirmations = reference_confirmations
+    if confirmations is None:
+        confirmations = {
+            str(item.get("old")): str(item.get("new"))
+            for item in dataset.reference_confirmations
+            if item.get("old") and item.get("new")
+        }
+    corpora = {
+        repo: load_corpus(
+            engine,
+            repo,
+            history_rule=history_rule,
+            reference_confirmations=confirmations,
+        )
+        for repo in sorted(dataset.repositories)
+    }
+    legacy_corpora = None
+    if history_rule == "r6":
+        legacy_corpora = {
+            repo: load_corpus(engine, repo, history_rule="legacy")
+            for repo in sorted(dataset.repositories)
+        }
+    history_impact = _history_impact(dataset, corpora, legacy_corpora)
     engine.dispose()
     systems, config = _load_outcomes(dataset, corpora, index_root)
 
@@ -532,11 +637,22 @@ def build_results(
         for form in FORMS:
             panels[mode][form] = {}
             for metric in METRICS:
-                panels[mode][form][metric] = _comparison_for_metric(
+                panel = _comparison_for_metric(
                     systems["dense_1"][mode][form],
                     systems["bm25_60"][mode][form],
                     metric,
                 )
+                if "difference" not in panel or not panel["difference"]:
+                    frozen = sum(len(values) for values in systems["dense_1"][mode][form].values())
+                    panel = {
+                        "a": panel.get("a", {}),
+                        "b": panel.get("b", {}),
+                        "difference": {},
+                        **_unavailable(
+                            frozen, panel.get("note", "no eligible observations for this panel")
+                        ),
+                    }
+                panels[mode][form][metric] = panel
 
     primary_panel = panels["replay"]["title"]["hit_at_5"]
     secondary_panel = panels["replay"]["title_body"]["hit_at_5"]
@@ -564,6 +680,23 @@ def build_results(
             systems["dense_1"]["replay"]["title_body"], systems["bm25_60"]["replay"]["title_body"]
         ),
     }
+
+    primary_interval = primary["difference"].get("pooled", {}).get("interval", [0, 0])
+    secondary_interval = secondary["difference"].get("pooled", {}).get("interval", [0, 0])
+    primary_confirmed, secondary_confirmed = _confirmatory_flags(
+        primary_interval, secondary_interval
+    )
+    primary["confirmed"] = primary_confirmed
+    primary["confirmatory_status"] = (
+        "primary superiority claim allowed" if primary_confirmed else "not confirmed"
+    )
+    secondary["confirmed"] = secondary_confirmed
+    secondary["primary_gate_open"] = primary_confirmed
+    secondary["confirmatory_status"] = (
+        "secondary superiority claim allowed"
+        if secondary_confirmed
+        else "not confirmed (primary gate not met or interval does not exclude zero)"
+    )
 
     wins_losses = {
         "primary": _wins_losses(
@@ -612,6 +745,13 @@ def build_results(
         "lengths": _length_reports(dataset, corpora),
         "long_errors": _long_error_report(dataset, corpora, index_root, config),
         "exclusions": exclusion_summary(dataset),
+        "history": {
+            "rule": history_rule,
+            "repositories": {
+                repository: corpus.history_report for repository, corpus in sorted(corpora.items())
+            },
+            "impact": history_impact,
+        },
         "limitations": [TRAINING_LIMIT],
     }
     rows = _outcome_rows(systems, dataset)
@@ -640,12 +780,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--dataset-hash-record", type=Path)
     parser.add_argument("--output-dir", type=Path, default=Path("runs/r6"))
     parser.add_argument("--index-root", type=Path, default=INDEX_ROOT)
-    parser.add_argument("--freeze-record", type=Path)
+    parser.add_argument("--protocol-freeze", type=Path)
+    parser.add_argument("--dataset-freeze", type=Path)
     parser.add_argument("--speed-json", type=Path)
+    parser.add_argument("--history-rule", choices=("r6", "legacy"), default="r6")
     args = parser.parse_args(argv)
     dataset = load_frozen_dataset(args.dataset, hash_record=args.dataset_hash_record)
-    guard_repositories(dataset.repositories, args.freeze_record)
-    results, rows = build_results(dataset, args.index_root)
+    require_r6_database(sorted(dataset.repositories))
+    guard_for_scoring(args.dataset, args.protocol_freeze, args.dataset_freeze)
+    if args.history_rule == "legacy" and not set(dataset.repositories) <= {
+        "astral-sh/uv",
+        "astral-sh/ruff",
+    }:
+        raise ValueError("the legacy history rule is only allowed for the uv/ruff rehearsal")
+    results, rows = build_results(dataset, args.index_root, history_rule=args.history_rule)
     results["dataset_sha256"] = hashlib.sha256(args.dataset.read_bytes()).hexdigest()
     if args.speed_json is not None:
         speed = json.loads(args.speed_json.read_text(encoding="utf-8"))

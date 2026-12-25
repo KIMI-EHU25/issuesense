@@ -76,6 +76,17 @@ class ReplayState:
                             counts=_token_count_items(tokenizer_version, version.text or ""),
                         )
                     )
+            for hole_field, start, _end in issue.history_holes:
+                self._events.append(
+                    _ReplayEvent(
+                        at=start,
+                        kind_rank=1 if hole_field == "title" else 2,
+                        number=issue.number,
+                        sequence=10**6,
+                        field=hole_field,
+                        counts=(),
+                    )
+                )
         self._events.sort(
             key=lambda event: (event.at, event.kind_rank, event.number, event.sequence)
         )

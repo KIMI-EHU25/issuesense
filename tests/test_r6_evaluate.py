@@ -18,6 +18,15 @@ from issuesense.evaluation.metrics import QueryOutcome  # noqa: E402
 DEV = ROOT / "eval" / "datasets" / "dev-v1.json"
 
 
+@pytest.fixture(autouse=True)
+def _no_local_env_database_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The unit tests must not depend on the local .env database names."""
+
+    monkeypatch.setattr(
+        r6_evaluate, "require_r6_database", lambda *args, **kwargs: "issuesense_eval"
+    )
+
+
 def _out(
     repository: str,
     number: int,
@@ -79,7 +88,7 @@ def test_stopped_evaluation_writes_no_readable_result(
     dataset_path = tmp_path / "dataset.json"
     r6_dataset.write_frozen_dataset(r6_dataset.load_dataset(DEV), dataset_path)
 
-    def fail(_dataset: object, _index_root: object) -> None:
+    def fail(*_args: object, **_kwargs: object) -> None:
         raise RuntimeError("stopped halfway")
 
     monkeypatch.setattr(r6_evaluate, "build_results", fail)
@@ -134,7 +143,7 @@ def test_successful_output_prints_paths_and_decider_check_not_raw_primary(
         "primary": {},
         "repositories": ["astral-sh/uv", "astral-sh/ruff"],
     }
-    monkeypatch.setattr(r6_evaluate, "build_results", lambda dataset, root: (tiny_results, []))
+    monkeypatch.setattr(r6_evaluate, "build_results", lambda *args, **kwargs: (tiny_results, []))
     assert (
         r6_evaluate.main(["--dataset", str(dataset_path), "--output-dir", str(tmp_path / "out")])
         == 0
@@ -145,3 +154,17 @@ def test_successful_output_prints_paths_and_decider_check_not_raw_primary(
     assert "NO DECISION" in text
     assert '"primary"' not in text
     assert '"point"' not in text
+
+
+def test_confirmatory_secondary_requires_primary_gate() -> None:
+    assert r6_evaluate._confirmatory_flags([0.01, 0.2], [0.02, 0.3]) == (True, True)
+    assert r6_evaluate._confirmatory_flags([-0.01, 0.2], [0.02, 0.3]) == (False, False)
+    assert r6_evaluate._confirmatory_flags([0.01, 0.2], [-0.01, 0.3]) == (True, False)
+
+
+def test_metric_panel_without_observations_is_unavailable_not_zero() -> None:
+    summary = r6_evaluate._summary({"repo": ()})
+    assert summary["pooled"]["status"] == "unavailable"
+    assert summary["pooled"]["n"] == 0
+    assert summary["pooled"]["reason"]
+    assert summary["average"]["status"] == "unavailable"
