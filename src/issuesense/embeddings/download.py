@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import http.client
 import os
+import ssl
 import sys
 import time
 import urllib.error
@@ -21,6 +22,14 @@ BASE_URL = "https://huggingface.co"
 BLOCK_SIZE = 1024 * 1024
 NETWORK_RETRY_LIMIT = 5
 NETWORK_RETRY_DELAYS = (2.0, 5.0, 10.0, 20.0, 30.0)
+# A connection can break before the answer or in the middle of a file.
+NETWORK_ERRORS = (
+    urllib.error.URLError,
+    TimeoutError,
+    ConnectionError,
+    ssl.SSLError,
+    http.client.HTTPException,
+)
 
 
 def file_url(spec: ModelSpec, item: ModelFile, *, base_url: str = BASE_URL) -> str:
@@ -40,6 +49,14 @@ def _human_size(value: int) -> str:
     if value >= 1_000_000:
         return f"{value / 1_000_000:.1f} MB"
     return f"{value} bytes"
+
+
+def _announced_length(response: Any) -> int | None:
+    """Bytes the server promised for this answer, if it said so."""
+
+    headers = getattr(response, "headers", None)
+    value = headers.get("Content-Length") if headers is not None else None
+    return int(value) if value is not None and str(value).isdigit() else None
 
 
 def _download_file(
@@ -105,12 +122,14 @@ def _download_file(
             )
         else:
             print(f"downloading {item.name} ({item.size} bytes)", file=output, flush=True)
+        received = 0
         with part.open(mode) as handle:
             while True:
                 block = response.read(BLOCK_SIZE)
                 if not block:
                     break
                 handle.write(block)
+                received += len(block)
                 if output.isatty():
                     done = part.stat().st_size
                     print(
@@ -121,6 +140,10 @@ def _download_file(
                     )
         if output.isatty():
             print(file=output, flush=True)
+        announced = _announced_length(response)
+        if announced is not None and received < announced:
+            # The rest is missing, not wrong: keep the part and continue it.
+            raise ConnectionError("the connection ended before the end of the file")
     if part.stat().st_size != item.size:
         raise IssueSenseError(f"downloaded model file has the wrong size: {item.name}")
     if _hash_file(part) != item.sha256:
@@ -201,12 +224,7 @@ def download_model(
                         opener=opener,
                     )
                     break
-                except (
-                    urllib.error.URLError,
-                    TimeoutError,
-                    ConnectionError,
-                    http.client.HTTPException,
-                ) as exc:
+                except NETWORK_ERRORS as exc:
                     if attempt >= NETWORK_RETRY_LIMIT:
                         raise
                     delay = NETWORK_RETRY_DELAYS[attempt]
@@ -223,12 +241,7 @@ def download_model(
     except IssueSenseError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    except (
-        urllib.error.URLError,
-        TimeoutError,
-        ConnectionError,
-        http.client.HTTPException,
-    ) as exc:
+    except NETWORK_ERRORS as exc:
         reason = getattr(exc, "reason", exc)
         print(
             f"error: model download failed (network error: {type(reason).__name__})",

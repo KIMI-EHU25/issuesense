@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import hashlib
+import http.server
 import io
+import ssl
+import threading
 import urllib.request
 from pathlib import Path
 
@@ -272,3 +275,102 @@ def test_download_wrong_hash_is_not_retried(
     assert delays == []
     assert "retry" not in output.getvalue()
     assert "SHA-256 mismatch" in capsys.readouterr().err
+
+
+class _BreakingServer:
+    """A real local server that closes the connection in the middle of the first answers."""
+
+    def __init__(self, payloads: dict[str, bytes], breaks: int) -> None:
+        requests: list[tuple[str, str | None]] = []
+        left = [breaks]
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, format: str, *args: object) -> None:
+                return
+
+            def do_GET(self) -> None:
+                data = next(body for url, body in payloads.items() if url.endswith(self.path))
+                wanted = self.headers.get("Range")
+                requests.append((self.path.rsplit("/", 1)[-1], wanted))
+                start = int(wanted.split("=")[1].split("-")[0]) if wanted else 0
+                body = data[start:]
+                self.send_response(206 if wanted else 200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                if left[0] and len(body) > 1:
+                    left[0] -= 1
+                    self.wfile.write(body[: len(body) // 2])
+                    self.close_connection = True
+                else:
+                    self.wfile.write(body)
+
+        self.requests = requests
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def test_download_continues_after_the_connection_ends_in_the_middle_of_a_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec = _spec()
+    monkeypatch.setitem(MODEL_SPECS, "granite", spec)
+    server = _BreakingServer(_payloads(spec), breaks=2)
+    delays: list[float] = []
+    output = io.StringIO()
+    try:
+        code = download_model(
+            models_dir=tmp_path,
+            yes=True,
+            output=output,
+            base_url=server.url,
+            sleep=delays.append,
+        )
+    finally:
+        server.close()
+    assert code == 0
+    assert delays == [2.0, 5.0]
+    first = server.requests[0][0]
+    assert server.requests[0] == (first, None)
+    assert server.requests[1][0] == first and server.requests[1][1] is not None
+    assert verify_model_files(tmp_path, spec)
+
+
+def test_download_retries_broken_tls_while_reading(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec = _spec()
+    monkeypatch.setitem(MODEL_SPECS, "granite", spec)
+    base = _Opener(_payloads(spec))
+    breaks = [1]
+
+    class _BrokenOnce(_Response):
+        def read(self, size: int = -1) -> bytes:
+            if breaks[0]:
+                breaks[0] -= 1
+                raise ssl.SSLEOFError(8, "EOF occurred in violation of protocol")
+            return super().read(size)
+
+    def opener(request: urllib.request.Request, timeout: int = 0) -> _Response:
+        response = base(request, timeout)
+        response.__class__ = _BrokenOnce
+        return response
+
+    delays: list[float] = []
+    code = download_model(
+        models_dir=tmp_path,
+        yes=True,
+        output=io.StringIO(),
+        opener=opener,
+        base_url="https://example.test",
+        sleep=delays.append,
+    )
+    assert code == 0
+    assert delays == [2.0]
+    assert verify_model_files(tmp_path, spec)
