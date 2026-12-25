@@ -14,6 +14,7 @@ from typing import Any
 
 import numpy as np
 from r6_dataset import exclusion_summary, load_frozen_dataset
+from r6_db import require_r6_database
 from r6_decide import decide_from_results
 from r6_freeze import guard_for_scoring
 from r6_guard import protocol_sha256
@@ -785,6 +786,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--history-rule", choices=("r6", "legacy"), default="r6")
     args = parser.parse_args(argv)
     dataset = load_frozen_dataset(args.dataset, hash_record=args.dataset_hash_record)
+    require_r6_database(sorted(dataset.repositories))
     guard_for_scoring(args.dataset, args.protocol_freeze, args.dataset_freeze)
     if args.history_rule == "legacy" and not set(dataset.repositories) <= {
         "astral-sh/uv",

@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from r6_db import require_r6_database
 from r6_freeze import guard_for_dataset
 from r6_guard import R6FreezeError
 from sqlalchemy import select
@@ -220,6 +221,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--reference-confirmations", type=Path)
     args = parser.parse_args(argv)
     guard_for_dataset(args.repositories, args.protocol_freeze)
+    require_r6_database(args.repositories)
     confirmations: Sequence[Mapping[str, object]] = ()
     if args.reference_confirmations is not None:
         payload = json.loads(args.reference_confirmations.read_text())

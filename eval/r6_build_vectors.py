@@ -15,6 +15,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
+from r6_db import require_r6_database
 from r6_freeze import guard_for_dataset
 
 from issuesense.config import load_settings
@@ -43,6 +44,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     dataset = load_dataset(args.dataset)
     repositories = list(args.repositories or sorted(dataset.repositories))
     guard_for_dataset(repositories, args.protocol_freeze)
+    require_r6_database(repositories)
     confirmations = {
         str(item.get("old")): str(item.get("new"))
         for item in dataset.reference_confirmations

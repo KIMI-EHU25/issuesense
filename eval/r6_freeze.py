@@ -61,6 +61,7 @@ import json
 import platform
 import re
 import subprocess
+from datetime import UTC, datetime
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -221,7 +222,7 @@ def dataset_freeze_payload(dataset_path: Path, protocol_record_path: Path) -> di
     clusters = {(query.repository, query.cluster_id) for query in dataset.queries}
     payload: dict[str, Any] = {
         "schema": "issuesense-r6-dataset-freeze-v1",
-        "created_at": "test-only",
+        "created_at": datetime.now(UTC).isoformat(),
         "protocol_freeze_sha256": _sha(protocol_record_path),
         "protocol_sha256": protocol.get("protocol_sha256"),
         "code_commit": protocol.get("code_commit"),
@@ -265,6 +266,14 @@ def dataset_freeze_payload(dataset_path: Path, protocol_record_path: Path) -> di
         },
     }
     return payload
+
+
+def write_dataset_freeze(dataset_path: Path, protocol_record_path: Path, output: Path) -> Path:
+    """Manageable helper for the Manager's dataset-freeze step (not run by tools)."""
+
+    payload = dataset_freeze_payload(dataset_path, protocol_record_path)
+    output.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+    return output
 
 
 def _expected_freeze_from_dataset(dataset: EvaluationDataset) -> dict[str, Any]:

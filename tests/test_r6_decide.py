@@ -213,3 +213,196 @@ def test_decide_from_results_no_decision_instead_of_key_error() -> None:
     decision = r6_decide.decide_from_results(nan_results)
     assert decision.line is None
     assert "undefined" in decision.text
+
+
+def _three_repository_dataset(tmp_path: Path) -> tuple[Path, list[str]]:
+    import hashlib
+
+    from issuesense.evaluation.dataset import (
+        DatasetQuery,
+        DatasetRepository,
+        EvaluationDataset,
+    )
+
+    repos = ["astral-sh/uv", "astral-sh/ruff", "example/third"]
+    datasets = {
+        repo: DatasetRepository(
+            slug=repo,
+            fingerprint="a" * 64,
+            extracted_at="2026-12-25T00:00:00+00:00",
+            issue_count=31,
+            version_count=31,
+            link_count=0,
+            link_accounting={},
+            query_count=30,
+        )
+        for repo in repos
+    }
+    queries = tuple(
+        DatasetQuery(
+            repository=repo,
+            number=number,
+            cluster_id=1,
+            earlier_cluster_members=(999,),
+            direct_target=999,
+            direct_target_earlier=True,
+            eligible_forms=("title",),
+        )
+        for repo in repos
+        for number in range(1, 31)
+    )
+    dataset = EvaluationDataset(
+        name="invented-three",
+        extracted_at="2026-12-25T00:00:00+00:00",
+        fingerprint_version="test-fingerprint",
+        repositories=datasets,
+        queries=queries,
+        excluded_sources=(),
+    )
+    path = tmp_path / "dataset.json"
+    r6_dataset.write_frozen_dataset(dataset, path)
+    assert hashlib.sha256(path.read_bytes()).hexdigest()
+    return path, repos
+
+
+@pytest.mark.parametrize(
+    ("dense", "bm25", "line"),
+    [
+        ([10, 10, 10], [10, 10, 10], 1),
+        ([15, 15, 15], [10, 10, 10], 2),
+        ([0, 0, 30], [5, 5, 10], 3),
+        ([4, 25, 30], [8, 10, 10], 4),
+    ],
+)
+def test_three_repository_main_reaches_each_line(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    dense: list[int],
+    bm25: list[int],
+    line: int,
+) -> None:
+    import hashlib
+    import subprocess
+
+    import r6_freeze  # type: ignore[import-not-found]
+
+    repos = ["astral-sh/uv", "astral-sh/ruff", "example/third"]
+    dataset_path = tmp_path / "dataset.json"
+    from issuesense.evaluation.dataset import (
+        DatasetQuery,
+        DatasetRepository,
+        EvaluationDataset,
+    )
+
+    dataset = EvaluationDataset(
+        name="invented-three",
+        extracted_at="2026-12-25T00:00:00+00:00",
+        fingerprint_version="test-fingerprint",
+        repositories={
+            repo: DatasetRepository(
+                slug=repo,
+                fingerprint="a" * 64,
+                extracted_at="2026-12-25T00:00:00+00:00",
+                issue_count=31,
+                version_count=31,
+                link_count=0,
+                link_accounting={},
+                query_count=30,
+            )
+            for repo in repos
+        },
+        queries=tuple(
+            DatasetQuery(
+                repository=repo,
+                number=number,
+                cluster_id=1,
+                earlier_cluster_members=(999,),
+                direct_target=999,
+                direct_target_earlier=True,
+                eligible_forms=("title",),
+            )
+            for repo in repos
+            for number in range(1, 31)
+        ),
+        excluded_sources=(),
+    )
+    r6_dataset.write_frozen_dataset(dataset, dataset_path)
+    raw = json.loads((ROOT / "eval" / "r2b-models.json").read_text())["libraries"]
+    env = {
+        "python": "3.12.13",
+        "libraries": {k: v for k, v in raw.items() if k != "python"},
+    }
+    head = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+    protocol_path = tmp_path / "r6-protocol-freeze.json"
+    protocol_path.write_text(
+        json.dumps(
+            {
+                "schema": "issuesense-r6-protocol-freeze-v1",
+                "created_at": "2026-12-25T00:00:00+00:00",
+                "protocol_sha256": r6_freeze.protocol_sha256(),
+                "code_commit": head,
+                "settings_sha256": r6_freeze._sha(r6_freeze.SETTINGS_PATH),
+                "model_manifest_sha256": r6_freeze._sha(r6_freeze.MODEL_MANIFEST_PATH),
+                **env,
+                "rehearsal": {
+                    "history_rule": "r6",
+                    "dataset_sha256": "a" * 64,
+                    "results_sha256": "b" * 64,
+                    "per_query_sha256": "c" * 64,
+                },
+                "approval": {"manager": "test", "advisor": "test", "date": "2026-12-25"},
+            }
+        )
+    )
+    freeze_path = r6_freeze.write_dataset_freeze(
+        dataset_path, protocol_path, tmp_path / "freeze.json"
+    )
+    monkeypatch.setattr(r6_freeze, "_check_models", lambda: None)
+    monkeypatch.setattr(r6_freeze, "current_environment", lambda: env)
+    monkeypatch.setattr(r6_decide, "require_r6_database", lambda *a, **k: "issuesense_eval")
+    counts = {
+        "queries": 90,
+        "queries_by_repository": {repo: 30 for repo in repos},
+        "query_forms": {"title": 90, "title_body": 0},
+        "clusters": 3,
+        "clusters_by_repository": {repo: 1 for repo in repos},
+    }
+    hit_counts = {
+        "dense": {"per_repository": dict(zip(repos, dense, strict=True)), "pooled": sum(dense)},
+        "bm25": {"per_repository": dict(zip(repos, bm25, strict=True)), "pooled": sum(bm25)},
+        "queries": {"per_repository": {repo: 30 for repo in repos}, "pooled": 90},
+    }
+    results = {
+        "dataset_sha256": hashlib.sha256(dataset_path.read_bytes()).hexdigest(),
+        "repositories": repos,
+        "counts": counts,
+        "primary": {
+            "difference": {
+                "pooled": {"point": (sum(dense) - sum(bm25)) / 90},
+                "per_repository": {
+                    repo: {"point": (d - b) / 30}
+                    for repo, d, b in zip(repos, dense, bm25, strict=True)
+                },
+            },
+            "hit_counts": hit_counts,
+        },
+    }
+    results_path = tmp_path / "results.json"
+    results_path.write_text(json.dumps(results))
+    assert (
+        r6_decide.main(
+            [
+                str(results_path),
+                "--dataset",
+                str(dataset_path),
+                "--protocol-freeze",
+                str(protocol_path),
+                "--dataset-freeze",
+                str(freeze_path),
+            ]
+        )
+        == 0
+    )
+    out = capsys.readouterr().out
+    assert f"LINE {line}" in out

@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from r6_db import require_r6_database
 from r6_freeze import validate_protocol_freeze
 from r6_guard import FINAL_REPOSITORIES
 
@@ -26,7 +27,7 @@ from issuesense.evaluation.corpus import load_corpus
 from issuesense.evaluation.history_policy import classify_unrecorded_change
 from issuesense.github.client import resolve_github_token
 
-RESULT_RE = re.compile(r"(?:api\.)?github\.com/(?:repos/)?([^/]+/[^/]+)/(?:issues|pull)/(\d+)")
+RESULT_RE = re.compile(r"^https://github\.com/([^/]+/[^/]+)/(?:issues|pull)/(\d+)(?:#.*)?$")
 SCHEMA = "issuesense-r6-reference-confirmations-v1"
 ANSWERED = {"address", "not_found"}
 
@@ -59,7 +60,7 @@ def _answer(old: str, *, token: str, opener: Callable[..., Any]) -> dict[str, ob
         url,
         headers={
             "Authorization": f"Bearer {token}",
-            "User-Agent": "IssueSense-R6-reference-check",
+            "User-Agent": "local-issue-search/0.1",
             "Accept": "application/vnd.github+json",
         },
     )
@@ -67,7 +68,12 @@ def _answer(old: str, *, token: str, opener: Callable[..., Any]) -> dict[str, ob
         with opener(request, timeout=30) as response:
             final_url = str(response.geturl())
             status = int(response.status)
-            matched = RESULT_RE.search(final_url)
+            try:
+                answer = json.loads(response.read())
+            except (ValueError, TypeError) as exc:
+                raise NotAnswered(f"GitHub returned a non-JSON answer for {old}") from exc
+            html_url = answer.get("html_url") if isinstance(answer, dict) else None
+            matched = RESULT_RE.fullmatch(str(html_url or ""))
             if matched:
                 return {
                     "old": old,
@@ -76,9 +82,10 @@ def _answer(old: str, *, token: str, opener: Callable[..., Any]) -> dict[str, ob
                     "status": status,
                     "requested_url": url,
                     "final_url": final_url,
+                    "html_url": str(html_url),
                     "checked_at": datetime.now(UTC).isoformat(),
                 }
-            raise NotAnswered(f"GitHub returned a non-address response for {old}")
+            raise NotAnswered(f"GitHub returned a non-address answer for {old}")
     except urllib.error.HTTPError as exc:
         if exc.code in (404, 410):
             return {
@@ -155,19 +162,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=Path("runs/r6/reference-confirmations.json"))
     parser.add_argument("--protocol-freeze", type=Path)
     args = parser.parse_args(argv)
-    if set(args.repositories) & FINAL_REPOSITORIES:
+    if args.protocol_freeze is not None or set(args.repositories) & FINAL_REPOSITORIES:
         validate_protocol_freeze(args.protocol_freeze)
+    require_r6_database(args.repositories)
     settings = load_settings()
     engine = make_engine(settings.evaluation_database_url)
     try:
         pairs = candidate_pairs(engine, args.repositories)
     finally:
         engine.dispose()
-    for old, new in pairs:
-        if any(
-            old.startswith(slug + "#") or new.startswith(slug + "#") for slug in FINAL_REPOSITORIES
-        ):
-            raise SystemExit("a moved reference unexpectedly names a final repository")
     return run(pairs, args.output, token=resolve_github_token())
 
 

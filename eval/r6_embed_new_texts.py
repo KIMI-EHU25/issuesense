@@ -9,6 +9,7 @@ import shutil
 from pathlib import Path
 
 import numpy as np
+from r6_db import require_r6_database
 
 from issuesense.config import load_settings
 from issuesense.db import make_engine
@@ -67,6 +68,8 @@ def main(argv: list[str] | None = None) -> int:
         "--confirmations", type=Path, default=Path("runs/r6-rehearsal/reference-confirmations.json")
     )
     args = parser.parse_args(argv)
+    dataset_repositories = sorted(load_dataset(args.dataset).repositories)
+    require_r6_database(dataset_repositories)
     payload = json.loads(args.confirmations.read_text())
     confirmations = {
         str(item["old"]): str(item["new"]) for item in payload["confirmations"] if item.get("new")

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from r6_db import require_r6_database
 from r6_freeze import guard_for_scoring
 from r6_guard import FINAL_REPOSITORIES
 
@@ -250,6 +251,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     if final_named or args.dataset_freeze is not None or args.protocol_freeze is not None:
         guard_for_scoring(args.dataset, args.protocol_freeze, args.dataset_freeze)
+    require_r6_database(sorted(dataset.repositories))
     decision = decide_from_results(raw)
     print(decision.text)
     print(json.dumps(decision.as_dict(), sort_keys=True))

@@ -21,6 +21,10 @@ from r6_guard import R6FreezeError  # type: ignore[import-not-found]  # noqa: E4
 class _Response:
     url: str
     status: int = 200
+    html_url: str = ""
+
+    def read(self) -> bytes:
+        return json.dumps({"html_url": self.html_url}).encode()
 
     def __enter__(self) -> _Response:
         return self
@@ -32,11 +36,29 @@ class _Response:
         return self.url
 
 
+def test_answer_sends_neutral_user_agent() -> None:
+    seen: dict[str, str] = {}
+
+    def opener(request: object, **kwargs: object) -> _Response:
+        assert hasattr(request, "get_header")
+        seen["ua"] = str(request.get_header("User-agent"))
+        return _Response(
+            "https://api.github.com/repos/new/repo/issues/9",
+            html_url="https://github.com/new/repo/issues/9",
+        )
+
+    r6_reference_check._answer("old/repo#7", token="t", opener=opener)
+    assert seen["ua"] == "local-issue-search/0.1"
+
+
 def test_answer_classifies_definite_response() -> None:
     record = r6_reference_check._answer(
         "old/repo#7",
         token="t",
-        opener=lambda *a, **k: _Response("https://api.github.com/repos/new/repo/issues/9"),
+        opener=lambda *a, **k: _Response(
+            "https://api.github.com/repos/new/repo/issues/9",
+            html_url="https://github.com/new/repo/issues/9",
+        ),
     )
     assert record["outcome"] == "address"
     assert record["new"] == "new/repo#9"
@@ -111,13 +133,24 @@ def test_final_reference_access_requires_and_accepts_valid_protocol_freeze(
         r6_reference_check.main(["--repositories", "microsoft/playwright", "--output", str(output)])
 
     called: list[object] = []
+    seen: list[list[tuple[str, str]]] = []
+    monkeypatch.setattr(r6_reference_check, "require_r6_database", lambda *a, **k: "issuesense_r6")
+    monkeypatch.setattr(
+        r6_reference_check,
+        "run",
+        lambda candidates, output, **kwargs: seen.append(list(candidates)) or 0,
+    )
 
     def record_valid(path: object) -> dict[str, object]:
         called.append(path)
         return {}
 
     monkeypatch.setattr(r6_reference_check, "validate_protocol_freeze", record_valid)
-    monkeypatch.setattr(r6_reference_check, "candidate_pairs", lambda engine, repositories: [])
+    monkeypatch.setattr(
+        r6_reference_check,
+        "candidate_pairs",
+        lambda engine, repositories: [("microsoft/playwright#1", "microsoft/playwright#2")],
+    )
     monkeypatch.setattr(r6_reference_check, "resolve_github_token", lambda: "test-token")
     monkeypatch.setattr(
         r6_reference_check,
@@ -130,6 +163,7 @@ def test_final_reference_access_requires_and_accepts_valid_protocol_freeze(
         == 0
     )
     assert len(called) == 1
+    assert seen == [[("microsoft/playwright#1", "microsoft/playwright#2")]]
 
 
 class _Engine:
