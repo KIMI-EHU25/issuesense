@@ -155,9 +155,7 @@ def _search_usability(
     """Ask the real retriever readiness instead of inferring from completed steps."""
 
     from issuesense.embeddings.__main__ import final_dense_setting
-    from issuesense.embeddings.product import PRODUCT_INDEX_ROOT, product_index_root
     from issuesense.retrieval.bm25 import BM25Retriever
-    from issuesense.retrieval.dense import DenseRetriever
 
     try:
         keyword = BM25Retriever(
@@ -172,20 +170,16 @@ def _search_usability(
     except Exception:
         keyword_phrase = "Keyword Search readiness could not be checked"
     try:
-        dense = DenseRetriever(
+        dense_current, _issue_count, _text_count = _dense_index_is_current(
             engine,
+            repository,
             final_dense_setting(),
-            index_root=product_index_root(
-                repository,
-                vector_index_root or PRODUCT_INDEX_ROOT,
-            ),
-            models_dir=models_dir,
-            device=device,
-        ).readiness(repository)
+            vector_index_root,
+        )
         dense_phrase = (
             "Semantic Search is ready"
-            if dense.status.value == "ready"
-            else f"Semantic Search is not ready ({dense.status.value})"
+            if dense_current
+            else "Semantic Search is not ready (index not current)"
         )
     except Exception:
         dense_phrase = "Semantic Search readiness could not be checked"
