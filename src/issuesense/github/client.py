@@ -266,7 +266,7 @@ class GraphQLClient:
             "Authorization": f"bearer {self._token}",
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "User-Agent": "IssueSense/0.1",
+            "User-Agent": "local-issue-search/0.1",
         }
 
     def _record_rate_limit(self, data: dict[str, Any], headers: Mapping[str, str]) -> None:
