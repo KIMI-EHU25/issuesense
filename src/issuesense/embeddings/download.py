@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -17,6 +19,8 @@ from issuesense.errors import IssueSenseError
 
 BASE_URL = "https://huggingface.co"
 BLOCK_SIZE = 1024 * 1024
+NETWORK_RETRY_LIMIT = 5
+NETWORK_RETRY_DELAYS = (2.0, 5.0, 10.0, 20.0, 30.0)
 
 
 def file_url(spec: ModelSpec, item: ModelFile, *, base_url: str = BASE_URL) -> str:
@@ -150,6 +154,7 @@ def download_model(
     input_fn: Callable[[str], str] = input,
     base_url: str = BASE_URL,
     opener: Callable[..., Any] = urllib.request.urlopen,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> int:
     """Show the pinned granite files, confirm, download and verify."""
 
@@ -186,19 +191,44 @@ def download_model(
 
     try:
         for item in spec.files:
-            _download_file(
-                file_url(spec, item, base_url=base_url),
-                folder / item.name,
-                item,
-                output=output,
-                opener=opener,
-            )
+            for attempt in range(NETWORK_RETRY_LIMIT + 1):
+                try:
+                    _download_file(
+                        file_url(spec, item, base_url=base_url),
+                        folder / item.name,
+                        item,
+                        output=output,
+                        opener=opener,
+                    )
+                    break
+                except (
+                    urllib.error.URLError,
+                    TimeoutError,
+                    ConnectionError,
+                    http.client.HTTPException,
+                ) as exc:
+                    if attempt >= NETWORK_RETRY_LIMIT:
+                        raise
+                    delay = NETWORK_RETRY_DELAYS[attempt]
+                    print(
+                        f"network error for {item.name} ({type(exc).__name__}); "
+                        f"retry {attempt + 1}/{NETWORK_RETRY_LIMIT} after {delay:g}s; "
+                        "continuing the same file",
+                        file=output,
+                        flush=True,
+                    )
+                    sleep(delay)
         _write_checksums(models_dir, spec)
         verify_model_files(models_dir, spec)
     except IssueSenseError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    except (urllib.error.URLError, TimeoutError) as exc:
+    except (
+        urllib.error.URLError,
+        TimeoutError,
+        ConnectionError,
+        http.client.HTTPException,
+    ) as exc:
         reason = getattr(exc, "reason", exc)
         print(
             f"error: model download failed (network error: {type(reason).__name__})",
