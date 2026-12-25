@@ -182,9 +182,9 @@ starts with `https://github.com/`. No score or confidence number is exposed.
 
 ## Audit status
 
-Date: 2026-12-25, rules version 1.2. The sample was drawn from issues that no
-earlier audit had used, and the code, the questions and the limits were fixed
-before the first claim was judged. Two AI agents judged every claim separately
+Date: 2026-12-25, rules version 1.2. The sample used issues that were not in
+any earlier evidence audit, and the code, the questions and the limits were
+fixed before the first claim was judged. Two AI agents judged every claim separately
 against GitHub, without seeing each other's answers. The
 table counts a claim as correct only if both agents did.
 

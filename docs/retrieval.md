@@ -18,10 +18,10 @@ Dense retrieval never needs to retain document text in the index. A document is
 and is identified by `sha256(text.encode("utf-8"))`. `clean` is the BM25
 evaluation cleaner (`r2a-bm25-clean-v1`) without lowercasing or stemming. The
 query side is the cleaned creation-state title or creation title+body; the 35
-long-error blocks are the same blocks as the corrected BM25 evaluation. The
-corrected universe is 32,954 distinct
-document texts (33,141 historical state slots plus 33 snapshot-only current
-texts) and 470 query-only texts, for 33,424 texts total.
+long-error blocks are the same blocks as the corrected BM25 evaluation. The text
+universe contains 32,954 distinct document texts (33,141 historical state slots
+plus 33 snapshot-only current texts) and 470 query-only texts, for 33,424 texts
+total.
 
 Two pinned local models are used (all files are verified by size and SHA-256
 before loading; the registry is `issuesense.embeddings.registry`):
