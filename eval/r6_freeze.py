@@ -11,6 +11,9 @@ Two files, both created outside the worker tools and never by this module:
     "code_commit": "<40 lower-case hex commit, ancestor of HEAD>",
     "settings_sha256": "<sha256 of eval/final-settings-r2b.json>",
     "model_manifest_sha256": "<sha256 of eval/r2b-models.json>",
+    "python": "3.12.13",
+    "libraries": {"numpy": "2.5.5", "safetensors": "0.8.0",
+                  "torch": "2.16.0", "transformers": "5.27.1"},
     "rehearsal": {
       "history_rule": "r6",
       "dataset_sha256": "...", "results_sha256": "...", "per_query_sha256": "..."
@@ -44,12 +47,18 @@ Two files, both created outside the worker tools and never by this module:
 
 The values are the approval surface.  The checker recomputes all of them; the
 ``checks`` object is descriptive and cannot turn an invalid record valid.
+The code check covers all of src/, eval/ (except the two freeze records),
+migrations/, pyproject.toml, uv.lock and untracked files there.  The python
+and libraries fields are compared with the installed interpreter/library
+versions at validation time.
 """
 
 from __future__ import annotations
 
 import hashlib
+import importlib.metadata
 import json
+import platform
 import re
 import subprocess
 from collections import Counter
@@ -69,19 +78,9 @@ SETTINGS_PATH = ROOT / "eval" / "final-settings-r2b.json"
 MODEL_MANIFEST_PATH = ROOT / "eval" / "r2b-models.json"
 HEX = re.compile(r"^[0-9a-f]{64}$")
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
-CODE_PATHS = (
-    "src",
-    "eval/r6_dataset.py",
-    "eval/r6_evaluate.py",
-    "eval/r6_decide.py",
-    "eval/r6_freeze.py",
-    "eval/r6_guard.py",
-    "eval/r6_embed_new_texts.py",
-    "eval/r6_reference_check.py",
-    "eval/final-settings-r2b.json",
-    "eval/r2b-models.json",
-    "eval/protocol-r6.md",
-)
+CODE_SCAN_PATHS = ("src", "eval", "migrations", "pyproject.toml", "uv.lock")
+FREEZE_FILES = {"eval/r6-protocol-freeze.json", "eval/r6-dataset-freeze.json"}
+LIBRARIES = ("numpy", "safetensors", "torch", "transformers")
 
 
 def _sha(path: Path) -> str:
@@ -120,17 +119,44 @@ def _code_matches(commit: str) -> None:
     if ancestor.returncode != 0:
         raise R6FreezeError("the recorded code commit is not an ancestor of HEAD")
     diff = subprocess.run(
-        ["git", "-C", str(ROOT), "diff", "--name-only", commit, "--", *CODE_PATHS],
+        ["git", "-C", str(ROOT), "diff", "--name-only", commit, "--", *CODE_SCAN_PATHS],
         capture_output=True,
         text=True,
     )
     if diff.returncode != 0:
         raise R6FreezeError("cannot check the recorded code commit")
-    if diff.stdout.strip():
-        changed = diff.stdout.strip().splitlines()
+    untracked = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(ROOT),
+            "ls-files",
+            "--others",
+            "--exclude-standard",
+            "--",
+            *CODE_SCAN_PATHS,
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if untracked.returncode != 0:
+        raise R6FreezeError("cannot check untracked code files")
+    changed = sorted(
+        {item for item in diff.stdout.splitlines() if item}
+        | {item for item in untracked.stdout.splitlines() if item}
+    )
+    changed = [item for item in changed if item not in FREEZE_FILES]
+    if changed:
         raise R6FreezeError(
             "the code or frozen settings differ from the recorded commit: " + ", ".join(changed[:5])
         )
+
+
+def current_environment() -> dict[str, object]:
+    return {
+        "python": platform.python_version(),
+        "libraries": {name: importlib.metadata.version(name) for name in LIBRARIES},
+    }
 
 
 def _check_models() -> None:
@@ -140,7 +166,10 @@ def _check_models() -> None:
 
 
 def validate_protocol_freeze(
-    path: Path | str | None = None, *, check_models: bool = True
+    path: Path | str | None = None,
+    *,
+    check_models: bool = True,
+    check_versions: bool = True,
 ) -> dict[str, Any]:
     record_path = Path(path) if path is not None else DEFAULT_PROTOCOL_FREEZE
     record = _record(record_path, "R6 protocol freeze")
@@ -152,6 +181,17 @@ def validate_protocol_freeze(
         raise R6FreezeError("the R6 protocol freeze settings SHA-256 does not match")
     if record.get("model_manifest_sha256") != _sha(MODEL_MANIFEST_PATH):
         raise R6FreezeError("the R6 protocol freeze model manifest SHA-256 does not match")
+    if check_versions:
+        try:
+            current = current_environment()
+        except importlib.metadata.PackageNotFoundError as exc:
+            raise R6FreezeError("the installed library versions cannot be checked") from exc
+        if record.get("python") != current.get("python") or record.get("libraries") != current.get(
+            "libraries"
+        ):
+            raise R6FreezeError(
+                "the protocol freeze Python or installed library versions do not match"
+            )
     commit = record.get("code_commit")
     if not isinstance(commit, str):
         raise R6FreezeError("the R6 protocol freeze does not contain a code commit")
@@ -273,11 +313,14 @@ def validate_dataset_freeze(
     *,
     require_final: bool = True,
     check_models: bool = True,
+    check_versions: bool = True,
 ) -> dict[str, Any]:
     protocol_path = (
         Path(protocol_freeze_path) if protocol_freeze_path is not None else DEFAULT_PROTOCOL_FREEZE
     )
-    protocol = validate_protocol_freeze(protocol_path, check_models=check_models)
+    protocol = validate_protocol_freeze(
+        protocol_path, check_models=check_models, check_versions=check_versions
+    )
     path = Path(dataset_freeze_path) if dataset_freeze_path is not None else DEFAULT_DATASET_FREEZE
     record = _record(path, "R6 dataset freeze")
     if record.get("schema") != "issuesense-r6-dataset-freeze-v1":

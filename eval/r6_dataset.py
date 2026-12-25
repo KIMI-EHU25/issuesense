@@ -225,7 +225,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         payload = json.loads(args.reference_confirmations.read_text())
         if payload.get("schema") != "issuesense-r6-reference-confirmations-v1":
             raise ValueError("unsupported reference confirmation schema")
-        confirmations = tuple(payload.get("confirmations", ()))
+        from r6_reference_check import validate_confirmations
+
+        confirmations = tuple(validate_confirmations(payload))
     settings = load_settings()
     engine = make_engine(settings.evaluation_database_url)
     try:

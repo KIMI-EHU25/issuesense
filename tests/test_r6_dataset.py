@@ -76,7 +76,7 @@ def test_dataset_cli_refuses_final_repository_before_database(
         raise AssertionError("database must not be opened")
 
     monkeypatch.setattr(r6_dataset, "make_engine", fail_engine)
-    with pytest.raises(r6_dataset.R6FreezeError, match="freeze record"):
+    with pytest.raises(r6_dataset.R6FreezeError, match="protocol freeze"):
         r6_dataset.main(
             ["--repositories", "microsoft/playwright", "--output", str(tmp_path / "x.json")]
         )

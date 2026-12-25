@@ -34,6 +34,7 @@ from issuesense.evaluation.dataset import EvaluationDataset, ensure_dataset_fing
 from issuesense.evaluation.metrics import QueryOutcome, aggregate_metrics, hit
 from issuesense.evaluation.r2b import (
     bm25_top_lists,
+    candidate_dense_documents,
     dense_outcomes,
     hybrid_outcomes,
     hybrid_settings,
@@ -537,6 +538,53 @@ def _hit_counts(
     }
 
 
+def _history_impact(
+    dataset: EvaluationDataset,
+    corpora: Mapping[str, RepositoryCorpus],
+    legacy_corpora: Mapping[str, RepositoryCorpus] | None,
+) -> dict[str, Any]:
+    if legacy_corpora is None:
+        return {"status": "not_applicable_legacy"}
+    old_docs = candidate_dense_documents(dict(legacy_corpora), dataset)
+    new_docs = candidate_dense_documents(dict(corpora), dataset)
+    pairs = 0
+    queries: set[tuple[str, int]] = set()
+    candidates: set[tuple[str, int]] = set()
+    for query in dataset.queries:
+        old_row = old_docs[(query.repository, query.number, "replay")]
+        new_row = new_docs[(query.repository, query.number, "replay")]
+        for number, old_digest, new_digest in zip(
+            old_row.numbers.tolist(), old_row.digests, new_row.digests, strict=True
+        ):
+            if old_digest == new_digest:
+                continue
+            pairs += 1
+            queries.add((query.repository, query.number))
+            candidates.add((query.repository, int(number)))
+    reports = [corpus.history_report or {} for corpus in corpora.values()]
+    affected_fields = 0
+    only_original = 0
+    for report in reports:
+        affected = report.get("affected_fields", 0)
+        original = report.get("limit_100_fields", 0)
+        if isinstance(affected, int):
+            affected_fields += affected
+        if isinstance(original, int):
+            only_original += original
+    return {
+        "affected_fields": affected_fields,
+        "only_original_fields": only_original,
+        "affected_candidate_documents": pairs,
+        "distinct_affected_candidate_issues": len(candidates),
+        "affected_evaluation_queries": len(queries),
+        "definition": (
+            "candidate documents are replay query-candidate pairs whose document digest "
+            "differs from the legacy-history corpus; distinct affected candidate issues "
+            "and evaluation queries are counted separately"
+        ),
+    }
+
+
 def build_results(
     dataset: EvaluationDataset,
     index_root: Path,
@@ -565,6 +613,13 @@ def build_results(
         )
         for repo in sorted(dataset.repositories)
     }
+    legacy_corpora = None
+    if history_rule == "r6":
+        legacy_corpora = {
+            repo: load_corpus(engine, repo, history_rule="legacy")
+            for repo in sorted(dataset.repositories)
+        }
+    history_impact = _history_impact(dataset, corpora, legacy_corpora)
     engine.dispose()
     systems, config = _load_outcomes(dataset, corpora, index_root)
 
@@ -694,6 +749,7 @@ def build_results(
             "repositories": {
                 repository: corpus.history_report for repository, corpus in sorted(corpora.items())
             },
+            "impact": history_impact,
         },
         "limitations": [TRAINING_LIMIT],
     }

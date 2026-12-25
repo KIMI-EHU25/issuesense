@@ -10,9 +10,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "eval"))
 
+import r6_dataset  # type: ignore[import-not-found]  # noqa: E402
 import r6_decide  # type: ignore[import-not-found]  # noqa: E402
 
+from issuesense.evaluation.dataset import load_dataset  # noqa: E402
+
 REPOS = ("microsoft/playwright", "vitejs/vite", "pydantic/pydantic")
+DEV = ROOT / "eval" / "datasets" / "dev-v1.json"
 
 
 def _t(dense: Any, bm25: Any, queries: Any = 100) -> r6_decide.HitTally:
@@ -22,36 +26,53 @@ def _t(dense: Any, bm25: Any, queries: Any = 100) -> r6_decide.HitTally:
 THREE = {repo: _t(10, 10) for repo in REPOS}
 
 
+def _decide_from_tallies(tallies: dict[str, r6_decide.HitTally]) -> r6_decide.Decision:
+    pooled = _t(
+        sum(int(t.dense_hits or 0) for t in tallies.values()),
+        sum(int(t.bm25_hits or 0) for t in tallies.values()),
+        sum(int(t.queries or 0) for t in tallies.values()),
+    )
+    return r6_decide.decide(pooled, tallies)
+
+
 def test_decision_line1_whole_number_zero_or_negative() -> None:
-    for dense, bm25 in ((50, 50), (49, 50)):
-        decision = r6_decide.decide(_t(dense, bm25), THREE)
-        assert decision.line == 1
-        assert decision.default == "bm25"
+    assert _decide_from_tallies(THREE).line == 1
+    assert _decide_from_tallies(THREE).default == "bm25"
+    slightly_negative = {**THREE, REPOS[0]: _t(9, 10)}
+    assert _decide_from_tallies(slightly_negative).line == 1
 
 
 def test_decision_line2_exactly_three_points_is_not_worse_for_all_pairs() -> None:
-    pooled = _t(60, 50)
+    baseline = {REPOS[1]: _t(60, 50), REPOS[2]: _t(60, 50)}
     for bm25 in range(3, 101):
-        tallies = {**THREE, REPOS[0]: _t(bm25 - 3, bm25)}
-        decision = r6_decide.decide(pooled, tallies)
+        tallies = {**baseline, REPOS[0]: _t(bm25 - 3, bm25)}
+        decision = _decide_from_tallies(tallies)
         assert decision.line == 2, (bm25, decision.text)
     for dense, bm25 in ((4, 7), (40, 43)):
-        assert r6_decide.decide(pooled, {**THREE, REPOS[0]: _t(dense, bm25)}).line == 2
+        tallies = {**baseline, REPOS[0]: _t(dense, bm25)}
+        assert _decide_from_tallies(tallies).line == 2
 
 
-def test_decision_line3_two_or_three_repositories_more_than_three_points_worse() -> None:
-    two = {**THREE, REPOS[0]: _t(4, 8), REPOS[1]: _t(40, 44)}
-    assert r6_decide.decide(_t(60, 50), two).line == 3
-    three = {repo: _t(4, 8) for repo in REPOS}
-    assert r6_decide.decide(_t(50, 30), three).line == 3
-    assert r6_decide.decide(_t(60, 50), two).default == "bm25"
+def test_decision_line3_two_repositories_more_than_three_points_worse() -> None:
+    two = {**THREE, REPOS[0]: _t(4, 8), REPOS[1]: _t(40, 44), REPOS[2]: _t(60, 50)}
+    assert _decide_from_tallies(two).line == 3
+    assert _decide_from_tallies(two).default == "bm25"
 
 
 def test_decision_line4_exactly_one_repository_more_than_three_points_worse() -> None:
-    one = {**THREE, REPOS[0]: _t(4, 8)}
-    decision = r6_decide.decide(_t(60, 50), one)
+    one = {**THREE, REPOS[0]: _t(4, 8), REPOS[1]: _t(60, 50), REPOS[2]: _t(60, 50)}
+    decision = _decide_from_tallies(one)
     assert decision.line == 4
     assert decision.default == "advisor"
+
+
+def test_decision_no_decision_for_inconsistent_pooled_or_repository_names() -> None:
+    assert r6_decide.decide(_t(61, 50), THREE).line is None
+    assert "add up" in r6_decide.decide(_t(61, 50), THREE).text
+    assert r6_decide.decide(_t(60, 49), THREE).line is None
+    assert r6_decide.decide(_t(60, 50, 99), THREE).line is None
+    renamed = {"other/" + repo: tally for repo, tally in THREE.items()}
+    assert _decide_from_tallies(renamed).line == 1  # decide itself has no names list
 
 
 def test_decision_no_decision_for_undefined_or_missing_counts() -> None:
@@ -111,16 +132,69 @@ def _results() -> dict[str, object]:
     }
 
 
-def test_decide_from_results_uses_whole_number_counts_and_prints_line(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_decide_from_results_uses_whole_number_counts() -> None:
     results = _results()
     assert r6_decide.decide_from_results(results).line == 2
+
+
+def test_decide_from_results_refuses_repositories_not_named_in_result() -> None:
+    results = _results()
+    results["repositories"] = ["microsoft/playwright", "vitejs/vite", "pydantic/pydantic"]
+    decision = r6_decide.decide_from_results(results)
+    assert decision.line is None
+    assert "do not match" in decision.text
+
+
+def _dev_results(tmp_path: Path) -> tuple[dict[str, object], Path]:
+    import hashlib
+
+    dataset_path = tmp_path / "dataset.json"
+    r6_dataset.write_frozen_dataset(load_dataset(DEV), dataset_path)
+    dataset = load_dataset(dataset_path)
+    from collections import Counter
+
+    clusters = {(q.repository, q.cluster_id) for q in dataset.queries}
+    results: dict[str, object] = {
+        "dataset_sha256": hashlib.sha256(dataset_path.read_bytes()).hexdigest(),
+        "repositories": sorted(dataset.repositories),
+        "counts": {
+            "queries": len(dataset.queries),
+            "queries_by_repository": dict(
+                sorted(Counter(q.repository for q in dataset.queries).items())
+            ),
+            "query_forms": {
+                form: sum(form in q.eligible_forms for q in dataset.queries)
+                for form in ("title", "title_body")
+            },
+            "clusters": len(clusters),
+            "clusters_by_repository": {
+                repo: len({c for r, c in clusters if r == repo})
+                for repo in sorted(dataset.repositories)
+            },
+        },
+    }
+    return results, dataset_path
+
+
+def test_decision_main_requires_dataset_hash_repository_and_count_binding(tmp_path: Path) -> None:
+    results, dataset_path = _dev_results(tmp_path)
+    from issuesense.evaluation.dataset import load_dataset
+
+    dataset = load_dataset(dataset_path)
+    raw = dataset_path.read_bytes()
+    assert r6_decide._dataset_binding_problem(results, dataset, raw) is None
+    for field, value in (
+        ("dataset_sha256", "0" * 64),
+        ("repositories", ["microsoft/playwright", "vitejs/vite", "pydantic/pydantic"]),
+        ("counts", {"queries": len(dataset.queries) + 1}),
+    ):
+        changed = {**results, field: value}
+        assert r6_decide._dataset_binding_problem(changed, dataset, raw) is not None
     path = tmp_path / "results.json"
-    path.write_text(json.dumps(results))
-    assert r6_decide.main([str(path)]) == 0
-    captured = capsys.readouterr()
-    assert "LINE 2" in captured.out
+    no_repos = {key: value for key, value in results.items() if key != "repositories"}
+    path.write_text(json.dumps(no_repos))
+    with pytest.raises(ValueError, match="no repositories"):
+        r6_decide.main([str(path), "--dataset", str(dataset_path)])
 
 
 def test_decide_from_results_no_decision_instead_of_key_error() -> None:

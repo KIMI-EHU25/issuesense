@@ -88,7 +88,9 @@ def test_known_hole_is_not_closed_by_the_unrecorded_exception() -> None:
     assert start == bodies[0].valid_from and end == bodies[1].valid_from
     assert record.text_before("body", start + timedelta(milliseconds=1)) == ""
     # The original creation query remains available.
-    assert record.creation_state("body").text == bodies[0].text
+    creation = record.creation_state("body")
+    assert creation is not None
+    assert creation.text == bodies[0].text
 
 
 def test_hole_borders_before_inside_at_and_after() -> None:
@@ -96,6 +98,7 @@ def test_hole_borders_before_inside_at_and_after() -> None:
     issue, _ = apply_r6_history((_issue(bodies, bodies[-1].text or ""),), "o/r", {})
     record = issue[0]
     start, end = record.history_holes[0][1], record.history_holes[0][2]
+    assert end is not None
     assert record.text_before("body", start - timedelta(microseconds=1)) == ""
     assert record.text_before("body", start) == ""
     assert record.text_before("body", start + timedelta(days=1)) == ""
@@ -114,7 +117,9 @@ def test_edit_time_later_than_newest_stored_version_makes_body_unexplained() -> 
     bodies = _versions(3)
     issue = _issue(bodies, "new text", edited=bodies[-1].valid_from + timedelta(days=1))
     result, report = apply_r6_history((issue,), "o/r", {})
-    assert report["categories_by_repository"]["o/r"] == {"unexplained": 1}
+    categories = report["categories_by_repository"]
+    assert isinstance(categories, dict)
+    assert categories["o/r"] == {"unexplained": 1}
     assert result[0].history_holes == (("body", bodies[-1].valid_from, None),)
 
 
