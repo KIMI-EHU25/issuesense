@@ -184,11 +184,20 @@ index states, and `/health/ready` shows the state of every method.
 
 ## What was run in this checkout
 
-The commands in sections 1–4 were exercised on macOS in a clean clone; the
-quick-look server was checked with and without a database, and readiness was
-checked with a ready Keyword Search while Semantic Search had no model. The
-complete GitHub import, the ~70-minute evidence fetch, the vector builds and
-the Linux-specific setup were not re-run here (time, GitHub quota and available
-hardware); the times above are the recorded measurements from the development
-machine. Installation of uv and Docker themselves was not re-run because both
-were already installed.
+On 2026-12-25, a fresh local clone with no `.env`, dependencies, data, model or
+indexes was tested on macOS. `uv run python -m issuesense.api.demo` served the
+invented page before any settings existed. After copying the sample settings
+and a prepared local data set, `uv sync --frozen` and
+`uv sync --frozen --extra dense` both passed ruff, format, mypy, Alembic and
+all 433 Python tests. `uv run issuesense index`, `embeddings status`,
+`embeddings download` (already present and verified), `evidence show`,
+`issuesense status`, and the page's 81 tests, type checks, build-equality and
+licence checks were also run. `docker compose config` was valid.
+
+The complete fresh GitHub import, the ~70-minute evidence fetch, the vector
+build and the Linux setup were not re-run in this pass (time, GitHub quota and
+available hardware); the times above are the recorded measurements from the
+development machine. Docker Compose was not started in the clone because it
+would use the existing local database volume; the database-down behaviour was
+checked separately with a disposable PostgreSQL container. Installing uv and
+Docker themselves was not re-run because both were already installed.
