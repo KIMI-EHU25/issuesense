@@ -173,9 +173,8 @@ It accepts `audited_repositories` (default `astral-sh/uv` and
 remain searchable. A repository is added only after an audit of its own.
 It issues a fixed number of SQL queries independent of the number of issues.
 It returns at most eight evidence items, best first, with `items_total` and
-`truncated`; excerpts are at most 400 characters, start with the matched
-sentence and continue with the text after it. A numbered list marker such as
-`1.` does not end the sentence. A removed fenced code block is represented by
+`truncated`; excerpts are at most 400 characters and start at the beginning of
+the cleaned comment. A removed fenced code block is represented by
 `[code block]`. Control and invisible characters are removed. Every source URL
 starts with `https://github.com/`. No score or confidence number is exposed.
 
@@ -194,7 +193,17 @@ table counts a claim as correct only if both agents did.
 | `duplicate` | 30 of 30 | 0.89 to 1.00 | 25 of 25 | 0.87 to 1.00 |
 | `reopened` | 30 of 30 | 0.89 to 1.00 | 25 of 25 | 0.87 to 1.00 |
 
-The one claim that was not correct is a related PR that a comment mentions only
-in passing. The samples are small: they do not prove that 95% of all labels are
+In the sample 219 of 220 claims are correct. Separately, the two judges gave the
+same answer for 219 of 220 claims. The two numbers are equal by chance and mean
+different things: both judges found the one claim that is not correct (ruff
+3893, related PR 10158), but one called it wrong and the other unclear.
+
+That claim rests only on a comment of a project member that names a PR in
+passing. This is the weakest source of `related_merged_pr`: 484 of 1,588 labels
+in uv and 236 of 1,450 in ruff have no other one. One AI agent read 60 more of
+them, chosen at random, 30 per repository: in 55 the PR deals with the subject of
+the issue, in 5 it is mentioned in passing (95% interval of the share 0.82 to
+0.96). The label stays, because it only says that the PR is related, and the
+page links the source. The samples are small: they do not prove that 95% of all labels are
 correct. "Correct" means that the label says what GitHub records. It does not
 mean that a problem was solved.
