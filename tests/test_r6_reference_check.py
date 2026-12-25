@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import json
 import sys
-from collections.abc import Sequence
 import urllib.error
+from collections.abc import Sequence
 from dataclasses import dataclass
 from email.message import Message
 from pathlib import Path
