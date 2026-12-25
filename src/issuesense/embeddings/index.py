@@ -261,6 +261,9 @@ def build_dense_index(
         part_digests, part_vectors = _read_part(path, dimensions)
         for digest, vector in zip(part_digests, part_vectors, strict=True):
             if digest not in texts:
+                if allow_changed_texts:
+                    # An earlier build stopped and the issue changed since then.
+                    continue
                 raise DenseIndexError("dense part contains an unrequested text digest")
             if digest in done:
                 if not np.array_equal(done[digest], vector):
@@ -306,6 +309,7 @@ def build_dense_index(
         parts = directory / PARTS_DIR
         if parts.exists():
             shutil.rmtree(parts)
+        _remove_unused_vector_files(directory, vector_name)
         return load_dense_index(index_root, config)
     _write_json_atomic(directory / PENDING_MANIFEST_NAME, manifest)
     return DenseIndex(
@@ -314,6 +318,15 @@ def build_dense_index(
         text_digests=tuple(ordered),
         vectors=vectors,
     )
+
+
+def _remove_unused_vector_files(directory: Path, live_name: str) -> None:
+    """Delete vector files of earlier or stopped builds; the live manifest names one file."""
+
+    for pattern in ("vectors*.npy", ".vectors-*.npy"):
+        for path in directory.glob(pattern):
+            if path.name != live_name:
+                path.unlink(missing_ok=True)
 
 
 def publish_dense_index(index_root: Path, config: Mapping[str, Any]) -> DenseIndex:
@@ -330,7 +343,10 @@ def publish_dense_index(index_root: Path, config: Mapping[str, Any]) -> DenseInd
     parts = directory / PARTS_DIR
     if parts.exists():
         shutil.rmtree(parts)
-    return load_dense_index(index_root, config)
+    live = load_dense_index(index_root, config)
+    manifest = json.loads((directory / MANIFEST_NAME).read_text(encoding="utf-8"))
+    _remove_unused_vector_files(directory, str(manifest["vector_file"]))
+    return live
 
 
 __all__ = [

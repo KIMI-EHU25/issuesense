@@ -472,3 +472,54 @@ def test_missing_fcntl_import_keeps_keyword_search_app_importable() -> None:
     )
     assert completed.returncode == 0, completed.stderr
     assert "keyword-search-import-ok" in completed.stdout
+
+
+def _change_every_title(engine: Engine, word: str) -> None:
+    with Session(engine) as session:
+        for issue in session.query(Issue).all():
+            issue.title = f"{word} {issue.number}"
+        session.commit()
+
+
+@pytest.mark.parametrize("with_old_index", [False, True])
+def test_build_succeeds_when_issues_changed_after_a_stopped_build(
+    clean_db: Engine, tmp_path: Path, with_old_index: bool
+) -> None:
+    _seed(clean_db)
+    root, clean_root = tmp_path / "product", tmp_path / "clean"
+    if with_old_index:
+        build_product_dense(clean_db, REPO, SETTING, _hash_vectors, index_root=root)
+        _change_every_title(clean_db, "first change")
+    with pytest.raises(RuntimeError, match="simulated interruption"):
+        build_product_dense(
+            clean_db, REPO, SETTING, _failing_embedder(3), index_root=root, batch_size=1
+        )
+    config = dense_index_config(SETTING, SETTING.model_spec)
+    directory = index_directory(product_index_root(REPO, root), config)
+    assert len(list((directory / "parts").glob("part-*.npz"))) == 2
+
+    _change_every_title(clean_db, "second change")
+    build_product_dense(clean_db, REPO, SETTING, _hash_vectors, index_root=root)
+    build_product_dense(clean_db, REPO, SETTING, _hash_vectors, index_root=clean_root)
+    resumed = load_dense_index(product_index_root(REPO, root), config)
+    fresh = load_dense_index(product_index_root(REPO, clean_root), config)
+    assert resumed.text_digests == fresh.text_digests
+    assert np.array_equal(resumed.vectors, fresh.vectors)
+    assert not (directory / "parts").exists()
+
+
+def test_rebuilds_keep_only_the_live_vector_file(clean_db: Engine, tmp_path: Path) -> None:
+    _seed(clean_db)
+    config = dense_index_config(SETTING, SETTING.model_spec)
+    directory = index_directory(product_index_root(REPO, tmp_path), config)
+    for change in range(3):
+        _change_every_title(clean_db, f"change {change}")
+        build_product_dense(clean_db, REPO, SETTING, _hash_vectors, index_root=tmp_path)
+        # Files as older versions and stopped builds leave them behind.
+        (directory / "vectors.npy").write_bytes(b"old")
+        (directory / ".vectors-stopped.npy").write_bytes(b"stopped")
+    _change_every_title(clean_db, "last change")
+    build_product_dense(clean_db, REPO, SETTING, _hash_vectors, index_root=tmp_path)
+    live = json.loads((directory / "manifest.json").read_text())["vector_file"]
+    assert [path.name for path in directory.iterdir() if path.suffix == ".npy"] == [live]
+    assert len(load_dense_index(product_index_root(REPO, tmp_path), config).text_digests) == 3
