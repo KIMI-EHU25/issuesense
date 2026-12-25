@@ -1,4 +1,4 @@
-"""Run the frozen R2a protocol and write deterministic evaluation artifacts."""
+"""Run the frozen BM25 evaluation protocol and write deterministic evaluation artifacts."""
 
 from __future__ import annotations
 
@@ -310,7 +310,7 @@ def main_replay_metric_panel(
     selection: dict[str, Any],
     repositories: Sequence[str],
 ) -> dict[str, Any]:
-    """Return cross-vs-R0 intervals for both modes and both query forms."""
+    """Return intervals against the initial baseline for both modes and both query forms."""
 
     panel: dict[str, Any] = {}
     for mode in MODES:
@@ -357,7 +357,7 @@ def _comparison_for_metric(
     r0: dict[str, tuple[QueryOutcome, ...]],
     metric: str,
 ) -> dict[str, Any]:
-    """Paired cluster bootstrap for tuned vs R0 on one metric."""
+    """Paired cluster bootstrap for tuned versus the initial baseline on one metric."""
 
     repositories = sorted(tuned)
     if any(
@@ -365,7 +365,7 @@ def _comparison_for_metric(
         != [outcome.issue_number for outcome in r0[repository]]
         for repository in repositories
     ):
-        raise ValueError("tuned and R0 outcome orders do not align")
+        raise ValueError("tuned and initial-baseline outcome orders do not align")
     if metric == "direct_hit_at_5":
         filtered = {
             repository: tuple(

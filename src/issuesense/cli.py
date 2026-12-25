@@ -46,7 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("repository", help="ingested GitHub owner/name")
 
     evaluate = subparsers.add_parser(
-        "evaluate", help="run the frozen R2a1 evaluation with tokenizer B2"
+        "evaluate", help="run the frozen corrected BM25 evaluation with tokenizer B2"
     )
     evaluate.add_argument(
         "--dataset",

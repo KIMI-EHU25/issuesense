@@ -1,4 +1,4 @@
-"""Pinned R2b models and their local file evidence."""
+"""Pinned dense and hybrid evaluation models and their local file evidence."""
 
 from __future__ import annotations
 

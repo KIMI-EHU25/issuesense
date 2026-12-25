@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 
-# The Advisor's exact 2026-12-25 test.  Literal text is compared byte for byte;
+# The exact test agreed on 2026-12-25.  Literal text is compared byte for byte;
 # no whitespace is normalized.  Code spans stay literal, therefore a reference
 # or checkbox inside code is never cut.
 _BOX = r"(?m:^)(?P<pre>[ \t>]*(?:[-*+]|\d+[.)])[ \t]+)\[(?P<box>[ xX])\](?=[ \t])"

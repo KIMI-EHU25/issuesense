@@ -15,7 +15,7 @@ _R0_ISSUE_REF = re.compile(r"(?:https?://github\.com/\S+/(?:issues|pull)/\d+\S*)
 
 
 def _r0_toks(s: str, split_ident: bool = False) -> list[str]:
-    """The R0 pilot tokenizer, kept here only as a test oracle for version A."""
+    """The initial baseline pilot tokenizer, kept here only as a test oracle for version A."""
 
     s = re.sub(r"<!--.*?-->", " ", s or "", flags=re.S)
     s = _R0_ISSUE_REF.sub(" ", s)

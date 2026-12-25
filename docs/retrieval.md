@@ -1,9 +1,10 @@
 # Retrieval
 
-IssueSense's R2b evaluation added dense and hybrid retrieval beside the
-existing BM25 index; R2c makes the dense path ready for product use with
-current-text indices and `python -m issuesense.embeddings` commands. The
-frozen R2b evaluation rules remain in
+IssueSense's dense and hybrid evaluation added dense and hybrid retrieval beside
+the existing BM25 index. The dense product-readiness checks made the dense path
+ready for product use with current-text indices and
+`python -m issuesense.embeddings` commands. The frozen dense and hybrid
+evaluation rules remain in
 [`eval/protocol-r2b.md`](../eval/protocol-r2b.md).
 
 ## Texts and vectors
@@ -14,10 +15,11 @@ Dense retrieval never needs to retain document text in the index. A document is
 (clean(title) + "\n" + clean(body)).strip()
 ```
 
-and is identified by `sha256(text.encode("utf-8"))`. `clean` is the R2a BM25
-cleaner (`r2a-bm25-clean-v1`) without lowercasing or stemming. The query side is
-the cleaned creation-state title or creation title+body; the 35 long-error
-blocks are the same blocks as R2a1. The corrected universe is 32,954 distinct
+and is identified by `sha256(text.encode("utf-8"))`. `clean` is the BM25
+evaluation cleaner (`r2a-bm25-clean-v1`) without lowercasing or stemming. The
+query side is the cleaned creation-state title or creation title+body; the 35
+long-error blocks are the same blocks as the corrected BM25 evaluation. The
+corrected universe is 32,954 distinct
 document texts (33,141 historical state slots plus 33 snapshot-only current
 texts) and 470 query-only texts, for 33,424 texts total.
 
@@ -81,8 +83,8 @@ manifest and their `issue_embedding` rows are replaced. Partial `parts/` plus
 `building` until the manifest and issue rows are complete. Progress output
 contains counts only, never issue text.
 
-The R2b evaluation indices live in `data/embeddings/<index_key>/` and are not
-the product indices. Pass an explicit `index_root` to use a non-default
+The dense and hybrid evaluation indices live in
+`data/embeddings/<index_key>/` and are not the product indices. Pass an explicit `index_root` to use a non-default
 location.
 
 A product build holds an advisory `BUILDING.lock` in its index directory for
@@ -107,8 +109,9 @@ with `k` in `{20, 60}` and list depth in `{50, 100}`. BM25 contributes only
 issues with a positive BM25 score. Missing from a list adds zero. Ranks are
 1-based and sums are rounded to 12 decimal places before sorting, so equal
 sums tie to the lower issue number; evaluation and `HybridRetriever` use the
-same `rrf_fuse` function. R2b evaluates all 16 combinations per dense
-setting; the frozen final choice is in `eval/final-settings-r2b.json`.
+same `rrf_fuse` function. The dense and hybrid evaluation evaluates all 16
+combinations per dense setting; the frozen final choice is in
+`eval/final-settings-r2b.json`.
 
 ## Retriever contract
 
@@ -205,15 +208,15 @@ ordered dense index, k, depth (k 20 then 60; depth 50 then 100). Tests live in
   not by this production-facing search interface.
 - A content change invalidates the cached dense state (content fingerprint);
   rerun `build` to re-embed only new/changed texts and refresh the index.
-- The PG mirror is optional for the R2b benchmark. pgvector is exact `<=>`
-  cosine. Scores are compared before rounding within `0.000001`; order may differ
+- The PG mirror is optional for the dense and hybrid benchmark. pgvector is
+  exact `<=>` cosine. Scores are compared before rounding within `0.000001`; order may differ
   only for file-score gaps below `0.000002` (those cases are listed separately).
-- Dense and hybrid retrieval are not enabled in the product until the R2b
-  shipping gate is passed.
+- Dense and hybrid retrieval are not enabled in the product until the dense
+  and hybrid evaluation's shipping gate is passed.
 
-## Frozen R2b settings and local gate result
+## Frozen dense and hybrid settings and local gate result
 
-- R2a1 BM25 remains setting **60**.
+- The corrected BM25 evaluation remains setting **60**.
 - Final dense setting **1** (granite, 2048). Both repositories selected dense 1
   on the other repository, so the cross-scored dense result is the same.
 - Final hybrid setting **13** (dense 3/gte-2048, k=20, depth=100, BM25=60).
@@ -227,4 +230,4 @@ ordered dense index, k, depth (k 20 then 60; depth 50 then 100). Tests live in
   condition (Snapshot top-5 hit count 11 versus BM25 14; limit 12; Replay 12
   passes). The conservative all-mode reading therefore selects **dense**.
   The detailed report records the Replay-only reading as an explicit caveat
-  for Manager adjudication.
+  for review.

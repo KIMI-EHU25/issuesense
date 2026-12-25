@@ -1,4 +1,4 @@
-"""Offline float32 CLS embedding runtime for the two pinned R2b models."""
+"""Offline float32 CLS embedding runtime for the two pinned dense and hybrid evaluation models."""
 
 from __future__ import annotations
 
