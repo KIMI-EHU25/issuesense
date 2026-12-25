@@ -61,9 +61,9 @@ import json
 import platform
 import re
 import subprocess
-from datetime import UTC, datetime
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
