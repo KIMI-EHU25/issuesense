@@ -62,15 +62,10 @@ def state_at_inclusive(
 ) -> tuple[TextState | None, TextState | None]:
     """Latest title/body state with valid_from <= moment (state enumeration)."""
 
-    result: list[TextState | None] = []
-    for versions in (issue.title_versions, issue.body_versions):
-        applicable = [state for state in versions if state.valid_from <= moment]
-        result.append(
-            max(applicable, key=lambda state: (state.valid_from, state.sequence))
-            if applicable
-            else None
-        )
-    return result[0], result[1]
+    return (
+        issue.state_at_inclusive("title", moment),
+        issue.state_at_inclusive("body", moment),
+    )
 
 
 def document_state_texts(corpus: RepositoryCorpus) -> Iterator[str]:

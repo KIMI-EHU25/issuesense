@@ -6,12 +6,16 @@ import argparse
 import hashlib
 import json
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from r6_guard import R6FreezeError, guard_repositories
+from r6_freeze import guard_for_dataset
+from r6_guard import R6FreezeError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from issuesense.config import load_settings
 from issuesense.db import make_engine
@@ -21,6 +25,7 @@ from issuesense.evaluation.dataset import (
     dataset_to_json,
     load_dataset,
 )
+from issuesense.models import Repository, SyncRun
 
 
 class R6DatasetError(R6FreezeError):
@@ -48,7 +53,39 @@ def select_repositories(
         excluded_sources=tuple(
             item for item in dataset.excluded_sources if str(item["repository"]) in keep
         ),
+        reference_confirmations=dataset.reference_confirmations,
+        acquisition_windows=dataset.acquisition_windows,
     )
+
+
+def acquisition_windows(engine: Any, repositories: Sequence[str]) -> dict[str, dict[str, str]]:
+    """Latest completed full sync interval for each repository."""
+
+    result: dict[str, dict[str, str]] = {}
+    with Session(engine) as session:
+        for slug in repositories:
+            owner, _, name = slug.partition("/")
+            repository = session.scalar(
+                select(Repository).where(Repository.owner == owner, Repository.name == name)
+            )
+            if repository is None:
+                continue
+            run = session.scalars(
+                select(SyncRun)
+                .where(
+                    SyncRun.repository_id == repository.id,
+                    SyncRun.mode == "full",
+                    SyncRun.status == "completed",
+                    SyncRun.finished_at.is_not(None),
+                )
+                .order_by(SyncRun.finished_at.desc(), SyncRun.id.desc())
+            ).first()
+            if run is not None and run.finished_at is not None:
+                result[slug] = {
+                    "started_at": run.started_at.astimezone(UTC).isoformat(),
+                    "completed_at": run.finished_at.astimezone(UTC).isoformat(),
+                }
+    return result
 
 
 def build_r6_dataset(
@@ -57,11 +94,27 @@ def build_r6_dataset(
     *,
     name: str = "r6-rehearsal",
     extracted_at: datetime | None = None,
+    reference_confirmations: Sequence[Mapping[str, object]] = (),
 ) -> EvaluationDataset:
     """Build from the current database, then select only the named repositories."""
 
     full = build_dataset(engine, name=name, extracted_at=extracted_at)
-    return select_repositories(full, repositories)
+    selected = select_repositories(full, repositories)
+    windows = acquisition_windows(engine, repositories)
+    repo_values = {
+        slug: replace(
+            value,
+            acquisition_started_at=windows.get(slug, {}).get("started_at"),
+            acquisition_completed_at=windows.get(slug, {}).get("completed_at"),
+        )
+        for slug, value in selected.repositories.items()
+    }
+    return replace(
+        selected,
+        repositories=repo_values,
+        reference_confirmations=tuple(dict(item) for item in reference_confirmations),
+        acquisition_windows=windows,
+    )
 
 
 def dataset_hash_path(dataset_path: Path) -> Path:
@@ -136,6 +189,8 @@ def dataset_summary(dataset: EvaluationDataset) -> dict[str, Any]:
         },
         "queries": len(dataset.queries),
         "queries_by_repository": dict(sorted(counts.items())),
+        "acquisition_windows": dataset.acquisition_windows,
+        "reference_confirmations": len(dataset.reference_confirmations),
         "clusters": len(clusters),
         "clusters_by_repository": {
             repository: len({c for r, c in clusters if r == repository})
@@ -161,9 +216,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--name", default="r6-rehearsal")
     parser.add_argument("--corpus-time", help="ISO UTC; defaults to now")
     parser.add_argument("--output", type=Path, default=Path("runs/r6/dataset.json"))
-    parser.add_argument("--freeze-record", type=Path)
+    parser.add_argument("--protocol-freeze", type=Path)
+    parser.add_argument("--reference-confirmations", type=Path)
     args = parser.parse_args(argv)
-    guard_repositories(args.repositories, args.freeze_record)
+    guard_for_dataset(args.repositories, args.protocol_freeze)
+    confirmations: Sequence[Mapping[str, object]] = ()
+    if args.reference_confirmations is not None:
+        payload = json.loads(args.reference_confirmations.read_text())
+        if payload.get("schema") != "issuesense-r6-reference-confirmations-v1":
+            raise ValueError("unsupported reference confirmation schema")
+        confirmations = tuple(payload.get("confirmations", ()))
     settings = load_settings()
     engine = make_engine(settings.evaluation_database_url)
     try:
@@ -172,6 +234,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.repositories,
             name=args.name,
             extracted_at=_corpus_time(args.corpus_time),
+            reference_confirmations=confirmations,
         )
     finally:
         engine.dispose()

@@ -11,7 +11,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "eval"))
 
 import r6_decide  # type: ignore[import-not-found]  # noqa: E402
-import r6_guard  # type: ignore[import-not-found]  # noqa: E402
 
 REPOS = ("microsoft/playwright", "vitejs/vite", "pydantic/pydantic")
 
@@ -68,51 +67,6 @@ def test_decision_no_decision_for_undefined_or_missing_counts() -> None:
     assert f"{REPOS[0]}: no eligible primary queries" in decision.text
     assert r6_decide.decide(_t(60, 50, 0), THREE).line is None
     assert "no eligible primary queries" in r6_decide.decide(_t(60, 50, 0), THREE).text
-
-
-def test_final_repositories_are_refused_without_a_freeze_record() -> None:
-    assert not r6_guard.DEFAULT_FREEZE_RECORD.exists()
-    for repo in sorted(r6_guard.FINAL_REPOSITORIES):
-        with pytest.raises(r6_guard.R6FreezeError, match="committed freeze record"):
-            r6_guard.guard_repositories([repo])
-    assert r6_guard.guard_repositories(["astral-sh/uv", "astral-sh/ruff"]) is None
-
-
-def _record() -> dict[str, object]:
-    return {
-        "schema": "issuesense-r6-freeze-v1",
-        "protocol_sha256": r6_guard.protocol_sha256(),
-        "code_commit": "0" * 40,
-        "approval": {"manager": "test", "advisor": "test", "date": "2026-12-25"},
-    }
-
-
-def test_guard_accepts_a_complete_supplied_record_only(tmp_path: Path) -> None:
-    path = tmp_path / "freeze.json"
-    path.write_text(json.dumps(_record()))
-    record = r6_guard.guard_repositories(["microsoft/playwright"], path)
-    assert record is not None
-    assert record["schema"] == "issuesense-r6-freeze-v1"
-
-
-@pytest.mark.parametrize(
-    ("field", "value"),
-    [
-        ("protocol_sha256", "0" * 64),
-        ("code_commit", "not-a-commit"),
-        ("approval", {}),
-        ("approval", None),
-    ],
-)
-def test_guard_refuses_incomplete_or_wrong_record(
-    tmp_path: Path, field: str, value: object
-) -> None:
-    payload = _record()
-    payload[field] = value
-    path = tmp_path / "freeze.json"
-    path.write_text(json.dumps(payload))
-    with pytest.raises(r6_guard.R6FreezeError):
-        r6_guard.guard_repositories(["vitejs/vite"], path)
 
 
 def _results() -> dict[str, object]:

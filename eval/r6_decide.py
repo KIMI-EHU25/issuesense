@@ -10,7 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from r6_guard import guard_repositories
+from r6_freeze import guard_for_scoring
+from r6_guard import FINAL_REPOSITORIES
 
 REPOSITORY_COUNT = 3
 
@@ -169,11 +170,14 @@ def decide_from_results(results: Mapping[str, object]) -> Decision:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("results", type=Path, nargs="?", default=Path("runs/r6/results.json"))
-    parser.add_argument("--freeze-record", type=Path)
+    parser.add_argument("--dataset", type=Path, default=Path("runs/r6/dataset.json"))
+    parser.add_argument("--protocol-freeze", type=Path)
+    parser.add_argument("--dataset-freeze", type=Path)
     args = parser.parse_args(argv)
     results = json.loads(args.results.read_text())
-    repositories = results.get("repositories", [])
-    guard_repositories(repositories, args.freeze_record)
+    repositories = set(results.get("repositories", []))
+    if repositories & FINAL_REPOSITORIES or args.dataset_freeze is not None:
+        guard_for_scoring(args.dataset, args.protocol_freeze, args.dataset_freeze)
     decision = decide_from_results(results)
     print(decision.text)
     print(json.dumps(decision.as_dict(), sort_keys=True))
