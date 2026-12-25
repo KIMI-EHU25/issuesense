@@ -99,9 +99,10 @@ uv run python -m issuesense.embeddings build astral-sh/uv
 The download is **98.9 MB** for the six pinned files, plus the Python libraries
 installed with the `dense` extra. It goes to the `ISSUESENSE_MODELS_DIR` folder.
 Building the uv vectors from a fresh import takes about **4 minutes on a Mac
-GPU** (MPS) and about **18 minutes on a processor** (CPU). The default `--device
-auto` prefers the Mac GPU; pass `--device cpu` or set `ISSUESENSE_DENSE_DEVICE=cpu`
-to force CPU.
+GPU** (MPS) and about **18 minutes on a processor** (CPU) of the same computer. A
+small machine is slower: a virtual machine with two processors needed 38 minutes
+for `astral-sh/ruff`. The default `--device auto` prefers the Mac GPU; pass
+`--device cpu` or set `ISSUESENSE_DENSE_DEVICE=cpu` to force CPU.
 
 ## 4. Start the page
 
@@ -191,5 +192,11 @@ index states, and `/health/ready` shows the state of every method.
 | Where | What was run | Result |
 | --- | --- | --- |
 | macOS on Apple silicon | Clean-clone quick look; dependency sync with and without `dense`; lint, format, mypy, Alembic and Python tests; page install, type checks, tests, build-equality and licence check; `index`, embeddings status and download verification, evidence show, API start | checked |
-| Linux ARM64 without GPU | Reserved for a separate Linux check | not checked yet |
-| Everything else | — | not checked |
+| Linux ARM64 without GPU (container, 2 processors, 4 GB memory) | Dependency sync, model download, keyword index and vectors for all 8,540 issues of `astral-sh/ruff` from nothing, API start, 227 searches over HTTP | checked; the first ten results equal those on macOS in all 227 searches |
+| Linux x86-64 without GPU (container, emulated) | Dependency sync, model download, both indexes and three searches with eight invented issues | checked in emulation only, not on a real x86-64 machine |
+| Everything else, such as Windows or an NVIDIA GPU | — | not checked |
+
+In the ARM64 container a search took 0.15 seconds (median); 95% of the searches
+took less than 0.27 seconds. The container used at most 2.5 GB of memory, without
+the database. The issues and the evidence were copied from a prepared database in
+both containers; the import from GitHub was not run there.
