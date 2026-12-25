@@ -568,8 +568,16 @@ def test_after_an_issue_change_a_stop_in_evidence_reports_keyword_search_ready(
     assert "Keyword Search is ready" in message
 
 
-def test_stop_readiness_uses_the_existing_dense_index_check_not_a_new_retriever(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("index_current", "model_present", "expected"),
+    [
+        (True, True, "Semantic Search is ready"),
+        (True, False, "Semantic Search is not ready (model missing)"),
+        (False, True, "Semantic Search is not ready (index not current)"),
+    ],
+)
+def test_stop_message_needs_a_current_index_and_the_model_files(
+    monkeypatch: pytest.MonkeyPatch, index_current: bool, model_present: bool, expected: str
 ) -> None:
     class _ReadyBM25:
         def readiness(self, repository: str) -> SimpleNamespace:
@@ -579,14 +587,20 @@ def test_stop_readiness_uses_the_existing_dense_index_check_not_a_new_retriever(
         "issuesense.retrieval.bm25.BM25Retriever",
         lambda *args, **kwargs: _ReadyBM25(),
     )
-    monkeypatch.setattr(update, "_dense_index_is_current", lambda *args: (True, 2, 2))
+    monkeypatch.setattr(update, "_dense_index_is_current", lambda *args: (index_current, 2, 2))
+
+    def verify(*args: object) -> tuple[()]:
+        if not model_present:
+            raise IssueSenseError("model directory is missing")
+        return ()
+
+    monkeypatch.setattr("issuesense.embeddings.registry.verify_model_files", verify)
     message = update._search_usability(
         _unused_engine(),
         "astral-sh/uv",
         keyword_index_root=Path("/tmp/not-used-keyword"),
         vector_index_root=Path("/tmp/not-used-vectors"),
-        models_dir=None,
-        device=None,
+        models_dir=Path("/tmp/not-used-models"),
     )
-    assert "Semantic Search is ready" in message
+    assert message.endswith("; " + expected)
     assert "loading" not in message
