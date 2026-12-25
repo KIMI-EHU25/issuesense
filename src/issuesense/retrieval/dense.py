@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -109,13 +110,19 @@ class DenseRetriever:
 
     def _signature(self, repository: str) -> tuple[tuple[int, int, int, int], ...] | None:
         directory = index_directory(self._root(repository), self._config())
-        signature: list[tuple[int, int, int, int]] = []
-        for name in ("manifest.json", "vectors.npy"):
-            try:
-                stat = (directory / name).stat()
-            except OSError:
+        manifest_path = directory / "manifest.json"
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            vector_name = str(manifest.get("vector_file", "vectors.npy"))
+            if Path(vector_name).name != vector_name:
                 return None
-            signature.append((stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
+            paths = (manifest_path, directory / vector_name)
+            signature = []
+            for path in paths:
+                stat = path.stat()
+                signature.append((stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
+        except (OSError, ValueError, TypeError):
+            return None
         return tuple(signature)
 
     def _status_readiness(

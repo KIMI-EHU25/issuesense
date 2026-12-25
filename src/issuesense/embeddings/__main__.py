@@ -214,7 +214,9 @@ def _status(args: argparse.Namespace) -> int:
                 print(f"  next: python -m issuesense.embeddings build {repository}")
             elif state == "ready" and stale_building:
                 print(
-                    "  next: no action; a previous complete index still fits (stale build ignored)"
+                    "  next: the previous complete index is still usable; rerun "
+                    "python -m issuesense.embeddings build "
+                    f"{repository} to finish the interrupted rebuild"
                 )
             elif state == "loading":
                 print("  next: wait for the running build to finish")

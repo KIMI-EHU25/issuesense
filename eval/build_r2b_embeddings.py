@@ -160,7 +160,7 @@ def main() -> int:
             "embedded_texts": count["texts"],
             "vectors": len(built.text_digests),
             "peak_rss_gb": _peak_rss_gb(),
-            "storage_bytes": directory.joinpath("vectors.npy").stat().st_size,
+            "storage_bytes": int(built.vectors.nbytes),
             "precomputed_from_512": (
                 sum(1 for length in lengths if int(length) <= 512) if setting.budget == 2048 else 0
             ),

@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import multiprocessing
+import os
 import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -17,7 +19,12 @@ from sqlalchemy.orm import Session
 
 from issuesense.contracts import IndexStatus
 from issuesense.embeddings import __main__ as embeddings_main
-from issuesense.embeddings.index import DenseIndexError, dense_index_config, index_directory
+from issuesense.embeddings.index import (
+    DenseIndexError,
+    dense_index_config,
+    index_directory,
+    load_dense_index,
+)
 from issuesense.embeddings.product import build_product_dense, product_index_root
 from issuesense.embeddings.runtime import ModelRuntime
 from issuesense.models import EmbeddingIndex, Issue
@@ -337,3 +344,131 @@ def test_product_build_refuses_content_changed_during_embedding(
         )
     with Session(clean_db) as session:
         assert session.query(EmbeddingIndex).one().status == "building"
+
+
+@pytest.mark.parametrize(
+    "stage", ["before_first_vector", "middle", "files_replaced", "before_db_rows"]
+)
+def test_interrupted_rebuild_keeps_old_index_at_each_stage(
+    clean_db: Engine,
+    tmp_path: Path,
+    test_settings: object,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    stage: str,
+) -> None:
+    import issuesense.embeddings.product as product_module
+
+    _seed(clean_db)
+    root = tmp_path / "product"
+    build_product_dense(clean_db, REPO, SETTING, _hash_vectors, index_root=root)
+    config = dense_index_config(SETTING, SETTING.model_spec)
+    directory = index_directory(product_index_root(REPO, root), config)
+    old_manifest = (directory / "manifest.json").read_bytes()
+    old_index = load_dense_index(product_index_root(REPO, root), config)
+
+    def force_rebuild(embed: Callable[[Sequence[str]], np.ndarray]) -> None:
+        build_product_dense(
+            clean_db, REPO, SETTING, embed, index_root=root, batch_size=1, force=True
+        )
+
+    if stage == "before_first_vector":
+        with pytest.raises(RuntimeError, match="simulated interruption"):
+            force_rebuild(_failing_embedder(1))
+    elif stage == "middle":
+        with pytest.raises(RuntimeError, match="simulated interruption"):
+            force_rebuild(_failing_embedder(2))
+        assert list((directory / "parts").glob("part-*.npz"))
+    elif stage == "files_replaced":
+        real_replace = os.replace
+
+        def refuse_manifest(source: str | os.PathLike[str], target: str | os.PathLike[str]) -> None:
+            if Path(target).name == "manifest.json":
+                raise RuntimeError("simulated interruption while replacing files")
+            real_replace(source, target)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "replace", refuse_manifest)
+            with pytest.raises(RuntimeError, match="simulated interruption while replacing files"):
+                force_rebuild(_hash_vectors)
+        assert (directory / "manifest.pending.json").is_file()
+    else:
+        real_build = vars(product_module)["build_dense_index"]
+
+        def stop_before_db_rows(*args: object, **kwargs: object) -> object:
+            real_build(*args, **kwargs)
+            raise RuntimeError("simulated interruption before database rows")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(cast(Any, product_module), "build_dense_index", stop_before_db_rows)
+            with pytest.raises(RuntimeError, match="simulated interruption before database rows"):
+                force_rebuild(_hash_vectors)
+
+    with Session(clean_db) as session:
+        assert session.query(EmbeddingIndex).one().status == "building"
+    # Every stage, including publish, leaves the previous manifest and vector intact.
+    assert (directory / "manifest.json").read_bytes() == old_manifest
+    loaded = load_dense_index(product_index_root(REPO, root), config)
+    assert loaded.text_digests == old_index.text_digests
+    assert (directory / str(json.loads(old_manifest)["vector_file"])).is_file()
+
+    retriever = _stub_retriever(clean_db, root, monkeypatch)
+    assert retriever.wait_until_ready(REPO, timeout=20).status is IndexStatus.READY
+    found = retriever.search(REPO, "alpha title", limit=3)
+    assert [item.issue.number for item in found.items] == [1, 2, 3]
+
+    _status_output(clean_db, test_settings, root, monkeypatch)
+    output = capsys.readouterr().out
+    assert f"{REPO}: ready" in output
+    assert f"python -m issuesense.embeddings build {REPO}" in output
+
+    result = build_product_dense(
+        clean_db, REPO, SETTING, _hash_vectors, index_root=root, force=True
+    )
+    assert result.issue_count == 3
+    with Session(clean_db) as session:
+        assert session.query(EmbeddingIndex).one().status == "ready"
+    assert not (directory / "BUILDING.json").exists()
+    assert not (directory / "manifest.pending.json").exists()
+
+
+def test_missing_fcntl_only_blocks_dense_build_with_clear_message(
+    clean_db: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import issuesense.embeddings.product as product_module
+
+    _seed(clean_db)
+    monkeypatch.setattr(product_module, "_fcntl", None)
+    config = dense_index_config(SETTING, SETTING.model_spec)
+    directory = index_directory(product_index_root(REPO, tmp_path / "product"), config)
+    with pytest.raises(DenseIndexError, match="keyword search still works"):
+        build_product_dense(clean_db, REPO, SETTING, _hash_vectors, index_root=tmp_path / "product")
+    assert product_module.build_is_active(directory) is False
+
+
+def test_missing_fcntl_import_keeps_keyword_search_app_importable() -> None:
+    import subprocess
+    import sys
+
+    code = "\n".join(
+        [
+            "import sys",
+            "class BlockFcntl:",
+            "    def find_spec(self, fullname, path=None, target=None):",
+            "        if fullname == 'fcntl':",
+            "            raise ModuleNotFoundError(\"No module named 'fcntl'\")",
+            "        return None",
+            "sys.meta_path.insert(0, BlockFcntl())",
+            "import issuesense.embeddings.product as product",
+            "import issuesense.api.app",
+            "from issuesense.retrieval.bm25 import BM25Retriever",
+            "assert product._fcntl is None",
+            "assert BM25Retriever is not None",
+            "print('keyword-search-import-ok')",
+        ]
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=60
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert "keyword-search-import-ok" in completed.stdout
