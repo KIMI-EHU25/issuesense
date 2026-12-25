@@ -193,6 +193,37 @@ def test_database_down_and_back_without_restart(
         assert search_back.json()["results"]
 
 
+def test_database_down_is_not_ready_even_with_a_cached_ready_method(
+    clean_db: Engine, test_settings: Settings, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    seed_issues(clean_db, SLUG, 2)
+    retriever = BM25Retriever(clean_db, index_root=tmp_path, setting=SETTING)
+    build_search_index(clean_db, SLUG, SETTING, index_root=tmp_path)
+    app = create_app(
+        settings_for(test_settings, (SLUG,)),
+        engine=clean_db,
+        retrievers={RetrieverName.BM25: retriever},
+    )
+    with TestClient(app, base_url=BASE_URL) as client:
+        ready = client.get("/health/ready")
+        assert ready.status_code == 200
+        assert ready.json()["ready"] is True
+        assert ready.json()["indexes"][0]["status"] == "ready"
+
+        def database_is_down(*args: Any, **kwargs: Any) -> Any:
+            raise OperationalError("SELECT 1", {}, RuntimeError("database is down"))
+
+        monkeypatch.setattr(clean_db, "connect", database_is_down)
+        lost = client.get("/health/ready")
+        body = lost.json()
+
+    assert lost.status_code == 503
+    assert body["database"] is False
+    assert body["ready"] is False
+    # The cached method still reports its own state; it cannot override the DB.
+    assert body["indexes"][0]["status"] == "ready"
+
+
 def test_application_restart_still_serves_search(clean_db: Engine, test_settings: Settings) -> None:
     seed_fixture_issues(clean_db)
     with fixture_client(clean_db, test_settings) as client:
