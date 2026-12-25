@@ -75,6 +75,9 @@ remembered for that browser session.
 Other useful commands:
 
 ```bash
+# refresh issues, the Keyword Search index, Semantic Search vectors and evidence
+uv run issuesense update astral-sh/uv
+
 # ingest new or changed issues again
 uv run issuesense ingest astral-sh/uv
 

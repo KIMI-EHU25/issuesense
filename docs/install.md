@@ -27,11 +27,11 @@ cd issuesense
 
 If you already have the checkout, simply `cd` to its root.
 
-If Docker runs through Colima or another named context, export that context for
-the Docker commands. For the dedicated profile used here it is:
+If Docker runs through a named context (for example a Colima profile), list it
+with `docker context ls` and export that name for the Docker commands:
 
 ```bash
-export DOCKER_CONTEXT=colima-issuesense   # omit for Docker Desktop or a Linux service
+export DOCKER_CONTEXT=<that-context-name>   # omit for Docker Desktop or a Linux service
 ```
 
 ## 2. Database and settings
@@ -129,21 +129,25 @@ shown in its `indexes` list.
 
 ## 5. Update an imported repository
 
-<!-- UPDATE-PLACEHOLDER: replace this marker with the `issuesense update` command when it is available. -->
-
-The single update command is not in this checkout yet. Until it lands, run the
-individual steps instead:
+After issues change or an upstream repository changes, refresh everything for
+one repository in one command:
 
 ```bash
-uv run issuesense ingest astral-sh/uv
-uv run issuesense index astral-sh/uv
-uv run python -m issuesense.evidence fetch astral-sh/uv
-uv run python -m issuesense.embeddings build astral-sh/uv
+uv run issuesense update astral-sh/uv
 ```
 
-`ingest` is incremental when no `--full` is given. `index` and the embeddings
-`build` reuse unchanged texts; `evidence fetch` selects issues without current
-evidence or with newer source data.
+It runs the steps in this order: issues, Keyword Search index, Semantic Search
+vectors, then evidence. Each step prints its own counts and seconds. If a step
+fails, the message names what completed, says which search is usable, and
+leaves the database intact so the completed steps can be repeated. Run the same
+command again after fixing the cause. It needs the same GitHub token as
+`ingest`, and the model and `dense` libraries for the vector step.
+
+The individual commands are still available if you need one step only:
+`uv run issuesense ingest astral-sh/uv`, `uv run issuesense index astral-sh/uv`,
+`uv run python -m issuesense.embeddings build astral-sh/uv`, and
+`uv run python -m issuesense.evidence fetch astral-sh/uv`. `ingest` is incremental
+when no `--full` is given.
 
 When the Python dependencies change, run `uv sync --frozen --extra dense` again
 and `uv run alembic upgrade head`. The running page does not need a restart to
@@ -182,22 +186,10 @@ If the page says a query or index is unavailable, read its error code and the
 next line; `uv run python -m issuesense.embeddings status` shows model and dense
 index states, and `/health/ready` shows the state of every method.
 
-## What was run in this checkout
+## Where this was checked
 
-On 2026-12-25, a fresh local clone with no `.env`, dependencies, data, model or
-indexes was tested on macOS. `uv run python -m issuesense.api.demo` served the
-invented page before any settings existed. After copying the sample settings
-and a prepared local data set, `uv sync --frozen` and
-`uv sync --frozen --extra dense` both passed ruff, format, mypy, Alembic and
-all 433 Python tests. `uv run issuesense index`, `embeddings status`,
-`embeddings download` (already present and verified), `evidence show`,
-`issuesense status`, and the page's 81 tests, type checks, build-equality and
-licence checks were also run. `docker compose config` was valid.
-
-The complete fresh GitHub import, the ~70-minute evidence fetch, the vector
-build and the Linux setup were not re-run in this pass (time, GitHub quota and
-available hardware); the times above are the recorded measurements from the
-development machine. Docker Compose was not started in the clone because it
-would use the existing local database volume; the database-down behaviour was
-checked separately with a disposable PostgreSQL container. Installing uv and
-Docker themselves was not re-run because both were already installed.
+| Where | What was run | Result |
+| --- | --- | --- |
+| macOS on Apple silicon | Clean-clone quick look; dependency sync with and without `dense`; lint, format, mypy, Alembic and Python tests; page install, type checks, tests, build-equality and licence check; `index`, embeddings status and download verification, evidence show, API start | checked |
+| Linux ARM64 without GPU | Reserved for a separate Linux check | not checked yet |
+| Everything else | — | not checked |
