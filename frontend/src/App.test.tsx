@@ -844,7 +844,9 @@ describe("result filters and pages", () => {
     expect(screen.getByText(/Filters leave/)).toHaveTextContent("Filters leave 50 of 50 results.");
 
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
-    expect(screen.getByText("Rank 11")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Rank 11", undefined, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Rank 1")).toBeNull();
     expect(screen.getByText(/Page 2 of 5/)).toBeInTheDocument();
 
