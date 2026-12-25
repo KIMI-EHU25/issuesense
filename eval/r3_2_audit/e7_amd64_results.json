@@ -1,0 +1,109 @@
+{
+ "cleanup": {
+  "containers_removed": [
+   "issuesense-b-e7",
+   "issuesense-b-e7-amd64"
+  ],
+  "databases_removed": [
+   "issuesense_r3_2_e7",
+   "issuesense_r3_2_e7_amd64",
+   "issuesense_b_update"
+  ],
+  "image_removed": "python:3.12-slim",
+  "postgres_container": "issuesense-postgres-1 still Up (healthy), never stopped or changed"
+ },
+ "commit": "71d849e14e44d044a101aac64e9c1da013510ed6",
+ "dense_build_reported_seconds": 40.87,
+ "dense_build_wall_seconds": 210,
+ "download_attempts": 3,
+ "emulated": true,
+ "http_check": {
+  "checks": {
+   "bm25": {
+    "fallback_reason": null,
+    "is_fixture": false,
+    "ranks": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "requested": "bm25",
+    "result_count": 5,
+    "status": 200,
+    "total_ms": 140.634194976883,
+    "used": "bm25"
+   },
+   "default": {
+    "fallback_reason": null,
+    "is_fixture": false,
+    "ranks": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "requested": null,
+    "result_count": 5,
+    "status": 200,
+    "total_ms": 1860.9055379929487,
+    "used": "dense"
+   },
+   "dense": {
+    "fallback_reason": null,
+    "is_fixture": false,
+    "ranks": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "requested": "dense",
+    "result_count": 5,
+    "status": 200,
+    "total_ms": 2141.392015008023,
+    "used": "dense"
+   }
+  },
+  "query_sha256": "d9f53032e6208c45d7d6707457b0ed15e0cbbb1df35464d7a59cef72ba5e166a",
+  "ready": {
+   "api_version": "v1",
+   "database": true,
+   "indexes": [
+    {
+     "index_id": "10ff28ac2f316a0117fce04814412b3d257eae99881f0a51f62c806c3bd52389",
+     "issue_count": 8,
+     "repository": "example/widgets",
+     "retriever": "dense",
+     "status": "ready"
+    },
+    {
+     "index_id": "bm25-4fe79175cc21b0639af3955dde5c3d71",
+     "issue_count": 8,
+     "repository": "example/widgets",
+     "retriever": "bm25",
+     "status": "ready"
+    }
+   ],
+   "ready": true
+  },
+  "ready_seconds": 71.281
+ },
+ "invented_fixture": {
+  "issues": 8,
+  "repository": "example/widgets"
+ },
+ "keyword_build_seconds": 9,
+ "model_download_attempts": [
+  1,
+  2,
+  3
+ ],
+ "platform": "linux/amd64",
+ "qemu_process_prefix": "/usr/bin/qemu-x86_64",
+ "uname_m": "x86_64",
+ "uv_sync_seconds": 311
+}

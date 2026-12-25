@@ -1,0 +1,113 @@
+{
+ "cleanup": {
+  "containers_removed": [
+   "issuesense-b-e7",
+   "issuesense-b-e7-amd64"
+  ],
+  "databases_removed": [
+   "issuesense_r3_2_e7",
+   "issuesense_r3_2_e7_amd64",
+   "issuesense_b_update"
+  ],
+  "image_removed": "python:3.12-slim",
+  "postgres_container": "issuesense-postgres-1 still Up (healthy), never stopped or changed"
+ },
+ "commit": "71d849e14e44d044a101aac64e9c1da013510ed6",
+ "dense_build": {
+  "bytes": 13112960,
+  "index_key": "10ff28ac2f316a0117fce04814412b3d257eae99881f0a51f62c806c3bd52389",
+  "issues": 8540,
+  "new_or_changed": 8537,
+  "reused": 0,
+  "texts": 8537
+ },
+ "dense_build_seconds_reported": 2252.21,
+ "dense_build_wall_seconds": 2250,
+ "download_attempts": 1,
+ "http_bench": {
+  "all_http_200": true,
+  "all_top10_equal_mac_product": true,
+  "memory_bytes": {
+   "cgroup_current_max_sampled": 1752580096,
+   "cgroup_current_start": 1697988608,
+   "cgroup_peak": 2537385984
+  },
+  "mismatch_count": 0,
+  "mismatches": [],
+  "queries": 227,
+  "ready_body": {
+   "api_version": "v1",
+   "database": true,
+   "indexes": [
+    {
+     "index_id": "10ff28ac2f316a0117fce04814412b3d257eae99881f0a51f62c806c3bd52389",
+     "issue_count": 8540,
+     "repository": "astral-sh/ruff",
+     "retriever": "dense",
+     "status": "ready"
+    },
+    {
+     "index_id": "bm25-9ea1761f6084a04498bb0cfeb283fcc2",
+     "issue_count": 8540,
+     "repository": "astral-sh/ruff",
+     "retriever": "bm25",
+     "status": "ready"
+    }
+   ],
+   "ready": true
+  },
+  "ready_seconds_from_launch": 15.331885576248169,
+  "result_count_distribution": {
+   "10": 227
+  },
+  "timing_ms": {
+   "evidence": {
+    "median": 27.33407699270174,
+    "p95": 52.78993329848162
+   },
+   "retrieval": {
+    "median": 110.05879400181584,
+    "p95": 223.66440160258202
+   },
+   "server_total": {
+    "max": 513.606715016067,
+    "median": 143.52443401003256,
+    "min": 96.27236699452624,
+    "p95": 265.8350398851326
+   },
+   "wall": {
+    "max": 525.5422449845355,
+    "median": 146.04255600715987,
+    "min": 98.81022799527273,
+    "p95": 268.9714185951743
+   }
+  },
+  "used_counts": {
+   "dense": 227
+  }
+ },
+ "image": "python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+ "keyword_build_seconds": 4,
+ "linux_arch": "aarch64-native",
+ "memory": {
+  "cgroup_current_after_search_bytes": 1736171520,
+  "cgroup_current_max_sampled_during_dense_build_bytes": 2513719296,
+  "cgroup_memory_events_oom": 0,
+  "cgroup_memory_events_oom_kill": 0,
+  "cgroup_memory_limit": "max (VM total 4095574016 bytes)",
+  "cgroup_peak_bytes": 2537385984,
+  "docker_stats_after_search_app": "1.082GiB / 3.814GiB",
+  "docker_stats_after_search_postgres": "630.7MiB / 3.814GiB"
+ },
+ "model_download_seconds": 45,
+ "native_container_removed_after_run": true,
+ "start_seconds_from_launch_to_ready": 15.331885576248169,
+ "uv_sync_seconds": 111,
+ "uv_sync_succeeded_first_attempt": true,
+ "uv_version": "0.14.0",
+ "vm": {
+  "cpus": 2,
+  "mem_total_bytes": 4095574016,
+  "os": "Ubuntu 24.04.4 LTS"
+ }
+}
