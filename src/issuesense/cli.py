@@ -72,6 +72,16 @@ def build_parser() -> argparse.ArgumentParser:
     search_command.add_argument("--limit", type=_search_limit, default=10)
 
     subparsers.add_parser("status", help="show local ingestion status")
+
+    update = subparsers.add_parser(
+        "update",
+        help="refresh issues, evidence and both search indexes in one command",
+    )
+    update.add_argument("repository", help="allow-listed stored GitHub owner/name")
+    update.add_argument("--keyword-index-root", type=Path, default=None)
+    update.add_argument("--vector-index-root", type=Path, default=None)
+    update.add_argument("--models-dir", type=Path, default=None)
+    update.add_argument("--device", choices=("auto", "cpu", "mps"), default=None)
     return parser
 
 
@@ -98,6 +108,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _run_search(args.repository, query, limit=args.limit)
         if args.command == "status":
             return _run_status()
+        if args.command == "update":
+            return _run_update(
+                args.repository,
+                keyword_index_root=args.keyword_index_root,
+                vector_index_root=args.vector_index_root,
+                models_dir=args.models_dir,
+                device=args.device,
+            )
     except KeyboardInterrupt:
         print(
             "Interrupted. A running ingestion can be resumed by rerunning ingest.",
@@ -270,6 +288,41 @@ def _run_status() -> int:
     engine = make_engine(settings.database_url)
     try:
         print(format_status(collect_status(engine)))
+    finally:
+        engine.dispose()
+    return 0
+
+
+def _run_update(
+    repository: str,
+    *,
+    keyword_index_root: Path | None = None,
+    vector_index_root: Path | None = None,
+    models_dir: Path | None = None,
+    device: str | None = None,
+) -> int:
+    from issuesense.config import load_settings
+    from issuesense.db import make_engine
+    from issuesense.errors import ConfigurationError
+    from issuesense.github.client import resolve_github_token
+    from issuesense.update import update_repository
+
+    settings = load_settings()
+    if not settings.repository_is_allowed(repository):
+        raise ConfigurationError("Repository is not in the configured allow-list")
+    token = resolve_github_token()
+    engine = make_engine(settings.database_url)
+    try:
+        update_repository(
+            repository,
+            settings=settings,
+            engine=engine,
+            token=token,
+            keyword_index_root=keyword_index_root,
+            vector_index_root=vector_index_root,
+            models_dir=models_dir,
+            device=device,
+        )
     finally:
         engine.dispose()
     return 0

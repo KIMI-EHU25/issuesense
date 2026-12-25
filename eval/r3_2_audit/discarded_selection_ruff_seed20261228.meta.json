@@ -1,0 +1,16 @@
+{
+ "quotas": {
+  "closed_by_merged_pr": 60,
+  "duplicate": 10,
+  "related_merged_pr": 25,
+  "reopened": 5
+ },
+ "seed": 20261228,
+ "selected": {
+  "closed_by_merged_pr": 60,
+  "duplicate": 10,
+  "related_merged_pr": 25,
+  "reopened": 5
+ },
+ "verdicts": null
+}

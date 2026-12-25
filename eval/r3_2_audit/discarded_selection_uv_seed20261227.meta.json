@@ -1,0 +1,17 @@
+{
+ "excluded_issues": 1157,
+ "quotas": {
+  "closed_by_merged_pr": 50,
+  "duplicate": 15,
+  "related_merged_pr": 40,
+  "reopened": 15
+ },
+ "seed": 20261227,
+ "selected": {
+  "closed_by_merged_pr": 50,
+  "duplicate": 15,
+  "related_merged_pr": 40,
+  "reopened": 15
+ },
+ "verdicts": null
+}
