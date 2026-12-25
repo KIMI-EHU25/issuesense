@@ -12,7 +12,6 @@ import {
   formatDate,
   pullRequestStateLabel,
 } from "./format";
-import { commentAuthorPhrase } from "./evidenceSummary";
 import InlineText from "./InlineText";
 import labelText from "./labels.json";
 import { isGitHubUrl } from "./urls";
@@ -94,9 +93,8 @@ function CommentDetail({ comment }: { readonly comment: CommentEvidence }) {
   const references = comment.referenced_pull_requests ?? [];
   return (
     <div className="evidence-detail">
-      <p className="evidence-heading">Comment</p>
       <p className="comment-byline">
-        Comment from {commentAuthorPhrase(comment)} ({comment.author_role}) ·{" "}
+        Comment · GitHub role: {comment.author_role} ·{" "}
         <time dateTime={comment.created_at}>{formatDate(comment.created_at)}</time>
       </p>
       <blockquote className="excerpt">

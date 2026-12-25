@@ -94,12 +94,13 @@ describe("evidence items", () => {
       items_total: 1,
     });
 
-    const byline = screen.getByText(/^Comment from the project team \(member\) ·/);
+    const byline = screen.getByText(/^Comment · GitHub role: member ·/);
     expect(byline).toBeInTheDocument();
     expect(byline).toHaveTextContent("2025-06-01");
     expect(screen.queryByText(/Kind:/)).toBeNull();
-    expect(screen.queryByText(/Role:/)).toBeNull();
+    expect(screen.queryByText(/^Role:/)).toBeNull();
     expect(screen.queryByText(/Comment author:/)).toBeNull();
+    expect(screen.queryByText(/project team/i)).toBeNull();
     expect(
       screen.getByText("Set WIDGET_CACHE=always before starting the widget service."),
     ).toBeInTheDocument();
@@ -119,9 +120,10 @@ describe("evidence items", () => {
     renderEvidence({ ...evidenceOne, items: [otherItem], items_total: 1 });
 
     expect(
-      screen.getByText(/^Comment from a GitHub user \(other\) ·/),
+      screen.getByText(/^Comment · GitHub role: other ·/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Role:/)).toBeNull();
+    expect(screen.queryByText(/^Role:/)).toBeNull();
+    expect(screen.queryByText(/project team/i)).toBeNull();
   });
 
   it("shows the first five changed files and opens the full list from 'and N more files'", () => {

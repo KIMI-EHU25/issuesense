@@ -229,7 +229,7 @@ describe("result states", () => {
     expect(screen.getByText("Closed by merged PR")).toBeInTheDocument();
     expect(screen.getByText("example/widgets #11 · Merged")).toBeInTheDocument();
     expect(
-      screen.getByText(/^Comment from the project team \(member\) ·/),
+      screen.getByText(/^Comment · GitHub role: member ·/),
     ).toBeInTheDocument();
     expect(
       screen.getByText("Set WIDGET_CACHE=always before starting the widget service."),
@@ -624,7 +624,7 @@ describe("issue view and address", () => {
     expect(screen.getByText("python")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Widget cache is not cleared" })).toBeInTheDocument();
     expect(
-      screen.getByText(/^Comment from the project team \(member\) ·/),
+      screen.getByText(/^Comment · GitHub role: member ·/),
     ).toBeInTheDocument();
     expect(screen.getByText("Closed by merged PR")).toBeInTheDocument();
 
@@ -809,13 +809,13 @@ describe("scannable results and the search field", () => {
     submitSearch();
     await screen.findByRole("heading", { name: "Widget cache is not cleared" });
 
-    expect(screen.queryByText(/Comment from the project team \(member\)/)).toBeNull();
+    expect(screen.queryByText(/^Comment · GitHub role: member ·/)).toBeNull();
     const button = screen.getByRole("button", { name: "Show issue details for issue #1" });
     button.focus();
     await userEvent.setup().keyboard("{Enter}");
 
     expect(
-      screen.getByText(/^Comment from the project team \(member\) ·/),
+      screen.getByText(/^Comment · GitHub role: member ·/),
     ).toBeInTheDocument();
     expect(button).toHaveAttribute("aria-expanded", "true");
   });
@@ -1260,7 +1260,7 @@ describe("axe-core accessibility in the page tests", () => {
     await screen.findByRole("heading", { name: "Widget cache is not cleared" });
     fireEvent.click(screen.getByRole("button", { name: "Show issue details for issue #1" }));
     expect(
-      screen.getByText(/^Comment from the project team \(member\) ·/),
+      screen.getByText(/^Comment · GitHub role: member ·/),
     ).toBeInTheDocument();
     expect(await seriousAxeViolations()).toEqual([]);
 
