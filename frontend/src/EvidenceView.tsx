@@ -9,12 +9,11 @@ import type {
   PullRequestEvidence,
 } from "./contracts";
 import {
-  authorRoleText,
-  authorGroupLabel,
-  commentKindLabel,
   formatDate,
   pullRequestStateLabel,
 } from "./format";
+import { commentAuthorPhrase } from "./evidenceSummary";
+import InlineText from "./InlineText";
 import labelText from "./labels.json";
 import { isGitHubUrl } from "./urls";
 
@@ -46,7 +45,9 @@ function PullRequestDetail({ pullRequest }: { readonly pullRequest: PullRequestE
   return (
     <div className="evidence-detail">
       <p className="evidence-heading">Pull request</p>
-      <p className="evidence-title">{pullRequest.title}</p>
+      <p className="evidence-title">
+        <InlineText text={pullRequest.title} />
+      </p>
       <p className="evidence-meta">
         {pullRequest.repository} #{pullRequest.number} · {pullRequestStateLabel(pullRequest.state)}
       </p>
@@ -94,18 +95,13 @@ function CommentDetail({ comment }: { readonly comment: CommentEvidence }) {
   return (
     <div className="evidence-detail">
       <p className="evidence-heading">Comment</p>
-      <p className="evidence-title">Kind: {commentKindLabel(comment.kind)}</p>
-      <p className="evidence-meta">Role: {authorRoleText(comment.author_role)}</p>
-      <p className="comment-author-class">
-        Comment author: {authorGroupLabel(comment.author_role)}
+      <p className="comment-byline">
+        Comment from {commentAuthorPhrase(comment)} ({comment.author_role}) ·{" "}
+        <time dateTime={comment.created_at}>{formatDate(comment.created_at)}</time>
       </p>
-      {comment.is_issue_author ? (
-        <p className="evidence-meta">Written by the issue author</p>
-      ) : null}
-      <p className="evidence-meta">
-        Posted <time dateTime={comment.created_at}>{formatDate(comment.created_at)}</time>
-      </p>
-      <blockquote className="excerpt">{comment.excerpt}</blockquote>
+      <blockquote className="excerpt">
+        <InlineText text={comment.excerpt} />
+      </blockquote>
       {comment.excerpt_truncated ? (
         <p className="list-cut">The quoted excerpt was cut by the evidence provider.</p>
       ) : null}

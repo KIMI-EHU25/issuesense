@@ -254,10 +254,12 @@ def create_app(
                 else:
                     readiness = _unverified_readiness(retriever, repository_slug)
                 indexes.append(readiness)
-        ready = (
-            database_ok
-            and bool(indexes)
-            and all(index.status is IndexStatus.READY for index in indexes)
+        ready = database_ok and all(
+            any(
+                index.repository == repository and index.status is IndexStatus.READY
+                for index in indexes
+            )
+            for repository in context.settings.allowed_repositories
         )
         if not ready:
             response.status_code = 503

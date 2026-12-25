@@ -17,10 +17,12 @@ import type {
 import { ERROR_MESSAGES } from "./errors";
 import { EXAMPLE_PROBLEMS } from "./SearchPage";
 import {
+  commentItem,
   evidenceNotFetched,
   evidenceOne,
   makeManyResults,
   issueOne,
+  pullRequestItem,
   makeSearchResponse,
   repository,
   searchResponse,
@@ -214,7 +216,7 @@ describe("result states", () => {
     expect(screen.getByText("Rank 1")).toBeInTheDocument();
     expect(screen.getByText("Closed — completed")).toBeInTheDocument();
     expect(screen.getByText("Open")).toBeInTheDocument();
-    expect(screen.getByText("PR example/widgets #11, merged")).toBeInTheDocument();
+    expect(screen.getByText("Closed by PR #11 (merged)")).toBeInTheDocument();
     expect(screen.getByText("2025-01-01")).toBeInTheDocument();
     expect(screen.getByText(/Retriever used:/)).toHaveTextContent("bm25");
     expect(screen.getByText(/Test data:/)).toBeInTheDocument();
@@ -226,8 +228,9 @@ describe("result states", () => {
     expect(screen.getByText("cache")).toBeInTheDocument();
     expect(screen.getByText("Closed by merged PR")).toBeInTheDocument();
     expect(screen.getByText("example/widgets #11 · Merged")).toBeInTheDocument();
-    expect(screen.getByText("Kind: Workaround")).toBeInTheDocument();
-    expect(screen.getByText("Role: member, as listed by GitHub")).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Comment from the project team \(member\) ·/),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Set WIDGET_CACHE=always before starting the widget service."),
     ).toBeInTheDocument();
@@ -244,6 +247,114 @@ describe("result states", () => {
       expect(link).toHaveAttribute("rel", "noopener noreferrer");
       expect(link).toHaveAttribute("target", "_blank");
     }
+  });
+
+  it("previews the first comment after closed without verified fix, neutrally", async () => {
+    const baseComment = commentItem.comment;
+    if (!baseComment) {
+      throw new Error("the comment fixture is missing");
+    }
+    const firstCommentItem: EvidenceItem = {
+      ...commentItem,
+      comment: {
+        ...baseComment,
+        kind: "unclassified",
+        author_role: "member",
+        is_issue_author: false,
+        excerpt: "Check the cache directory before reinstalling.",
+      },
+    };
+    const secondCommentItem: EvidenceItem = {
+      ...commentItem,
+      comment: { ...baseComment, excerpt: "A later comment that must not be previewed." },
+    };
+    const evidence: IssueEvidence = {
+      ...evidenceOne,
+      labels: ["closed_without_verified_fix"],
+      items: [pullRequestItem, firstCommentItem, secondCommentItem],
+      items_total: 3,
+    };
+    installFetch(
+      searchRoute(
+        makeSearchResponse({
+          results: [{ rank: 1, issue: issueOne, evidence }],
+        }),
+      ),
+    );
+    await renderWithRepositories();
+    fillQuery("widget cache");
+    submitSearch();
+
+    expect(await screen.findByText("Closed without verified fix")).toBeInTheDocument();
+    const preview = screen.getByText(
+      'Comment from the project team: "Check the cache directory before reinstalling."',
+    );
+    expect(preview).toBeInTheDocument();
+    expect(preview.textContent ?? "").not.toMatch(/answer|solution|workaround|reason/i);
+    expect(screen.queryByText(/later comment/i)).toBeNull();
+  });
+
+  it("renders code in titles and comment excerpts as text nodes, never HTML", async () => {
+    const baseComment = commentItem.comment;
+    if (!baseComment) {
+      throw new Error("the comment fixture is missing");
+    }
+    const codedIssue = { ...issueOne, title: "Use `uv add` and `--extra` safely" };
+    const codedComment: EvidenceItem = {
+      ...commentItem,
+      comment: {
+        ...baseComment,
+        kind: "unclassified",
+        excerpt: "Run `uv sync` then inspect `<img src=x onerror=alert(1)>`.",
+      },
+    };
+    const evidence: IssueEvidence = {
+      ...evidenceOne,
+      labels: ["closed_without_verified_fix"],
+      items: [codedComment],
+      items_total: 1,
+    };
+    const detail: IssueDetail = {
+      summary: codedIssue,
+      body: "Plain body text.",
+      body_truncated: false,
+    };
+    installFetch((url) => {
+      if (url.endsWith("/api/v1/search")) {
+        return jsonResponse(
+          200,
+          makeSearchResponse({ results: [{ rank: 1, issue: codedIssue, evidence }] }),
+        );
+      }
+      if (url.endsWith("/api/v1/issues/example/widgets/1")) {
+        return jsonResponse(200, detail);
+      }
+      if (url.endsWith("/api/v1/issues/example/widgets/1/evidence")) {
+        return jsonResponse(200, evidence);
+      }
+      return undefined;
+    });
+    await renderWithRepositories();
+    fillQuery("widget cache");
+    submitSearch();
+
+    const heading = await screen.findByRole("heading", { name: "Use uv add and --extra safely" });
+    const titleCode = within(heading).getByText("uv add");
+    expect(titleCode.tagName).toBe("CODE");
+    expect(within(heading).getByText("--extra").tagName).toBe("CODE");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show issue details for issue #1" }));
+    const excerpt = document.querySelector("blockquote.excerpt");
+    expect(excerpt).not.toBeNull();
+    expect(Array.from(excerpt?.querySelectorAll("code.inline-code") ?? []).map((node) => node.textContent))
+      .toEqual(["uv sync", "<img src=x onerror=alert(1)>"]);
+    expect(document.querySelector("img")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open issue view for issue #1" }));
+    const viewHeading = await screen.findByRole("heading", {
+      name: "Use uv add and --extra safely",
+    });
+    expect(within(viewHeading).getByText("uv add").tagName).toBe("CODE");
   });
 
   it("shows a no-results state", async () => {
@@ -457,7 +568,9 @@ describe("issue view and address", () => {
     expect(screen.getByLabelText("Code block")).toHaveTextContent("print('<b>html</b>')");
     expect(screen.getByText("python")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Widget cache is not cleared" })).toBeInTheDocument();
-    expect(screen.getByText("Kind: Workaround")).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Comment from the project team \(member\) ·/),
+    ).toBeInTheDocument();
     expect(screen.getByText("Closed by merged PR")).toBeInTheDocument();
 
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -641,12 +754,14 @@ describe("scannable results and the search field", () => {
     submitSearch();
     await screen.findByRole("heading", { name: "Widget cache is not cleared" });
 
-    expect(screen.queryByText("Kind: Workaround")).toBeNull();
+    expect(screen.queryByText(/Comment from the project team \(member\)/)).toBeNull();
     const button = screen.getByRole("button", { name: "Show issue details for issue #1" });
     button.focus();
     await userEvent.setup().keyboard("{Enter}");
 
-    expect(screen.getByText("Kind: Workaround")).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Comment from the project team \(member\) ·/),
+    ).toBeInTheDocument();
     expect(button).toHaveAttribute("aria-expanded", "true");
   });
 });
@@ -787,6 +902,16 @@ describe("search method choice", () => {
     const group = await screen.findByRole("group", { name: "Search method" });
     expect(within(group).getByRole("radio", { name: "Semantic Search" })).not.toBeChecked();
     expect(within(group).getByRole("radio", { name: "Keyword Search" })).not.toBeChecked();
+    const semanticOption = within(group)
+      .getByRole("radio", { name: "Semantic Search" })
+      .closest("div.method-option");
+    const keywordOption = within(group)
+      .getByRole("radio", { name: "Keyword Search" })
+      .closest("div.method-option");
+    expect(semanticOption).not.toBeNull();
+    expect(keywordOption).not.toBeNull();
+    expect(within(semanticOption as HTMLElement).getByText("Default")).toBeInTheDocument();
+    expect(within(keywordOption as HTMLElement).queryByText("Default")).toBeNull();
     expect(
       screen.getByText("Describe the problem in your own words."),
     ).toBeInTheDocument();
@@ -872,6 +997,7 @@ describe("search method choice", () => {
       expect(within(group).getByRole("radio", { name: "Semantic Search" })).toBeDisabled();
       expect(within(group).getByRole("radio", { name: "Keyword Search" })).toBeEnabled();
       expect(screen.getByText(`Not available (${reason})`)).toBeInTheDocument();
+      expect(screen.queryByText("Default")).toBeNull();
 
       fillQuery("widget cache");
       submitSearch();
@@ -1008,7 +1134,7 @@ describe("retryable page errors", () => {
 
 describe("wording and privacy regressions", () => {
   it("never puts the query in the address or in browser storage", async () => {
-    const privateMarker = "R5_PRIVATE_QUERY_MARKER_81f3";
+    const privateMarker = "PRIVATE_QUERY_MARKER_81f3";
     installFetch(searchRoute());
     await renderWithRepositories();
     fillQuery(privateMarker);
@@ -1078,7 +1204,9 @@ describe("axe-core accessibility in the page tests", () => {
     submitSearch();
     await screen.findByRole("heading", { name: "Widget cache is not cleared" });
     fireEvent.click(screen.getByRole("button", { name: "Show issue details for issue #1" }));
-    expect(screen.getByText("Kind: Workaround")).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Comment from the project team \(member\) ·/),
+    ).toBeInTheDocument();
     expect(await seriousAxeViolations()).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: "Open issue view for issue #1" }));

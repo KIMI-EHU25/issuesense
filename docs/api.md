@@ -101,13 +101,15 @@ below.
 
 ### GET /health/ready
 
-`ReadinessResponse` has `database`, `ready`, and one `IndexReadiness` per
-configured repository and registered retriever (currently BM25 for the two
-allowed repositories). `ready` is true only when the database answers and
-every reported index is `ready`. A valid manifest that has not yet been
-verified against the data is only `loading`; a cached, verified index stays
-`ready` if the database is later lost, while `database` becomes false. HTTP
-status is 503 while not ready.
+`ReadinessResponse` has `database`, `ready`, and one `IndexReadiness` for every
+configured repository and registered retriever. `ready` is true only when the
+database answers and every configured repository has at least one method whose
+index is `ready`. The state of each method remains listed: a ready Keyword
+Search makes the application ready while Semantic Search reports
+`model_missing`, and a repository with no ready method makes it not ready. A
+valid manifest that has not yet been verified against the data is only
+`loading`; a cached, verified index stays `ready` if the database is later
+lost, while `database` becomes false. HTTP status is 503 while not ready.
 
 ## Errors
 
@@ -196,6 +198,8 @@ terms." The fixed hint reads "For exact error codes or option names, try Keyword
 Search." A choice that is loading, missing its model or index, or incompatible
 is disabled and shows "Not available (reason)"; Keyword Search remains offered.
 If only BM25 exists, no method control is shown.
+When Semantic Search is listed and ready, its choice carries a `Default` badge
+before the user chooses; this marks the server default without sending a method.
 
 Until the user chooses, a search sends no method; the server uses its default
 (Semantic Search when it is ready) and the result note shows the retriever it
@@ -214,11 +218,16 @@ explanation, declined, duplicate, related PR, in that order). The rest opens on
 demand from a keyboard-reachable Details button: issue labels, full resolution
 labels, evidence items and the GitHub link. Pull requests show repository,
 number and merged / closed-without-merge / open state; the first five changed
-files are shown and "and N more files" opens the full list. Comments show kind,
-role wording "as listed by GitHub" (GitHub's "other" role is shown as "User, as
-listed by GitHub"), an explicit "Comment author: Project team / GitHub user"
-text, the excerpt and a source link. Duplicate links are displayed too. A cut
-evidence list or changed-file list says so explicitly. "Evidence not checked" is
+files are shown and "and N more files" opens the full list. The closing PR line
+reads "Closed by PR #1649 (merged)" and the related line reads "Related PR
+#4366 (merged)"; the repository is named only when the PR is from another
+repository. After a state-only line such as "Closed without verified fix", the
+beginning of the first comment item in server order is shown neutrally (for
+example `Comment from the project team: "..."`, or "the issue author" / "a
+GitHub user"); it never calls the comment an answer, solution, workaround or
+reason. Comments show one byline, "Comment from the project team (member) ·
+2025-04-04", the excerpt and a source link; duplicate links are displayed too.
+A cut evidence list or changed-file list says so explicitly. "Evidence not checked" is
 shown once for `not_fetched` and does not imply that no resolution exists. When
 no loaded result has checked evidence, one message above the results reads
 "Resolution evidence has not been evaluated for this repository." It is not
@@ -231,8 +240,10 @@ and a fallback names the unavailable default state. Issue text is rendered as
 React text (never HTML); an `<a>` is created only for parsed
 `https://github.com/` URLs, always with `target="_blank"` and
 `rel="noopener noreferrer"`. Anything else (including `javascript:` URLs)
-stays text. No scores or percentages are shown, and "Fixed" is not used as a
-status wording.
+stays text. Backtick-delimited inline code in issue titles and comment excerpts
+is rendered as React `<code>` text nodes, without inserting HTML; fenced code in
+the issue body becomes code blocks. No scores or percentages are shown, and
+"Fixed" is not used as a status wording.
 
 The Issue view button changes the address to
 `#/issue/owner/repo/number` without putting query text in the address or browser

@@ -29,19 +29,7 @@ export function firstWords(text: string, limit = 120): string {
 }
 
 function commentSource(comment: CommentEvidence): string {
-  if (PROJECT_TEAM_ROLES.has(comment.author_role)) {
-    return "a project member";
-  }
-  if (comment.is_issue_author) {
-    return "the issue author";
-  }
-  if (comment.author_role === "bot") {
-    return "a bot";
-  }
-  if (comment.author_role === "contributor") {
-    return "a contributor";
-  }
-  return "a GitHub user";
+  return commentAuthorPhrase(comment);
 }
 
 function findComment(
@@ -54,6 +42,35 @@ function findComment(
     }
   }
   return null;
+}
+
+/** The one neutral author phrase used for comment previews and details. */
+export function commentAuthorPhrase(comment: CommentEvidence): string {
+  if (PROJECT_TEAM_ROLES.has(comment.author_role)) {
+    return "the project team";
+  }
+  if (comment.is_issue_author) {
+    return "the issue author";
+  }
+  return "a GitHub user";
+}
+
+/** The first comment in server order, regardless of its label or kind. */
+export function firstComment(evidence: IssueEvidence): CommentEvidence | null {
+  for (const item of evidence.items ?? []) {
+    if (item.comment) {
+      return item.comment;
+    }
+  }
+  return null;
+}
+
+export function commentPreviewLine(evidence: IssueEvidence): string | null {
+  const comment = firstComment(evidence);
+  if (!comment || comment.excerpt.trim() === "") {
+    return null;
+  }
+  return `Comment from ${commentAuthorPhrase(comment)}: "${firstWords(comment.excerpt)}"`;
 }
 
 function findPullRequest(
@@ -84,9 +101,11 @@ function lineForLabel(
   switch (label) {
     case "closed_by_merged_pr": {
       const pullRequest = findPullRequest(items, "closing", "MERGED");
-      return pullRequest
-        ? `PR ${pullRequest.repository} #${pullRequest.number}, merged`
-        : null;
+      if (!pullRequest) {
+        return null;
+      }
+      const repository = pullRequest.same_repository ? "" : `${pullRequest.repository} `;
+      return `Closed by PR ${repository}#${pullRequest.number} (merged)`;
     }
     case "fix_reported_by_team": {
       const comment = findComment(items, "fix_reference");
@@ -130,9 +149,11 @@ function lineForLabel(
     }
     case "related_merged_pr": {
       const pullRequest = findPullRequest(items, null, "MERGED");
-      return pullRequest
-        ? `Related PR ${pullRequest.repository} #${pullRequest.number}, merged`
-        : null;
+      if (!pullRequest) {
+        return null;
+      }
+      const repository = pullRequest.same_repository ? "" : `${pullRequest.repository} `;
+      return `Related PR ${repository}#${pullRequest.number} (merged)`;
     }
     default:
       return null;

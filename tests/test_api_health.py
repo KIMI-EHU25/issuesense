@@ -58,6 +58,67 @@ def test_ready_endpoint_reports_ready_index(clean_db: Engine, test_settings: Set
     ]
 
 
+def test_ready_when_each_repository_has_one_ready_method(
+    clean_db: Engine, test_settings: Settings
+) -> None:
+    seed_fixture_issues(clean_db)
+    with fixture_client(
+        clean_db,
+        test_settings,
+        retrievers={
+            RetrieverName.BM25: FakeRetriever(),
+            RetrieverName.DENSE: FakeRetriever(
+                name=RetrieverName.DENSE, status=IndexStatus.MODEL_MISSING
+            ),
+        },
+    ) as client:
+        response = client.get("/health/ready")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["ready"] is True
+    assert payload["database"] is True
+    states = {(item["retriever"], item["status"]) for item in payload["indexes"]}
+    assert states == {("bm25", "ready"), ("dense", "model_missing")}
+
+
+def test_not_ready_when_any_configured_repository_has_no_ready_method(
+    clean_db: Engine, test_settings: Settings
+) -> None:
+    seed_fixture_issues(clean_db)
+    with fixture_client(
+        clean_db,
+        test_settings,
+        retrievers={
+            RetrieverName.BM25: FakeRetriever(),
+            RetrieverName.DENSE: FakeRetriever(
+                name=RetrieverName.DENSE, status=IndexStatus.MODEL_MISSING
+            ),
+        },
+        allowed_repositories=(FIXTURE_REPOSITORY, "example/other"),
+    ) as client:
+        response = client.get("/health/ready")
+    assert response.status_code == 503
+    payload = response.json()
+    assert payload["ready"] is False
+    assert payload["database"] is True
+    by_repository = {
+        repository: {
+            item["retriever"]: item["status"]
+            for item in payload["indexes"]
+            if item["repository"] == repository
+        }
+        for repository in (FIXTURE_REPOSITORY, "example/other")
+    }
+    assert by_repository[FIXTURE_REPOSITORY] == {
+        "bm25": "ready",
+        "dense": "model_missing",
+    }
+    assert by_repository["example/other"] == {
+        "bm25": "missing",
+        "dense": "missing",
+    }
+
+
 @pytest.mark.parametrize(
     ("status", "code"),
     [

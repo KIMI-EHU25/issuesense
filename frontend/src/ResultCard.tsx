@@ -2,8 +2,9 @@ import { useState } from "react";
 
 import type { SearchResult } from "./contracts";
 import EvidenceView from "./EvidenceView";
-import { bestEvidenceLine } from "./evidenceSummary";
+import { bestEvidenceLine, commentPreviewLine } from "./evidenceSummary";
 import { formatDate, issueStateLabel } from "./format";
+import InlineText from "./InlineText";
 import { GitHubAnchor } from "./urls";
 
 interface ResultCardProps {
@@ -18,6 +19,7 @@ export default function ResultCard({ result, onOpenIssue }: ResultCardProps) {
   const detailId = `issue-detail-${issue.ref.node_id}-${result.rank}`;
   const titleId = `issue-title-${issue.ref.node_id}-${result.rank}`;
   const evidenceLine = bestEvidenceLine(result.evidence);
+  const commentPreview = commentPreviewLine(result.evidence);
 
   return (
     <article className={`result-card${expanded ? " expanded" : ""}`} aria-labelledby={titleId}>
@@ -32,9 +34,18 @@ export default function ResultCard({ result, onOpenIssue }: ResultCardProps) {
           </span>
         </p>
         <h3 id={titleId} className="result-title">
-          <GitHubAnchor url={issue.url}>{issue.title}</GitHubAnchor>
+          <GitHubAnchor url={issue.url}>
+            <InlineText text={issue.title} />
+          </GitHubAnchor>
         </h3>
-        <p className="best-evidence">{evidenceLine}</p>
+        <div className="best-evidence-lines">
+          <p className="best-evidence">{evidenceLine}</p>
+          {commentPreview ? (
+            <p className="comment-preview">
+              <InlineText text={commentPreview} />
+            </p>
+          ) : null}
+        </div>
         <div className="result-actions">
           <button
             type="button"
