@@ -14,7 +14,8 @@ _TEST_DATABASE_NAME = re.compile(r"issuesense(?:_[a-z0-9]+)?_test")
 
 
 def make_engine(database_url: str) -> Engine:
-    return create_engine(database_url, pool_pre_ping=True)
+    # Without hide_parameters an unexpected error would print issue texts.
+    return create_engine(database_url, pool_pre_ping=True, hide_parameters=True)
 
 
 def require_test_database(database_url: str) -> None:
