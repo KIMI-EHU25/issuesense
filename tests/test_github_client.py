@@ -339,3 +339,22 @@ def test_logs_never_include_token_headers_or_issue_text(
     assert "Authorization" not in captured
     assert "bearer" not in captured.lower()
     assert issue_text not in captured
+
+
+def test_characters_that_no_database_stores_are_replaced_in_every_text() -> None:
+    body = (
+        rb'{"data": {"rateLimit": {"cost": 1, "remaining": 4999,'
+        rb' "resetAt": "2025-01-01T00:00:00Z"},'
+        rb' "node": {"title": "a\u0000b", "labels": ["x\ud800y", "plain"],'
+        rb' "edits": [{"diff": "\udc00 \ud83d\ude00 \u0001\t\n"}], "number": 7, "closed": null}}}'
+    )
+    transport = QueueTransport([HTTPResponse(status_code=200, headers={}, body=body)])
+    data = GraphQLClient("token", transport=transport).execute("query { x }", {})
+    assert data["node"] == {
+        "title": "a\ufffdb",
+        "labels": ["x\ufffdy", "plain"],
+        "edits": [{"diff": "\ufffd \U0001f600 \u0001\t\n"}],
+        "number": 7,
+        "closed": None,
+    }
+    json.dumps(data, ensure_ascii=False).encode("utf-8")

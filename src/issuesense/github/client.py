@@ -6,6 +6,7 @@ import http.client
 import json
 import logging
 import random
+import re
 import subprocess
 import time
 import urllib.error
@@ -348,12 +349,29 @@ class GraphQLClient:
         return self._random.uniform(0.0, ceiling)
 
 
+# PostgreSQL text cannot hold U+0000, and half a surrogate pair is no valid
+# UTF-8. Both occur in issues that quote binary output.
+_NOT_STORABLE = re.compile("[\x00\ud800-\udfff]")
+
+
+def _storable(value: Any) -> Any:
+    """Replace each character that no database can store by U+FFFD, in all texts."""
+
+    if isinstance(value, str):
+        return _NOT_STORABLE.sub("\ufffd", value)
+    if isinstance(value, list):
+        return [_storable(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _storable(item) for key, item in value.items()}
+    return value
+
+
 def _decode_envelope(body: bytes) -> dict[str, Any] | None:
     try:
         parsed = json.loads(body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         return None
-    return parsed if isinstance(parsed, dict) else None
+    return _storable(parsed) if isinstance(parsed, dict) else None
 
 
 def _error_type(error: dict[str, object]) -> str:

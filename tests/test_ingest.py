@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 from issuesense import cli
 from issuesense.cli import format_ingest_result
 from issuesense.config import Settings
+from issuesense.db import make_engine
 from issuesense.errors import (
     ConfigurationError,
     IngestPausedError,
@@ -24,6 +26,7 @@ from issuesense.evaluation.dataset import (
     ensure_dataset_fingerprints,
     write_dataset,
 )
+from issuesense.github.client import _decode_envelope
 from issuesense.github.models import (
     FetchProblem,
     IssueData,
@@ -990,3 +993,30 @@ def _drop_failure_trigger(engine: Engine, name: str, table: str) -> None:
     with engine.begin() as connection:
         connection.execute(text(f"DROP TRIGGER IF EXISTS {name} ON {table}"))
         connection.execute(text(f"DROP FUNCTION IF EXISTS {name}_fn()"))
+
+
+def test_an_issue_with_characters_that_cannot_be_stored_does_not_stop_the_import(
+    clean_db: Engine,
+) -> None:
+    raw = json.dumps({"title": "bad \x00 title", "body": "half \ud800 pair \x00"}).encode()
+    decoded = _decode_envelope(raw)
+    assert decoded is not None
+    issues = _issues(3)
+    issues[1] = replace(issues[1], title=decoded["title"], body=decoded["body"])
+    result = _service(clean_db, StubSource(issues), page_size=2).ingest("owner/repo", full=True)
+    assert (result.status, result.inserted, result.error_count) == ("completed", 3, 0)
+    with Session(clean_db) as session:
+        row = session.scalars(select(Issue).where(Issue.number == issues[1].number)).one()
+        assert row.title == "bad \ufffd title"
+        assert row.body == "half \ufffd pair \ufffd"
+
+
+def test_a_database_error_does_not_print_issue_texts(clean_db: Engine) -> None:
+    engine = make_engine(clean_db.url.render_as_string(hide_password=False))
+    try:
+        with engine.connect() as connection, pytest.raises(SQLAlchemyError) as caught:
+            connection.execute(text("SELECT CAST(:value AS integer)"), {"value": "SECRET ISSUE"})
+    finally:
+        engine.dispose()
+    assert "parameters hidden" in str(caught.value)
+    assert "[parameters:" not in str(caught.value)
