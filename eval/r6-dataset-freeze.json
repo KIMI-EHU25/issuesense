@@ -1,0 +1,322 @@
+{
+  "checks": {
+    "counts": true,
+    "dataset_hash": true,
+    "fingerprints": true,
+    "reference_confirmations": true
+  },
+  "code_commit": "999d70d97cd9968bf281e62754ba5487ef53bf65",
+  "counts": {
+    "by_repository": {
+      "microsoft/playwright": {
+        "clusters": 96,
+        "queries": 113
+      },
+      "pydantic/pydantic": {
+        "clusters": 94,
+        "queries": 106
+      },
+      "vitejs/vite": {
+        "clusters": 82,
+        "queries": 103
+      }
+    },
+    "clusters": 272,
+    "queries": 322,
+    "query_forms": {
+      "title": 322,
+      "title_body": 321
+    }
+  },
+  "created_at": "2026-12-27T16:44:50.092421+00:00",
+  "dataset_name": "r6-final",
+  "dataset_sha256": "23323ce4991e1d2dff5a11cf7d04694067d8b775fa0095eafa03d17bafb136d5",
+  "exclusions": {
+    "excluded_sources": [
+      {
+        "number": 7220,
+        "reason": "no_earlier_cluster_member",
+        "repository": "microsoft/playwright"
+      },
+      {
+        "number": 27561,
+        "reason": "no_earlier_cluster_member",
+        "repository": "microsoft/playwright"
+      },
+      {
+        "number": 35768,
+        "reason": "no_earlier_cluster_member",
+        "repository": "microsoft/playwright"
+      },
+      {
+        "number": 36396,
+        "reason": "no_earlier_cluster_member",
+        "repository": "microsoft/playwright"
+      },
+      {
+        "number": 36698,
+        "reason": "no_earlier_cluster_member",
+        "repository": "microsoft/playwright"
+      },
+      {
+        "number": 37824,
+        "reason": "no_earlier_cluster_member",
+        "repository": "microsoft/playwright"
+      },
+      {
+        "number": 39049,
+        "reason": "no_earlier_cluster_member",
+        "repository": "microsoft/playwright"
+      },
+      {
+        "number": 39602,
+        "reason": "no_earlier_cluster_member",
+        "repository": "microsoft/playwright"
+      },
+      {
+        "number": 41900,
+        "reason": "no_earlier_cluster_member",
+        "repository": "microsoft/playwright"
+      },
+      {
+        "number": 43397,
+        "reason": "no_earlier_cluster_member",
+        "repository": "microsoft/playwright"
+      },
+      {
+        "number": 43398,
+        "reason": "no_earlier_cluster_member",
+        "repository": "microsoft/playwright"
+      },
+      {
+        "number": 5804,
+        "reason": "no_earlier_cluster_member",
+        "repository": "pydantic/pydantic"
+      },
+      {
+        "number": 9009,
+        "reason": "no_earlier_cluster_member",
+        "repository": "pydantic/pydantic"
+      },
+      {
+        "number": 9460,
+        "reason": "no_earlier_cluster_member",
+        "repository": "pydantic/pydantic"
+      },
+      {
+        "number": 9645,
+        "reason": "no_earlier_cluster_member",
+        "repository": "pydantic/pydantic"
+      },
+      {
+        "number": 12329,
+        "reason": "no_earlier_cluster_member",
+        "repository": "pydantic/pydantic"
+      },
+      {
+        "number": 13192,
+        "reason": "no_earlier_cluster_member",
+        "repository": "pydantic/pydantic"
+      },
+      {
+        "number": 9917,
+        "reason": "no_earlier_cluster_member",
+        "repository": "vitejs/vite"
+      },
+      {
+        "number": 11769,
+        "reason": "no_earlier_cluster_member",
+        "repository": "vitejs/vite"
+      },
+      {
+        "number": 11943,
+        "reason": "no_earlier_cluster_member",
+        "repository": "vitejs/vite"
+      },
+      {
+        "number": 17283,
+        "reason": "no_earlier_cluster_member",
+        "repository": "vitejs/vite"
+      },
+      {
+        "number": 18582,
+        "reason": "no_earlier_cluster_member",
+        "repository": "vitejs/vite"
+      },
+      {
+        "number": 19187,
+        "reason": "no_earlier_cluster_member",
+        "repository": "vitejs/vite"
+      },
+      {
+        "number": 19918,
+        "reason": "no_earlier_cluster_member",
+        "repository": "vitejs/vite"
+      },
+      {
+        "number": 21653,
+        "reason": "no_earlier_cluster_member",
+        "repository": "vitejs/vite"
+      }
+    ],
+    "excluded_sources_by_reason": {
+      "no_earlier_cluster_member": 25
+    },
+    "excluded_sources_total": 25,
+    "link_accounting": {
+      "all_links": 1437,
+      "current_links": 372,
+      "current_other_repository": 25,
+      "not_current": 1065,
+      "used_edges": 347
+    }
+  },
+  "extracted_at": "2026-12-27T15:07:40.560313+00:00",
+  "fingerprint_version": "issue-values-v1",
+  "model_manifest_sha256": "e78e210396e6d046cf2374be61a94271e34535a82143b722deae98f8f5d11694",
+  "protocol_freeze_sha256": "988aa14177e8f451c4500bb7661f2cec38ca764c1a955ea09d918d6f290033aa",
+  "protocol_sha256": "c2f654321aa8f90c1cf421b7861d2972c555f11e2f0a19c5f839416328938291",
+  "reference_confirmations": [
+    {
+      "checked_at": "2026-12-27T15:06:38.807878+00:00",
+      "final_url": "https://api.github.com/repos/microsoft/playwright/issues/1090",
+      "html_url": "https://github.com/microsoft/playwright/issues/1090",
+      "new": "microsoft/playwright#1090",
+      "old": "microsoft/playwright#1090",
+      "outcome": "address",
+      "requested_url": "https://api.github.com/repos/microsoft/playwright/issues/1090",
+      "status": 200
+    },
+    {
+      "checked_at": "2026-12-27T15:06:40.958232+00:00",
+      "final_url": "https://api.github.com/repos/microsoft/playwright/issues/1571",
+      "html_url": "https://github.com/microsoft/playwright/pull/1571",
+      "new": "microsoft/playwright#1571",
+      "old": "microsoft/playwright#1571",
+      "outcome": "address",
+      "requested_url": "https://api.github.com/repos/microsoft/playwright/issues/1571",
+      "status": 200
+    },
+    {
+      "checked_at": "2026-12-27T15:06:42.994899+00:00",
+      "final_url": "https://api.github.com/repos/microsoft/playwright/issues/1577",
+      "html_url": "https://github.com/microsoft/playwright/pull/1577",
+      "new": "microsoft/playwright#1577",
+      "old": "microsoft/playwright#1577",
+      "outcome": "address",
+      "requested_url": "https://api.github.com/repos/microsoft/playwright/issues/1577",
+      "status": 200
+    },
+    {
+      "checked_at": "2026-12-27T15:06:51.252846+00:00",
+      "final_url": "https://api.github.com/repos/microsoft/playwright/issues/347",
+      "html_url": "https://github.com/microsoft/playwright/pull/347",
+      "new": "microsoft/playwright#347",
+      "old": "microsoft/playwright#347",
+      "outcome": "address",
+      "requested_url": "https://api.github.com/repos/microsoft/playwright/issues/347",
+      "status": 200
+    },
+    {
+      "checked_at": "2026-12-27T15:07:03.636057+00:00",
+      "final_url": "https://api.github.com/repos/nuxt/nuxt/issues/12585",
+      "html_url": "https://github.com/nuxt/nuxt/issues/12585",
+      "new": "nuxt/nuxt#12585",
+      "old": "nuxt/framework#1461",
+      "outcome": "address",
+      "requested_url": "https://api.github.com/repos/nuxt/framework/issues/1461",
+      "status": 200
+    },
+    {
+      "checked_at": "2026-12-27T15:07:09.123484+00:00",
+      "final_url": "https://api.github.com/repos/nuxt/nuxt/issues/13393",
+      "html_url": "https://github.com/nuxt/nuxt/issues/13393",
+      "new": "nuxt/nuxt#13393",
+      "old": "nuxt/framework#3294",
+      "outcome": "address",
+      "requested_url": "https://api.github.com/repos/nuxt/framework/issues/3294",
+      "status": 200
+    },
+    {
+      "checked_at": "2026-12-27T15:07:14.298565+00:00",
+      "final_url": "https://api.github.com/repos/nuxt/nuxt/issues/14608",
+      "html_url": "https://github.com/nuxt/nuxt/issues/14608",
+      "new": "nuxt/nuxt#14608",
+      "old": "nuxt/framework#6690",
+      "outcome": "address",
+      "requested_url": "https://api.github.com/repos/nuxt/framework/issues/6690",
+      "status": 200
+    },
+    {
+      "checked_at": "2026-12-27T15:07:22.847257+00:00",
+      "final_url": "https://api.github.com/repos/nuxt/cli/issues/1170",
+      "html_url": "https://github.com/nuxt/cli/issues/1170",
+      "new": "nuxt/cli#1170",
+      "old": "nuxt/nuxt#33928",
+      "outcome": "address",
+      "requested_url": "https://api.github.com/repos/nuxt/nuxt/issues/33928",
+      "status": 200
+    },
+    {
+      "checked_at": "2026-12-27T15:07:28.258090+00:00",
+      "final_url": "https://api.github.com/repos/pydantic/pydantic-settings/issues/43",
+      "html_url": "https://github.com/pydantic/pydantic-settings/issues/43",
+      "new": "pydantic/pydantic-settings#43",
+      "old": "pydantic/pydantic#3936",
+      "outcome": "address",
+      "requested_url": "https://api.github.com/repos/pydantic/pydantic/issues/3936",
+      "status": 200
+    },
+    {
+      "checked_at": "2026-12-27T15:07:31.943936+00:00",
+      "final_url": "https://api.github.com/repos/vitejs/vite/issues/4306",
+      "html_url": "https://github.com/vitejs/vite/issues/4306",
+      "new": "vitejs/vite#4306",
+      "old": "vitejs/vite#4306",
+      "outcome": "address",
+      "requested_url": "https://api.github.com/repos/vitejs/vite/issues/4306",
+      "status": 200
+    },
+    {
+      "checked_at": "2026-12-27T15:07:39.407483+00:00",
+      "final_url": "https://api.github.com/repos/vitejs/vite-plugin-vue/issues/34",
+      "html_url": "https://github.com/vitejs/vite-plugin-vue/issues/34",
+      "new": "vitejs/vite-plugin-vue#34",
+      "old": "vitejs/vite#9481",
+      "outcome": "address",
+      "requested_url": "https://api.github.com/repos/vitejs/vite/issues/9481",
+      "status": 200
+    }
+  ],
+  "repositories": {
+    "microsoft/playwright": {
+      "acquisition_completed_at": "2026-12-27T14:13:33.731748+00:00",
+      "acquisition_started_at": "2026-12-27T13:30:08.877739+00:00",
+      "fingerprint": "eeb53484d4f7070b63636952524403c9a42851c565538ef6cc091252080532f9",
+      "issue_count": 18877,
+      "link_count": 413,
+      "query_count": 113,
+      "version_count": 54662
+    },
+    "pydantic/pydantic": {
+      "acquisition_completed_at": "2026-12-27T15:06:24.672586+00:00",
+      "acquisition_started_at": "2026-12-27T14:42:32.995395+00:00",
+      "fingerprint": "804d131c3c162b085f260a1601fc2104213ee890b713ba1e1f77c1d5298e8480",
+      "issue_count": 5883,
+      "link_count": 374,
+      "query_count": 106,
+      "version_count": 18306
+    },
+    "vitejs/vite": {
+      "acquisition_completed_at": "2026-12-27T14:42:30.630411+00:00",
+      "acquisition_started_at": "2026-12-27T14:13:37.439341+00:00",
+      "fingerprint": "bc79cf34834674a12d9f3725ea49c202d3c3cec4a19b6b7d10f158495944d946",
+      "issue_count": 9002,
+      "link_count": 650,
+      "query_count": 103,
+      "version_count": 26845
+    }
+  },
+  "schema": "issuesense-r6-dataset-freeze-v1",
+  "settings_sha256": "e4fe438fbf785a162dde2ee9d9f455f2959a0ba5c9d8309c48af12d1b03a3947"
+}
