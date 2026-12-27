@@ -27,6 +27,7 @@ from issuesense.github.evidence_source import GraphQLEvidenceSource
 from issuesense.github.source import GitHubSource
 from issuesense.ingest import IngestResult, IngestService
 from issuesense.models import EmbeddingIndex, Repository
+from issuesense.safe_output import describe_failure
 
 DOWNLOAD_COMMAND = "uv run python -m issuesense.embeddings download"
 
@@ -140,7 +141,7 @@ def _keyword_step(
 
 
 def _detail(exc: BaseException) -> str:
-    return str(exc) if isinstance(exc, IssueSenseError) else type(exc).__name__
+    return describe_failure(exc)
 
 
 def _search_usability(

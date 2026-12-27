@@ -17,31 +17,64 @@ export ISSUESENSE_DENSE_DEVICE=auto
 Every step below refuses if both database names are not `issuesense_r6` or if a
 final repository is outside the allowed three.
 
+### Steps 0 to 3 with the launcher
+
+One command runs the steps 0 to 3 in order, and after them the Manager's
+separate check of the dataset (`--check`; the path of the dataset is added):
+
+```
+uv run python eval/r6_phase1.py start --repositories microsoft/playwright vitejs/vite pydantic/pydantic --protocol-freeze eval/r6-protocol-freeze.json --deviation docs/evaluation/r6-deviation-1.json --check "<command>"
+```
+
+Rules of the launcher:
+
+- It starts only if the protocol freeze names the SHA-256 of `eval/r6_phase1.py`
+  and the signed deviation record names the SHA-256 of the protocol freeze.
+- Every step must end with exit code 0. Any other end stops the launcher, and no
+  later step starts. Nothing is repeated.
+- Exit code 75 has one meaning: the import itself has classified the interruption
+  as a network pause, and the paused run and its position are stored and recorded.
+  The launcher ends with 75, too. A person then runs the same command with
+  `resume` instead of `start`.
+- `resume` compares the protocol freeze, the database (name, number and server)
+  and the stored position of every repository with the record of the pause. At any
+  difference, a missing run, or another last event than a pause, it refuses. It
+  continues the same import run at its last stored page. If GitHub did not answer
+  before the first page of a repository, nothing of it is stored; its import then
+  begins for the first time.
+- No import begins a second time at its first issue. A page position that GitHub
+  rejects is final here, although the product would restart its import.
+- Only step 2 asks again by itself, up to 200 times and only after a network
+  interruption, a rate limit or a server error; it keeps every answer.
+- `runs/r6/acquisition.json` and `runs/r6/phase1.jsonl` hold times, run numbers,
+  counts, hashes and exit codes, no text of an issue.
+
+The single steps, as the launcher calls them:
+
 ### 0. Create the dedicated database and migrate it
 
 ```
 uv run python eval/r6_db.py init
 ```
 
-### 1. Acquisition (prints the UTC start and end and the counts)
+### 1. Acquisition
 
 ```
-uv run python eval/r6_acquire.py --repositories microsoft/playwright vitejs/vite pydantic/pydantic --protocol-freeze eval/r6-protocol-freeze.json
+uv run python eval/r6_acquire.py start --repositories microsoft/playwright vitejs/vite pydantic/pydantic --protocol-freeze eval/r6-protocol-freeze.json
 ```
 
-Rerun the same command after a network stop: the existing full import resumes.
-The UTC start/end are also the latest completed full `sync_run` rows read by the
-dataset step.
+It needs an empty database. The UTC start and end are the start and end of the
+completed full `sync_run` rows, which the dataset step reads.
 
-### 2. Moved references (resumable; every old address)
+### 2. Moved references (every old address)
 
 ```
 uv run python eval/r6_reference_check.py --repositories microsoft/playwright vitejs/vite pydantic/pydantic --protocol-freeze eval/r6-protocol-freeze.json --output runs/r6/reference-confirmations.json
 ```
 
-Repeat after a network/403/429/5xx stop: it skips answers already in that file.
-404/410 is a definite answer (`outcome: not_found`). The dataset builder refuses
-a file with an unanswered address.
+It skips answers that are already in that file. 404/410 is a definite answer
+(`outcome: not_found`). The dataset builder refuses a file with an unanswered
+address.
 
 ### 3. Dataset
 

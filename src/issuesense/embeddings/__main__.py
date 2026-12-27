@@ -29,6 +29,7 @@ from issuesense.embeddings.registry import (
     verify_model_files,
 )
 from issuesense.errors import IssueSenseError
+from issuesense.safe_output import describe_failure
 
 FINAL_SETTINGS = Path("eval/final-settings-r2b.json")
 
@@ -265,11 +266,8 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("Interrupted. Rerun build to resume from saved parts.", file=sys.stderr)
         return 130
-    except IssueSenseError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
-    except Exception as exc:  # last-resort safe message without query/model text
-        print(f"error: unexpected failure ({type(exc).__name__})", file=sys.stderr)
+    except Exception as exc:
+        print(f"error: {describe_failure(exc)}", file=sys.stderr)
         return 1
 
 

@@ -15,6 +15,7 @@ from issuesense.embeddings.registry import DENSE_SETTINGS
 from issuesense.evidence.provider import StoredEvidenceProvider
 from issuesense.retrieval.bm25 import BM25Retriever
 from issuesense.retrieval.dense import DenseRetriever
+from issuesense.safe_output import run_safely
 
 HOST = "127.0.0.1"
 PORT = 8010
@@ -55,4 +56,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(run_safely(main))

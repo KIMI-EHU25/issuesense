@@ -9,7 +9,6 @@ import sys
 from collections.abc import Sequence
 
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
 
 from issuesense.config import load_settings, parse_repository_slug
 from issuesense.db import make_engine
@@ -19,6 +18,7 @@ from issuesense.evidence.provider import StoredEvidenceProvider
 from issuesense.github.client import GraphQLClient, resolve_github_token
 from issuesense.github.evidence_source import GraphQLEvidenceSource
 from issuesense.models import Issue, Repository
+from issuesense.safe_output import describe_failure
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -78,8 +78,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if isinstance(exc, ConfigurationError):
             print(str(exc), file=sys.stderr)
         return 1
-    except SQLAlchemyError as exc:
-        print(f"error_type: {type(exc).__name__}", file=sys.stderr)
+    except Exception as exc:
+        print(f"error: {describe_failure(exc)}", file=sys.stderr)
         return 1
 
 

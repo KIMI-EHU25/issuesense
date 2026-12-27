@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import errno
 import json
+import socket
+import ssl
 import sys
 import urllib.error
 from collections.abc import Sequence
 from dataclasses import dataclass
 from email.message import Message
+from http.client import IncompleteRead, RemoteDisconnected
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +76,51 @@ def test_answer_treats_forbidden_rate_or_server_as_not_answered(status: int) -> 
 
     with pytest.raises(r6_reference_check.NotAnswered):
         r6_reference_check._answer("old/repo#7", token="t", opener=opener)
+
+
+def _http_error(status: int, headers: dict[str, str] | None = None) -> urllib.error.HTTPError:
+    message = Message()
+    for name, value in (headers or {}).items():
+        message[name] = value
+    return urllib.error.HTTPError("https://api.github.com/x", status, "no", message, None)
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (_http_error(408), 75),
+        (_http_error(429), 75),
+        (_http_error(499), 75),
+        (_http_error(500), 75),
+        (_http_error(503), 75),
+        (_http_error(403, {"Retry-After": "60"}), 75),
+        (_http_error(403, {"X-RateLimit-Remaining": "0"}), 75),
+        (_http_error(403, {"X-RateLimit-Remaining": "4000"}), 2),
+        (_http_error(403), 2),
+        (_http_error(401), 2),
+        (_http_error(422), 2),
+        (TimeoutError("timed out"), 75),
+        (ConnectionResetError("reset"), 75),
+        (RemoteDisconnected("closed"), 75),
+        (IncompleteRead(b"half"), 75),
+        (urllib.error.URLError(socket.gaierror(8, "no name")), 75),
+        (urllib.error.URLError(ssl.SSLEOFError("eof")), 75),
+        (urllib.error.URLError(OSError(errno.ENETUNREACH, "unreachable")), 75),
+        (urllib.error.URLError(ssl.SSLCertVerificationError("wrong certificate")), 2),
+        (urllib.error.URLError("unknown reason"), 2),
+        (OSError(errno.EMFILE, "too many files"), 2),
+    ],
+)
+def test_only_a_named_network_interruption_may_ask_again(
+    tmp_path: Path, error: Exception, code: int
+) -> None:
+    def opener(*args: object, **kwargs: object) -> object:
+        raise error
+
+    output = tmp_path / "refs.json"
+    pairs = [("a/r#1", "b/r#1")]
+    assert r6_reference_check.run(pairs, output, token="t", opener=opener) == code
+    assert json.loads(output.read_text())["confirmations"] == []
 
 
 @pytest.mark.parametrize("status", [404, 410])

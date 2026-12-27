@@ -13,7 +13,6 @@ from issuesense.errors import (
     GraphQLResponseError,
     InvalidCursorError,
     RepositoryNotFoundError,
-    RetryLimitError,
 )
 from issuesense.github.models import (
     FetchProblem,
@@ -258,12 +257,7 @@ class GitHubSource:
                 )
                 restart_from_start = True
                 continue
-            except (
-                GraphQLResponseError,
-                GitHubRequestError,
-                RetryLimitError,
-                GitHubSchemaError,
-            ) as exc:
+            except (GraphQLResponseError, GitHubRequestError, GitHubSchemaError) as exc:
                 return self._nested_failure(current, "labels", _problem_type(exc))
             merged = tuple(sorted({*current.labels, *names}))
             current = replace(
@@ -308,12 +302,7 @@ class GitHubSource:
                 )
                 restart_from_start = True
                 continue
-            except (
-                GraphQLResponseError,
-                GitHubRequestError,
-                RetryLimitError,
-                GitHubSchemaError,
-            ) as exc:
+            except (GraphQLResponseError, GitHubRequestError, GitHubSchemaError) as exc:
                 return self._nested_failure(current, "edits", _problem_type(exc))
             by_id = {edit.node_id: edit for edit in (*current.edits, *parsed)}
             current = replace(
@@ -358,12 +347,7 @@ class GitHubSource:
                 )
                 restart_from_start = True
                 continue
-            except (
-                GraphQLResponseError,
-                GitHubRequestError,
-                RetryLimitError,
-                GitHubSchemaError,
-            ) as exc:
+            except (GraphQLResponseError, GitHubRequestError, GitHubSchemaError) as exc:
                 return self._nested_failure(current, "timeline", _problem_type(exc))
             existing_ids = {
                 event.node_id for event in current.timeline if event.node_id is not None
@@ -458,8 +442,6 @@ def _label_values(
 def _problem_type(exc: Exception) -> str:
     if isinstance(exc, GraphQLResponseError):
         return exc.error_type
-    if isinstance(exc, RetryLimitError):
-        return "retry_exhausted"
     if isinstance(exc, GitHubRequestError):
         return "request_error"
     return "schema_error"

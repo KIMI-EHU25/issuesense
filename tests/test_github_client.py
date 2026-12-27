@@ -9,6 +9,7 @@ import pytest
 
 from issuesense.errors import (
     AuthenticationError,
+    GitHubRequestError,
     GraphQLResponseError,
     InvalidCursorError,
     PermissionDeniedError,
@@ -129,6 +130,25 @@ def test_502_is_retried_then_succeeds() -> None:
     client.execute("query Example { viewer { login } }")
     assert transport.calls == 2
     assert client.retry_count == 1
+
+
+@pytest.mark.parametrize("status", [408, 499])
+def test_a_request_that_ended_before_the_answer_is_retried(status: int) -> None:
+    transport = QueueTransport([_response("closed", status=status), _success()])
+    client = _client(transport, [])
+    client.execute("query Example { viewer { login } }")
+    assert (transport.calls, client.retry_count) == (2, 1)
+    exhausted = _client(QueueTransport([_response("closed", status=status)] * 6), [])
+    with pytest.raises(RetryLimitError):
+        exhausted.execute("query Example { viewer { login } }")
+
+
+@pytest.mark.parametrize("status", [400, 418, 422])
+def test_another_client_error_is_no_network_interruption(status: int) -> None:
+    transport = QueueTransport([_response("refused", status=status)])
+    with pytest.raises(GitHubRequestError):
+        _client(transport, []).execute("query Example { viewer { login } }")
+    assert transport.calls == 1
 
 
 def test_rate_limit_reset_is_obeyed() -> None:

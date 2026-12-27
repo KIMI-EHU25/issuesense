@@ -35,6 +35,9 @@ logger = logging.getLogger(__name__)
 GITHUB_GRAPHQL_URL = "https://api.github.com/graphql"
 MAX_ATTEMPTS = 6
 MAX_BACKOFF_SECONDS = 60.0
+# The connection ended before GitHub had answered: 408 is a request timeout, and
+# proxies in front of a server report a closed connection as 499.
+INTERRUPTED_STATUS = frozenset({408, 499})
 
 
 @dataclass(frozen=True)
@@ -217,7 +220,7 @@ class GraphQLClient:
                 continue
             if response.status_code == 404:
                 raise GitHubRequestError("GitHub returned HTTP 404")
-            if 500 <= response.status_code < 600:
+            if 500 <= response.status_code < 600 or response.status_code in INTERRUPTED_STATUS:
                 self._retry_or_raise(
                     attempt,
                     RetryLimitError("GitHub request failed after server retries"),

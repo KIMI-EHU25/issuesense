@@ -20,7 +20,38 @@ class IngestBusyError(IssueSenseError):
 
 
 class IngestPausedError(IssueSenseError):
-    """Retry exhaustion left an unfinished sync resumable."""
+    """Retry exhaustion left an unfinished sync resumable.
+
+    ``run_id`` is the paused run, or None if this call had not reached a run.
+    """
+
+    def __init__(self, message: str, run_id: int | None = None) -> None:
+        self.run_id = run_id
+        super().__init__(message)
+
+
+class IngestFailedError(IssueSenseError):
+    """An import stopped at an unexpected error; the message has safe facts only."""
+
+    def __init__(
+        self,
+        repository: str,
+        category: str,
+        *,
+        run_id: int | None = None,
+        issue_number: int | None = None,
+    ) -> None:
+        self.repository = repository
+        self.category = category
+        self.run_id = run_id
+        self.issue_number = issue_number
+        place = f" at issue {issue_number}" if issue_number is not None else ""
+        run = f", import run {run_id}" if run_id is not None else ""
+        super().__init__(
+            f"the import of {repository} stopped{place}: {category}{run}. "
+            "Nothing of the page in work was stored, earlier pages stay stored. "
+            "Fix the cause, then import again"
+        )
 
 
 class IssueIsolationError(IssueSenseError):
