@@ -1,0 +1,34 @@
+{
+  "approval": {
+    "advisor": "R6 acquisition incident decision of 2026-12-27: conditional GO for one newly authorized complete acquisition.",
+    "date": "2026-12-27",
+    "manager": "Signed by the Manager after the corrections, the launcher tests and the complete development rehearsal on this commit."
+  },
+  "code_commit": "999d70d97cd9968bf281e62754ba5487ef53bf65",
+  "created_at": "2026-12-27T13:29:15.341308+00:00",
+  "dataset_check_sha256": "2aaa4ea286b6dce96e60cb9f600a6634e31b31c0dbc0c863332488637b02c05d",
+  "launcher": "eval/r6_phase1.py",
+  "launcher_sha256": "095260e9f7d22dcd0cbf259ebe218a780684f043d74e14cec8647b93c308a77c",
+  "libraries": {
+    "numpy": "2.5.5",
+    "safetensors": "0.8.0",
+    "torch": "2.16.0",
+    "transformers": "5.27.1"
+  },
+  "model_manifest_sha256": "e78e210396e6d046cf2374be61a94271e34535a82143b722deae98f8f5d11694",
+  "protocol_sha256": "c2f654321aa8f90c1cf421b7861d2972c555f11e2f0a19c5f839416328938291",
+  "python": "3.12.13",
+  "rehearsal": {
+    "dataset_sha256": "e11d4f6c937cb1e95b1a76f0da090ac3a8b131b1923a6a576209c3962ee6348d",
+    "history_rule": "r6",
+    "per_query_sha256": "6c8a5326fa4938419a775d8dea1ef6fd1d659e116885fe2043349dff426a9f7c",
+    "results_sha256": "39f692f37821c5f4f20596df2b2725280868b8e974165dca94fa353648a980f3"
+  },
+  "replaces": {
+    "deviation_record": "docs/evaluation/r6-deviation-1.json",
+    "file": "eval/r6_void/protocol-freeze-1.json",
+    "sha256": "00d459aaac23351acb5a779e7fbb3e95a9532348550d688d11294e1335253820"
+  },
+  "schema": "issuesense-r6-protocol-freeze-v1",
+  "settings_sha256": "e4fe438fbf785a162dde2ee9d9f455f2959a0ba5c9d8309c48af12d1b03a3947"
+}

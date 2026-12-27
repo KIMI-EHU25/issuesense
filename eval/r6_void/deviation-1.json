@@ -1,0 +1,78 @@
+{
+  "schema": "issuesense-r6-deviation-v1",
+  "created_at": "2026-12-27T13:29:15.731698+00:00",
+  "subject": "Replacement of an invalid acquisition before any scoring. The history of this evaluation is not one uninterrupted first acquisition.",
+  "protocol": {
+    "file": "eval/protocol-r6.md",
+    "sha256": "c2f654321aa8f90c1cf421b7861d2972c555f11e2f0a19c5f839416328938291",
+    "changed": false
+  },
+  "void_freeze": {
+    "file": "eval/r6_void/protocol-freeze-1.json",
+    "sha256": "00d459aaac23351acb5a779e7fbb3e95a9532348550d688d11294e1335253820",
+    "signed_at": "2026-12-25T09:48:17.204979+00:00",
+    "code_commit": "64844e9d6cd5114d5e86ae8c2dbcbc8f7c9c9290"
+  },
+  "replacement_freeze": {
+    "file": "eval/r6-protocol-freeze.json",
+    "signed_at": "2026-12-27T13:29:15.341308+00:00",
+    "code_commit": "999d70d97cd9968bf281e62754ba5487ef53bf65",
+    "launcher": "eval/r6_phase1.py",
+    "launcher_sha256": "095260e9f7d22dcd0cbf259ebe218a780684f043d74e14cec8647b93c308a77c",
+    "dataset_check_sha256": "2aaa4ea286b6dce96e60cb9f600a6634e31b31c0dbc0c863332488637b02c05d"
+  },
+  "replacement_freeze_sha256": "988aa14177e8f451c4500bb7661f2cec38ca764c1a955ea09d918d6f290033aa",
+  "incident": {
+    "first_import_run_started_at": "2026-12-25T09:49:14Z",
+    "last_import_run_ended_at": "2026-12-26T13:47:32Z",
+    "unsuccessful_attempts": 40,
+    "repository": "microsoft/playwright",
+    "issues_stored": 15401,
+    "issues_reported_by_github": 18863,
+    "repositories_not_accessed": [
+      "vitejs/vite",
+      "pydantic/pydantic"
+    ],
+    "cause": "One issue contains the character U+0000, which a PostgreSQL text column cannot hold. The development repositories contain no such issue. The first attempt was traced to it. 39 of the 40 attempts are recorded with the state 'unexpected_error', one with HTTP 499, a closed connection.",
+    "launcher_defect": "The launcher repeated the import after every failure and did not separate a network pause from a program error. After a program error the import begins at its first issue, so the repository was read many times within 28 hours. Nobody checked the progress in that time.",
+    "error_output_exposure": "The database error printed issue text into the private log of the launcher. The log is outside of Git, its access rights are removed, and it is not used.",
+    "seen_before_invalidation": [
+      "counts of issues and import runs",
+      "states and times of the runs",
+      "the highest stored issue number",
+      "class of the error and one HTTP status"
+    ],
+    "not_calculated_or_seen": [
+      "dataset",
+      "query or cluster",
+      "duplicate relation",
+      "vector",
+      "ranking",
+      "hit or other metric"
+    ],
+    "basis": "account of the Manager; no result file and no dataset existed"
+  },
+  "abandoned_data": {
+    "database": "issuesense_r6_void",
+    "former_name": "issuesense_r6",
+    "database_number": 3457580,
+    "rule": "Connections are switched off. No row, time, version, relation, text or file is used in the replacement. It is kept until the final incident report and a separate decision."
+  },
+  "corrections": [
+    "U+0000 and unpaired surrogates in answers of GitHub become U+FFFD, in current and historical text alike, before comparison and storage; valid characters and pairs stay. The word rules of the keyword index treat both characters as separators. No claim is made that dense vectors of such texts are unchanged.",
+    "The launcher repeats no import. Only a pause that the import itself classifies as network pause may be continued, by a separate command that compares freeze, database, run and stored position first.",
+    "In this evaluation an import never restarts by itself when GitHub rejects a page position; the product did that.",
+    "A network outage while further pages of one issue are read, and HTTP 408 and 499, count as network interruption. Before, the first was stored as a fault of the issue and the second ended the import.",
+    "Failures are described by names, codes and numbers only. Tests with an invented text prove that it does not reach the terminal, the log or a traceback, although the database driver quotes it."
+  ],
+  "interpretation": "If GitHub does not answer before the first page of a repository, no import run exists and nothing of it is stored. Continuing then begins this import for the first time. The launcher permits it only after all other positions have been compared.",
+  "authorization": {
+    "by": "Independent Technical Advisor, R6 acquisition incident decision of 2026-12-27, forwarded by the Product Owner",
+    "scope": "one complete acquisition of the three final repositories into one empty isolated database, one dataset freeze, one scoring pass, one private report; no repeated acquisition, no publication"
+  },
+  "to_be_reported": "Issues that contain U+FFFD (upper bound for the affected issues, because some texts may already contain it) and the number of its occurrences are counted. The number of characters replaced by the import was not recorded and is unavailable.",
+  "signed": {
+    "by": "Engineering Manager of the project",
+    "at": "2026-12-27T13:29:15.731948+00:00"
+  }
+}

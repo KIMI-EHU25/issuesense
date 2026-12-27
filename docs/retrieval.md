@@ -214,6 +214,16 @@ ordered dense index, k, depth (k 20 then 60; depth 50 then 100). Tests live in
   (Keyword Search) its named fallback. Hybrid retrieval stays an evaluation
   tool and is not offered.
 
+## Final evaluation
+
+On 322 duplicate reports from three repositories that were not used to choose
+the settings, dense 1 found 153 and BM25 60 found 137 (Hit@5, Replay, titles;
++0.0497, 95% interval −0.0059 to +0.1036). Dense stays the default by the rule
+written before the data were fetched. The interval includes zero, so no
+superiority is claimed for titles. With title and body the numbers are 191 and
+130 of 321. Everything else is in
+[`evaluation/final-evaluation.md`](evaluation/final-evaluation.md).
+
 ## Frozen dense and hybrid settings and local gate result
 
 - The corrected BM25 evaluation remains setting **60**.

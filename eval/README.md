@@ -14,7 +14,7 @@ meanings.
 | r2b | the dense and hybrid evaluation | `protocol-r2b.md` | frozen before any dense or hybrid score |
 | r2c | the dense product-readiness checks | no separate protocol file; see `docs/retrieval.md` and the `r2c_*` scripts | no separate protocol; not frozen |
 | r3_2 | the evidence confirmation audit | `r3_2_audit/protocol.md` | final freeze |
-| r6 | the final evaluation | `protocol-r6.md` | not frozen in this checkout; the final evaluation has its own freeze records |
+| r6 | the final evaluation | `protocol-r6.md` | frozen before the data were fetched: `r6-protocol-freeze.json`; data set frozen before the score: `r6-dataset-freeze.json` |
 
 `protocol-github.md` is a separate written reference protocol for live GitHub
 search; it decides no system and is not one of the rounds above.
@@ -29,7 +29,10 @@ version and frozen inputs it names. Freeze records state the exact code commit,
 protocol hash and input hashes; a protocol marked not frozen has no result on
 that basis.
 
-The final evaluation on three other repositories has its own protocol and
-freeze records, and its result is not part of this file. That protocol sets its
-own status and is not included in the table's decisions about the development
-rounds.
+The result of the final evaluation is in
+[`docs/evaluation/final-evaluation.md`](../docs/evaluation/final-evaluation.md).
+Its records name commit `999d70d` on the branch `r6-final`. The code of that
+commit was used for the run; later changes of wording in this branch are not
+covered by the records. `r6_void/` holds the freeze of a first attempt that does
+not count and the signed account of what happened (`deviation-1.json`, which the
+records name by its original place `docs/evaluation/r6-deviation-1.json`).

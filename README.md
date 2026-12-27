@@ -134,27 +134,46 @@ for this repository.”
 
 ## Evaluation results
 
-These are results from the two development repositories only. The final
-evaluation on three other repositories has its own protocol and freeze records;
-its result is not part of this file.
+The final evaluation used 322 duplicate reports from three repositories that
+were not used to choose the search settings. A search counts as a hit if an
+earlier issue of the same duplicate group is among the first five results. The
+issues are searched with the text they had when the report was written.
 
-In 439 duplicate reports from `astral-sh/uv` and `astral-sh/ruff`, the first
-correct issue appeared among the first five results in **199** cases for
-Semantic Search (dense) and **176** for Keyword Search (BM25):
+| Query | Semantic Search (dense) | Keyword Search (BM25) | Difference | 95% interval |
+| --- | ---: | ---: | ---: | --- |
+| Title only (322), main comparison | **153** (47.5%) | 137 (42.5%) | +5.0 points | −0.6 to +10.4 |
+| Title and description (321) | **191** (59.5%) | 130 (40.5%) | +19.0 points | +13.2 to +24.8 |
 
-| Repository | Semantic Search (dense) | Keyword Search (BM25) |
+Semantic Search stays the default by a rule that was written before the data
+were fetched. The interval of the main comparison includes zero: with titles
+alone the evaluation shows no clear difference, and it does not prove that both
+methods are equally good. The second row is supporting evidence only.
+
+| Title only, hits | Semantic Search (dense) | Keyword Search (BM25) |
 | --- | ---: | ---: |
-| `astral-sh/uv` | 104 | 82 |
-| `astral-sh/ruff` | 95 | 94 |
+| `microsoft/playwright` (113) | 58 | 51 |
+| `pydantic/pydantic` (106) | 51 | 51 |
+| `vitejs/vite` (103) | 44 | 35 |
 
-For the 35 long-error messages, the first correct issue appeared among the
-first five in **12** cases for Semantic Search and **14** for Keyword Search.
+For long error messages, Keyword Search was better: 19 of 50, against 15 of 50
+for Semantic Search. If you paste an error message, try both.
+
+All figures, the method, and an earlier attempt that had to be repeated before
+any scoring are described in
+[docs/evaluation/final-evaluation.md](docs/evaluation/final-evaluation.md).
+
+On the two development repositories, `astral-sh/uv` and `astral-sh/ruff`, the
+first correct issue was among the first five results in 199 of 439 cases for
+Semantic Search and 176 for Keyword Search (uv 104 and 82, ruff 95 and 94), and
+for 12 and 14 of 35 long error messages. The settings were chosen on these data.
 
 ## Limits
 
-- These numbers cover two development repositories. Other repositories need to
-  be added to the allow-list and imported; their search quality is not measured
-  here.
+- The numbers cover five repositories, all of them developer tools. Other
+  repositories need to be added to the allow-list and imported; their search
+  quality is not measured here.
+- The evaluation counts only issues that GitHub links as duplicates. A similar
+  issue without such a link counts as a miss.
 - Evidence is stored only for issues already imported. Both `astral-sh/uv` and
   `astral-sh/ruff` have an audited evidence set. The audit is a sample: two AI
   agents judged 220 claims separately against GitHub. The project owner then
