@@ -259,4 +259,6 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from issuesense.safe_output import run_safely
+
+    raise SystemExit(run_safely(main))

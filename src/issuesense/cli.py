@@ -92,7 +92,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help()
         return 2
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
-    from sqlalchemy.exc import SQLAlchemyError
+    from issuesense.safe_output import describe_failure
 
     try:
         if args.command == "ingest":
@@ -122,14 +122,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 130
-    except IssueSenseError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
-    except SQLAlchemyError as exc:
-        print(f"error: database operation failed ({type(exc).__name__})", file=sys.stderr)
-        return 1
-    except Exception as exc:  # pragma: no cover - last-resort safe failure message
-        print(f"error: unexpected failure ({type(exc).__name__})", file=sys.stderr)
+    except Exception as exc:
+        print(f"error: {describe_failure(exc)}", file=sys.stderr)
         return 1
     return 2
 

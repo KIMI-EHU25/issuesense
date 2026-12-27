@@ -17,7 +17,9 @@ from issuesense.config import Settings
 from issuesense.db import make_engine
 from issuesense.errors import (
     ConfigurationError,
+    IngestFailedError,
     IngestPausedError,
+    InvalidCursorError,
     IssueSenseError,
     RetryLimitError,
 )
@@ -694,6 +696,29 @@ def test_invalid_cursor_restarts_full_run_from_the_beginning(clean_db: Engine) -
         assert len(session.scalars(select(Issue)).all()) == 4
 
 
+def test_an_import_that_must_not_restart_stops_at_an_invalid_cursor(clean_db: Engine) -> None:
+    source = StubSource(_issues(4))
+    source.invalid_cursor_on_calls = {2}
+    service = IngestService(
+        clean_db, source, _settings(), page_size=2, restart_on_invalid_cursor=False
+    )
+    with pytest.raises(InvalidCursorError):
+        service.ingest("owner/repo", full=True)
+    with Session(clean_db) as session:
+        assert [run.status for run in session.scalars(select(SyncRun)).all()] == ["failed"]
+    assert len(source.page_calls) == 2
+
+
+def test_a_pause_names_the_run_it_belongs_to(clean_db: Engine) -> None:
+    source = _OverviewOutageSource(_issues(2))
+    source.fail_overview_calls = {1, 3}
+    service = _service(clean_db, source, page_size=2)
+    for expected in (None, 1):
+        with pytest.raises(IngestPausedError) as caught:
+            service.ingest("owner/repo", full=True)
+        assert caught.value.run_id == expected
+
+
 def test_invalid_cursor_during_incremental_restarts_from_last_watermark(
     clean_db: Engine,
 ) -> None:
@@ -743,7 +768,7 @@ def test_rollback_when_an_issue_write_fails_mid_page(clean_db: Engine) -> None:
         ),
     )
     try:
-        with pytest.raises(SQLAlchemyError):
+        with pytest.raises(IngestFailedError):
             _service(clean_db, StubSource(_issues(2)), page_size=2).ingest("owner/repo", full=True)
         with Session(clean_db) as session:
             assert session.scalar(select(func.count(Issue.id))) == 0
@@ -770,7 +795,7 @@ def test_rollback_when_saving_the_cursor_fails(clean_db: Engine) -> None:
         timing="BEFORE UPDATE",
     )
     try:
-        with pytest.raises(SQLAlchemyError):
+        with pytest.raises(IngestFailedError):
             _service(clean_db, StubSource(_issues(2)), page_size=2).ingest("owner/repo", full=True)
         with Session(clean_db) as session:
             assert session.scalar(select(func.count(Issue.id))) == 0

@@ -2,8 +2,9 @@
 
 Real run: ``issuesense_r6`` in both ISSUESENSE_DB_NAME and
 ISSUESENSE_EVAL_DB_NAME, with the three final repositories allow-listed.
-Rehearsal: ``issuesense_r6_rehearsal`` with ruff only, or the development
-database ``issuesense_eval`` for T4.  A step refuses any other database.
+Rehearsal: ``issuesense_r6_rehearsal`` with the stored development data,
+``issuesense_r6_acquisition_rehearsal`` for an import from nothing, or the
+development database ``issuesense_eval``.  A step refuses any other database.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ from issuesense.config import Settings, load_settings
 
 R6_DATABASE = "issuesense_r6"
 R6_REHEARSAL_DATABASE = "issuesense_r6_rehearsal"
+R6_ACQUISITION_REHEARSAL_DATABASE = "issuesense_r6_acquisition_rehearsal"
+REHEARSAL_DATABASES = (R6_REHEARSAL_DATABASE, R6_ACQUISITION_REHEARSAL_DATABASE)
 DEV_DATABASE = "issuesense_eval"
 
 
@@ -44,9 +47,9 @@ def require_r6_database(
             raise R6DatabaseError("R6 final run requires the dedicated issuesense_r6 database")
         if set(configured.allowed_repositories) != FINAL_REPOSITORIES:
             raise R6DatabaseError("R6 final run requires exactly the three final repositories")
-    elif name not in {R6_REHEARSAL_DATABASE, DEV_DATABASE, R6_DATABASE}:
+    elif name not in {*REHEARSAL_DATABASES, DEV_DATABASE, R6_DATABASE}:
         raise R6DatabaseError(
-            "R6 steps refuse a database other than issuesense_r6, issuesense_r6_rehearsal "
+            "R6 steps refuse a database other than issuesense_r6, a rehearsal database "
             "or the accepted development database issuesense_eval"
         )
     return name
@@ -66,7 +69,7 @@ def _command(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     settings = settings_loader()
     name = require_r6_database(settings=settings)
-    if name not in {R6_DATABASE, R6_REHEARSAL_DATABASE}:
+    if name not in {R6_DATABASE, *REHEARSAL_DATABASES}:
         raise R6DatabaseError("init/drop is only for the dedicated R6 databases, not dev")
     if args.action == "drop" and name == R6_DATABASE:
         raise R6DatabaseError("issuesense_r6 is the final database and must never be dropped")
@@ -96,4 +99,6 @@ def _command(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(_command())
+    from issuesense.safe_output import run_safely
+
+    raise SystemExit(run_safely(_command))

@@ -1,19 +1,24 @@
 """Confirm moved R6 references with the import's GitHub token, resumably.
 
 ``outcome`` is either ``address`` (a definite GitHub address) or ``not_found``
-(404/410).  A network error, 403, 429 or 5xx is not an answer: the tool saves
-what it has, stops, and a later run continues with the unanswered addresses.
+(404/410).  Everything else is not an answer: the tool saves what it has and
+stops.  Exit code 75 names an interruption by the network, a rate limit or a
+server error; only then may a later run ask for the open addresses again.
 """
 
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import re
+import socket
+import ssl
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any
 
@@ -30,10 +35,34 @@ from issuesense.github.client import resolve_github_token
 RESULT_RE = re.compile(r"^https://github\.com/([^/]+/[^/]+)/(?:issues|pull)/(\d+)(?:#.*)?$")
 SCHEMA = "issuesense-r6-reference-confirmations-v1"
 ANSWERED = {"address", "not_found"}
+NETWORK_PAUSE = 75
+NETWORK_ERRNO = {errno.ENETDOWN, errno.ENETUNREACH, errno.EHOSTDOWN, errno.EHOSTUNREACH}
 
 
 class NotAnswered(Exception):
-    """GitHub did not give a definite answer; try again in a later run."""
+    """GitHub did not give a definite answer. The run stops; a person looks."""
+
+
+class NetworkInterrupted(NotAnswered):
+    """The network, a rate limit or a server error: the next run may ask again."""
+
+
+def _is_network_interruption(exc: BaseException) -> bool:
+    cause = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+    if isinstance(cause, ssl.SSLCertVerificationError):
+        return False
+    return isinstance(
+        cause, (TimeoutError, ConnectionError, socket.gaierror, ssl.SSLError, HTTPException)
+    ) or (isinstance(cause, OSError) and cause.errno in NETWORK_ERRNO)
+
+
+def _may_ask_again(exc: urllib.error.HTTPError) -> bool:
+    if exc.code == 403:  # a rate limit if GitHub says so, else a missing permission
+        return bool(exc.headers) and (
+            exc.headers.get("retry-after") is not None
+            or exc.headers.get("x-ratelimit-remaining") == "0"
+        )
+    return exc.code in (408, 429, 499) or exc.code >= 500
 
 
 def candidate_pairs(engine: Any, repositories: Sequence[str]) -> list[tuple[str, str]]:
@@ -97,11 +126,11 @@ def _answer(old: str, *, token: str, opener: Callable[..., Any]) -> dict[str, ob
                 "final_url": "",
                 "checked_at": datetime.now(UTC).isoformat(),
             }
-        if exc.code in (403, 429) or exc.code >= 500:
-            raise NotAnswered(f"GitHub did not answer {old}: HTTP {exc.code}") from exc
-        raise NotAnswered(f"GitHub returned HTTP {exc.code} for {old}") from exc
-    except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
-        raise NotAnswered(f"GitHub did not answer {old}: {type(exc).__name__}") from exc
+        kind = NetworkInterrupted if _may_ask_again(exc) else NotAnswered
+        raise kind(f"GitHub did not answer {old}: HTTP {exc.code}") from exc
+    except (OSError, HTTPException) as exc:
+        kind = NetworkInterrupted if _is_network_interruption(exc) else NotAnswered
+        raise kind(f"GitHub did not answer {old}: {type(exc).__name__}") from exc
 
 
 def _state(path: Path) -> dict[str, Any]:
@@ -145,7 +174,7 @@ def run(
             output.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n")
             print(f"not answered: {old}: {exc}")
             print(f"saved {len(confirmations)} answers to {output}; run again to continue")
-            return 2
+            return NETWORK_PAUSE if isinstance(exc, NetworkInterrupted) else 2
         confirmations.append(record)
         answered.add(old)
         state["confirmations"] = confirmations
@@ -197,4 +226,6 @@ def validate_confirmations(payload: Mapping[str, Any]) -> list[dict[str, object]
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from issuesense.safe_output import run_safely
+
+    raise SystemExit(run_safely(main))

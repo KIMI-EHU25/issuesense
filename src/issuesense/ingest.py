@@ -25,6 +25,7 @@ from issuesense.errors import (
     GitHubSchemaError,
     GraphQLResponseError,
     IngestBusyError,
+    IngestFailedError,
     IngestPausedError,
     InvalidCursorError,
     IssueIsolationError,
@@ -54,6 +55,7 @@ from issuesense.models import (
     Repository,
     SyncRun,
 )
+from issuesense.safe_output import error_category
 
 # GitHub's issue connection accepts up to 100 nodes per page.  A larger page
 # keeps a full scan's request count and rate-limit cost low.
@@ -141,6 +143,7 @@ class IngestService:
         usage: UsageCounter | None = None,
         page_size: int = _DEFAULT_PAGE_SIZE,
         now: Callable[[], datetime] | None = None,
+        restart_on_invalid_cursor: bool = True,
     ) -> None:
         if page_size < 1:
             raise ValueError("page_size must be positive")
@@ -150,8 +153,26 @@ class IngestService:
         self._usage = usage
         self._page_size = page_size
         self._now = now or (lambda: datetime.now(UTC))
+        self._restart_on_invalid_cursor = restart_on_invalid_cursor
+        self._run_id: int | None = None
+        self._issue_number: int | None = None
 
     def ingest(self, repository_slug: str, *, full: bool = False) -> IngestResult:
+        self._run_id = None
+        self._issue_number = None
+        try:
+            return self._ingest(repository_slug, full=full)
+        except IssueSenseError:
+            raise
+        except Exception as exc:
+            category = _exception_error_type(exc)
+        # Raised outside the handler: a database error may quote issue texts, so
+        # it must not stay attached to the error that leaves this service.
+        raise IngestFailedError(
+            repository_slug, category, run_id=self._run_id, issue_number=self._issue_number
+        )
+
+    def _ingest(self, repository_slug: str, *, full: bool) -> IngestResult:
         if not self._settings.repository_is_allowed(repository_slug):
             raise ConfigurationError("Repository is not in the configured allow-list")
         owner, name = parse_repository_slug(repository_slug)
@@ -172,6 +193,7 @@ class IngestService:
                     watermark=watermark,
                     requested_mode=requested_mode,
                 )
+                self._run_id = snapshot.id
                 try:
                     self._execute_run(
                         snapshot,
@@ -182,10 +204,10 @@ class IngestService:
                     # Network, 5xx and rate-limit exhaustion is not a failed
                     # run. The committed cursor stays intact for the next
                     # invocation to resume.
-                    raise _paused_error() from exc
+                    raise _paused_error(snapshot.id) from exc
                 except InvalidCursorError:
                     self._mark_run_failed(snapshot.id, "invalid_cursor")
-                    if restart_used:
+                    if restart_used or not self._restart_on_invalid_cursor:
                         raise
                     restart_used = True
                     requested_mode = snapshot.mode
@@ -200,8 +222,10 @@ class IngestService:
                 ) as exc:
                     self._mark_run_failed(snapshot.id, _exception_error_type(exc))
                     raise
-                except Exception:
-                    self._mark_run_failed(snapshot.id, "unexpected_error")
+                except Exception as exc:
+                    self._mark_run_failed(
+                        snapshot.id, _exception_error_type(exc), self._issue_number
+                    )
                     raise
                 return self._result(snapshot.id, resumed)
 
@@ -451,13 +475,16 @@ class IngestService:
             updated = 0
             unchanged = 0
             for issue in page.issues:
+                self._issue_number = issue.number
                 outcome = self._persist_issue(session, repository.id, issue, observed_at)
+                session.flush()  # so that an error belongs to this issue, not to the next
                 if outcome == "inserted":
                     inserted += 1
                 elif outcome == "updated":
                     updated += 1
                 else:
                     unchanged += 1
+            self._issue_number = None
 
             run.inserted_count += inserted
             run.updated_count += updated
@@ -721,7 +748,9 @@ class IngestService:
         run.retry_count = self._usage.retry_count
         run.api_points_used = self._usage.api_points_used
 
-    def _mark_run_failed(self, run_id: int, error_type: str) -> None:
+    def _mark_run_failed(
+        self, run_id: int, error_type: str, issue_number: int | None = None
+    ) -> None:
         try:
             with Session(self._engine) as session, session.begin():
                 run = session.get(SyncRun, run_id)
@@ -731,7 +760,7 @@ class IngestService:
                 run.finished_at = self._now()
                 run.error_list = _merge_errors(
                     run.error_list,
-                    [FetchProblem(issue_number=None, error_type=error_type)],
+                    [FetchProblem(issue_number=issue_number, error_type=error_type)],
                 )
                 self._write_usage(run)
         except Exception:
@@ -945,9 +974,10 @@ def _upstream_status(lookup: NodeLookup, repository_name: str) -> str:
     return UpstreamStatus.NOT_ACCESSIBLE.value
 
 
-def _paused_error() -> IngestPausedError:
+def _paused_error(run_id: int | None = None) -> IngestPausedError:
     return IngestPausedError(
-        "GitHub is unavailable after retries; run the same ingest command again to resume."
+        "GitHub is unavailable after retries; run the same ingest command again to resume.",
+        run_id,
     )
 
 
@@ -976,4 +1006,4 @@ def _exception_error_type(exc: BaseException) -> str:
         return "ingest_busy"
     if isinstance(exc, ConfigurationError):
         return "configuration_error"
-    return "unexpected_error"
+    return error_category(exc)

@@ -77,3 +77,10 @@ def test_drop_never_drops_the_final_issuesense_r6_database(monkeypatch: pytest.M
     )
     with pytest.raises(r6_db.R6DatabaseError, match="must never be dropped"):
         r6_db._command(["drop", "--yes"])
+
+
+def test_the_import_rehearsal_has_its_own_database() -> None:
+    name = "issuesense_r6_acquisition_rehearsal"
+    assert r6_db.require_r6_database(settings=_settings(name, ("astral-sh/ruff",))) == name
+    with pytest.raises(r6_db.R6DatabaseError):
+        r6_db.require_r6_database(settings=_settings(name, tuple(FINAL_REPOSITORIES)))

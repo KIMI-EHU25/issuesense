@@ -6,7 +6,12 @@ from typing import Any
 
 import pytest
 
-from issuesense.errors import GitHubSchemaError, GraphQLResponseError, InvalidCursorError
+from issuesense.errors import (
+    GitHubSchemaError,
+    GraphQLResponseError,
+    InvalidCursorError,
+    RetryLimitError,
+)
 from issuesense.github.models import FetchProblem, parse_timeline_event
 from issuesense.github.source import GitHubSource
 from issuesense.history import build_text_history
@@ -226,6 +231,19 @@ def test_nested_page_failure_marks_record_incomplete_with_an_issue_number() -> N
         FetchProblem(issue_number=101, error_type="GRAPHQL_ERROR"),
         FetchProblem(issue_number=101, error_type="edits_count_mismatch"),
     )
+
+
+@pytest.mark.parametrize("field", ["labels", "userContentEdits", "timelineItems"])
+def test_a_network_outage_in_a_nested_page_is_not_a_fault_of_the_issue(field: str) -> None:
+    nodes = {
+        "labels": {"name": "a-label"},
+        "userContentEdits": _edit("E2", "2025-01-02T00:00:00Z", "version two"),
+        "timelineItems": _rename("R1", "2025-01-02T00:00:00Z", "First title", "Second title"),
+    }
+    more = graphql_connection([nodes[field]], has_next=True, end_cursor="next", total_count=2)
+    executor = QueueExecutor([_page([raw_issue(**{field: more})]), RetryLimitError("no network")])
+    with pytest.raises(RetryLimitError):
+        GitHubSource(executor).fetch_issue_page("owner", "repo", cursor=None)
 
 
 def test_total_count_mismatch_marks_all_nested_connections_incomplete() -> None:
