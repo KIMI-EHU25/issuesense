@@ -140,7 +140,7 @@ def _verify_checksums(data_dir: Path) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data-dir", type=Path, default=Path(".private/research/r0_pilot/data"))
+    parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     results = run(args.data_dir)
