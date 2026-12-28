@@ -80,8 +80,9 @@ Linux (ARM64, 2 processors, no graphics processor, virtual machine):
 
 The measurement held both evaluated models and all three repositories in memory
 at once and needed 3.85 GB; a machine with 4 GB in total was not enough for it.
-The page loads one model. A computer with an x86-64 processor has not been
-measured.
+The page loads one model. This measurement was not repeated on an x86-64
+processor; the times of a complete installation there are in
+[`docs/install.md`](../install.md#where-this-was-checked).
 
 These times are not the full waiting time in the page. Loading the model,
 reading the evidence from the database, the rest of the server's work and
