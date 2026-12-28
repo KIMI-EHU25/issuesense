@@ -26,7 +26,7 @@ Two pinned local models are used (all files are verified by size and SHA-256
 before loading; the registry is `issuesense.embeddings.registry`):
 
 | key | repository | revision | dims | licence |
-|---|---|---|---|---:|---|
+|---|---|---|---:|---|
 | granite | `ibm-granite/granite-embedding-small-english-r2` | `2ab6fa8…` | 384 | Apache-2.0 |
 | gte | `Alibaba-NLP/gte-modernbert-base` | `e7f32e3…` | 768 | Apache-2.0 |
 

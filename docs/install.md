@@ -34,6 +34,10 @@ with `docker context ls` and export that name for the Docker commands:
 export DOCKER_CONTEXT=<that-context-name>   # omit for Docker Desktop or a Linux service
 ```
 
+Colima and similar tools see only some folders of a Mac. Keep the checkout below
+your home folder; elsewhere the database starts without the second database
+`issuesense_test`, which the tests need.
+
 ## 2. Database and settings
 
 Copy the example environment file and edit `.env`:
@@ -96,8 +100,9 @@ uv run python -m issuesense.embeddings download
 uv run python -m issuesense.embeddings build astral-sh/uv
 ```
 
-The download is **98.9 MB** for the six pinned files, plus the Python libraries
-installed with the `dense` extra. It goes to the `ISSUESENSE_MODELS_DIR` folder.
+`download` names the model and its size and asks before it starts; answer `y`,
+or add `--yes`. The download is **98.9 MB** for the six pinned files, plus the
+Python libraries installed with the `dense` extra. It goes to the `ISSUESENSE_MODELS_DIR` folder.
 Building the uv vectors from a fresh import takes about **4 minutes on a Mac
 GPU** (MPS) and about **18 minutes on a processor** (CPU) of the same computer. A
 small machine is slower: a virtual machine with two processors needed 38 minutes

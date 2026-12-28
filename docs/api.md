@@ -79,9 +79,10 @@ the response.
 - `is_fixture` is true when the service is explicitly marked as fixture data
   or any collaborator is a test double. The production wiring returns false.
 
-The current app wiring passes no evidence provider until the evidence
-extraction branch is merged. Real issues therefore show "Evidence not checked";
-`POST` search answers carry `evidence_available: false`.
+`python -m issuesense.api` passes the stored evidence (`StoredEvidenceProvider`).
+An issue shows "Evidence not checked" until `python -m issuesense.evidence fetch`
+has read it, and always in a repository without an audited evidence set; see
+[evidence.md](evidence.md).
 
 ### GET /api/v1/issues/{owner}/{repo}/{number}
 
@@ -265,14 +266,15 @@ zoom. `axe-core` runs in the page tests (development dependency only;
 MPL-2.0); real Chrome checks run it with colour contrast enabled in light and
 dark. The built JS/CSS/HTML total is checked to be under 300 KB gzip-compressed.
 
-## Wiring the retrieval comparison and evidence later
+## Using other retrievers or evidence
 
 `create_app(settings, engine=..., retrievers={RetrieverName: retriever},
 default_retriever=..., evidence_provider=..., is_fixture=False)` accepts any
 contract `Retriever` and `EvidenceProvider`. `DefaultSearchService` is also
 constructed with the same collaborators and optional `fallback_retriever`. The
 BM25 adapter lives in `src/issuesense/retrieval/bm25.py`; it is a thin wrapper
-around the existing evaluation index and reads no evidence.
+around the BM25 index and reads no evidence. The real application is put together
+in `src/issuesense/api/__main__.py`.
 
 ## Checks
 
