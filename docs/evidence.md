@@ -48,9 +48,12 @@ For a batch of stored issue node IDs, one GraphQL query asks for:
   closing and reopening times are stored on the state row.
 * `CROSS_REFERENCED_EVENT` items whose source is a PR; these are `mentioned`
   links with source `cross_reference`.
-* All comments, including author association, author kind (user, bot,
-  deleted) and an in-memory issue-author comparison. Author logins and IDs are
-  never requested, stored or logged. Comment bodies go only to the database.
+* All comments, including author association and author kind (user, bot,
+  deleted). The query also asks for the account IDs of the issue author and the
+  comment authors. They are compared in memory, and only the answer to "did the
+  commenter open the issue" is stored; the IDs are not stored or logged. This
+  fetch does not ask for logins; the issue import does, see
+  [Privacy](../README.md#privacy). Comment bodies go only to the database.
 * PR node ID, real repository, number, title, state, timestamps and URL. Every
   nested connection follows its cursor. Closing PRs also store up to 100
   changed files; `files_complete` says whether 100 was all of them. A PR of

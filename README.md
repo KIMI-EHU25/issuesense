@@ -191,10 +191,10 @@ for 12 and 14 of 35 long error messages. The settings were chosen on these data.
   later changes.
 - Evidence lists can be cut: at most eight items and 400 characters per comment
   excerpt are shown, and the page says when a list was cut.
-- Names, logins and avatars of authors are not requested or stored. Text written
-  by people is shown as it is and can contain names. Author information is
-  limited to the GitHub role at fetch time and whether the commenter opened the
-  issue.
+- Text written by people is stored and shown as it is. It can contain names, user
+  names and other personal information. Apart from this text, the page shows a
+  comment author only by the GitHub role at fetch time and by whether that person
+  opened the issue. [Privacy](#privacy) lists what is read and what is stored.
 - The evidence rules are heuristics on stored text, not a model or a verdict.
   Read the linked sources before treating an issue as a fix.
 - Hybrid retrieval is not offered by the page; it remains an evaluation tool.
@@ -214,14 +214,31 @@ What leaves your machine:
   duplicate links. `uv run python -m issuesense.evidence fetch` reads comments,
   linked pull-request metadata and changed file paths. `issuesense verify`
   re-fetches a small sample. A GitHub token is used only for these requests; it
-  is read into memory, not logged or stored. Author logins, emails, avatars and
-  profile URLs are not requested or stored: only GitHub's author role and
-  whether the commenter is the issue author are kept.
+  is read into memory, not logged or stored.
 - **Hugging Face.** `uv run python -m issuesense.embeddings download` downloads
   the one pinned `ibm-granite/granite-embedding-small-english-r2` revision
   (98.9 MB) into your model folder. No issue text or query is sent there, and
   the model is loaded offline. No other network service is contacted by the
   page or the API.
+
+What is read and stored about people on GitHub:
+
+- **Read for a moment, not stored.** The import, and `verify`, request the login
+  of the issue author and of the accounts that closed an issue or marked or
+  unmarked it as a duplicate. They are compared in memory to tell whether a
+  duplicate link was recorded by the issue author, another user, a bot or an
+  unknown account. The evidence fetch requests no logins. It requests the GitHub
+  account IDs of issue and comment authors, and compares them in memory to tell
+  whether a commenter opened the issue.
+- **Stored as separate fields.** Only the results: who recorded a duplicate link
+  (one of the four roles above) and, for each comment, GitHub's author role, the
+  kind of account (user, bot or deleted) and whether the commenter opened the
+  issue. There is no field for the login or account ID of an author. Repository
+  names are stored with their owner.
+- **Stored inside text.** Issue titles and bodies with their earlier versions,
+  comments, pull-request titles and file paths are stored as written. They can
+  contain names, user names, email addresses or other personal information.
+- **Not requested.** Email addresses, avatars and profile pages of accounts.
 
 Local `.env` is private and must not be committed.
 
