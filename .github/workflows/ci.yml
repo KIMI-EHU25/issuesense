@@ -89,3 +89,6 @@ jobs:
       - name: Licence list is current
         working-directory: frontend
         run: node scripts/list-licenses.mjs | diff -u LICENSES.md -
+      - name: Licence texts shipped with the page are current
+        working-directory: frontend
+        run: node scripts/write-notices.mjs | diff -u public/THIRD_PARTY_LICENSES.txt -

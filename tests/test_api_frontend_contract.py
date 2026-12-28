@@ -128,3 +128,17 @@ def test_frontend_licences_have_no_unknown_and_include_axe_core() -> None:
     licences = (FRONTEND / "LICENSES.md").read_text(encoding="utf-8")
     assert "| UNKNOWN |" not in licences
     assert "| axe-core | 4.14.1 | MPL-2.0 | dev |" in licences
+
+
+def test_built_page_ships_the_licence_texts_of_its_packages() -> None:
+    lock = json.loads((FRONTEND / "package-lock.json").read_text(encoding="utf-8"))
+    shipped = {
+        f"{key.rsplit('node_modules/', 1)[1]} {entry['version']}"
+        for key, entry in lock["packages"].items()
+        if key.startswith("node_modules/") and not entry.get("dev")
+    }
+    static = ROOT / "src" / "issuesense" / "api" / "static"
+    text = (static / "THIRD_PARTY_LICENSES.txt").read_text(encoding="utf-8")
+    assert {"react 19.2.0", "react-dom 19.2.0"} <= shipped
+    assert shipped <= set(text.splitlines())
+    assert text.count("Permission is hereby granted") == len(shipped)

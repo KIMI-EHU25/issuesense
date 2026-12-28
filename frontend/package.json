@@ -11,7 +11,8 @@
     "test:watch": "vitest",
     "generate:types": "python3 scripts/generate_contract_types.py",
     "verify:types": "python3 scripts/generate_contract_types.py --check",
-    "licenses": "node scripts/list-licenses.mjs"
+    "licenses": "node scripts/list-licenses.mjs",
+    "notices": "node scripts/write-notices.mjs"
   },
   "dependencies": {
     "react": "19.2.0",
