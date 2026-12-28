@@ -223,4 +223,16 @@ Local `.env` is private and must not be committed.
 
 ## Licence
 
-Licence: to be added.
+IssueSense is licensed under the [Apache License 2.0](LICENSE).
+
+The licence covers the code and documentation of this project. It does not cover:
+
+- **Issue text.** Issues, comments and pull requests that you import, and the
+  examples visible in the screenshots, belong to their authors. No imported
+  issue collection is part of this repository.
+- **Models.** The Semantic Search model is downloaded from Hugging Face and has
+  its own licence (Apache-2.0 for the default model); see
+  [docs/retrieval.md](docs/retrieval.md).
+- **Other packages.** Python packages are installed from their own sources. The
+  licence texts of the packages inside the built page are in
+  [THIRD_PARTY_LICENSES.txt](src/issuesense/api/static/THIRD_PARTY_LICENSES.txt).
