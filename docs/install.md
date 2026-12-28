@@ -132,9 +132,9 @@ uv run python -m issuesense.api
 
 Open <http://127.0.0.1:8010/> in a browser. Press Ctrl+C in the terminal to
 stop it. If the model or dense index is missing, Semantic Search is shown as not
-available and Keyword Search still works; the page names the reason. The page can be opened before the model is loaded: Semantic Search
-reports `loading` while the model loads and can be used after readiness says
-`ready`.
+available and Keyword Search still works; the page names the reason. The page can
+be opened before the model is loaded: Semantic Search reports `loading` while the
+model loads and can be used after readiness says `ready`.
 
 Useful checks:
 
@@ -187,7 +187,9 @@ rm -f .env
 
 Leave out `--rmi all` to keep the image. On Linux or Docker Desktop, omit the
 Docker context variable. uv keeps downloaded packages (about 0.8 GB on a Mac) in
-its own cache for all projects; `uv cache clean` empties it.
+its own cache for all projects; `uv cache clean` empties it. The Python 3.12 that
+uv may have installed is also shared; `uv python uninstall 3.12` removes it.
+Finally, delete the checkout folder itself.
 
 ## Common errors
 
@@ -197,12 +199,13 @@ its own cache for all projects; `uv cache clean` empties it.
 | `failed to connect to the docker API at unix:///var/run/docker.sock` or a context error | Docker is not running, or the wrong context is selected. | Start Docker Desktop (or the Colima profile) and export the matching `DOCKER_CONTEXT`. |
 | `error: database operation failed (InterfaceError)` | PostgreSQL is stopped, or the port in `.env` is wrong. | `docker compose up -d --wait`. |
 | `error: database operation failed (ProgrammingError, SQLSTATE 42P01)` | The database has no tables yet. | `uv run alembic upgrade head`. |
+| `error: database operation failed (ProgrammingError, SQLSTATE 28P01)` | The password in `.env` is not the one that the database was created with. | Put the first password back into `.env`; a new one there does not change the database. |
 | `error: GitHub authentication is unavailable; set GITHUB_TOKEN or run gh auth login` | No token was found for the import or evidence fetch. | Run `gh auth login`, or export a token that can read the repository. |
 | `error: ISSUESENSE_MODELS_DIR is not configured; pass --models-dir or set it` | The model folder is not in the environment or `.env`. | Add the absolute `ISSUESENSE_MODELS_DIR=...` line to `.env`. |
 | `error: model directory is missing` | The model has not been downloaded to that folder. | Run `uv run python -m issuesense.embeddings download`. |
-| `error: existing model file does not match the pinned size/SHA-256: ...` or `error: model directory does not contain exactly the pinned files` | A model file is damaged, missing or not part of the model. | Delete the `granite-embedding-small-english-r2` folder in the model folder and run the download again. |
+| `error: existing model file does not match the pinned size/SHA-256: ...`, `error: model directory does not contain exactly the pinned files`, `error: model file size mismatch` or `error: model file hash mismatch` | A model file is damaged, missing or not part of the model. | Delete the `granite-embedding-small-english-r2` folder in the model folder and run the download again. |
 | `Not available (model missing)` in the page | No usable model; Keyword Search is still available. | Download the model and run `uv run python -m issuesense.embeddings build astral-sh/uv`. |
-| `Resolution evidence is not enabled for this repository.` in the page | No evidence was fetched for the issues in this result. | Run `uv run python -m issuesense.evidence fetch astral-sh/uv`. |
+| `Resolution evidence is not enabled for this repository.` in the page | No evidence was fetched for the issues in this result, or the repository is not `astral-sh/uv` or `astral-sh/ruff`: only for these two the evidence was checked and is shown. | For uv or ruff, run `uv run python -m issuesense.evidence fetch` with the repository name. |
 | `Could not reach the local API. Is the server running on 127.0.0.1:8010?` | The page is open but `uv run python -m issuesense.api` is not running. | Start the server from the repository root and reload the page. |
 
 If the page says a query or index is unavailable, read its error code and the
