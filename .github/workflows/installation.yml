@@ -1,0 +1,98 @@
+# The steps of docs/install.md on a fresh Linux x86-64 machine without a GPU,
+# with a real import from GitHub. Started by hand, because it takes over an hour.
+name: Installation
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: Public repository to import
+        default: astral-sh/uv
+        required: true
+      evidence_limit:
+        description: Number of issues whose evidence is fetched
+        default: "200"
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      REPOSITORY: ${{ inputs.repository }}
+      EVIDENCE_LIMIT: ${{ inputs.evidence_limit }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
+        with:
+          enable-cache: false
+      - name: Machine
+        run: |
+          test "$(uname -m)" = x86_64
+          nproc; free -m; df -h .
+      - name: Settings
+        run: |
+          cp .env.example .env
+          mkdir -p models
+          sed -i "s|^ISSUESENSE_DB_PASSWORD=.*|ISSUESENSE_DB_PASSWORD=$(openssl rand -hex 12)|" .env
+          sed -i "s|^ISSUESENSE_ALLOWED_REPOSITORIES=.*|ISSUESENSE_ALLOWED_REPOSITORIES=$REPOSITORY|" .env
+          echo "ISSUESENSE_MODELS_DIR=$PWD/models" >> .env
+      - name: Database and packages
+        run: |
+          docker compose up -d --wait
+          uv sync --frozen --extra dense
+          uv run alembic upgrade head
+      - name: Import from GitHub
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: time uv run issuesense ingest "$REPOSITORY" --full
+      - name: Keyword Search index
+        run: time uv run issuesense index "$REPOSITORY"
+      - name: Resolution evidence of some issues
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: time uv run python -m issuesense.evidence fetch "$REPOSITORY" --limit "$EVIDENCE_LIMIT"
+      - name: Model
+        run: time uv run python -m issuesense.embeddings download --yes
+      - name: Semantic Search vectors
+        run: time uv run python -m issuesense.embeddings build "$REPOSITORY"
+      - name: Start, search, stop, start again, search again
+        run: |
+          for start in first second; do
+            uv run python -m issuesense.api > "server-$start.log" 2>&1 &
+            server=$!
+            python3 .github/scripts/check_installation.py "$REPOSITORY" | tee "answers-$start.json"
+            kill "$server"
+            wait "$server" || true
+          done
+          python3 - <<'PY'
+          import json
+          first, second = (json.load(open(f"answers-{n}.json")) for n in ("first", "second"))
+          assert first["first_results"] == second["first_results"], "other results after the restart"
+          print("same results after the restart")
+          PY
+      - name: An error does not repeat the query
+        run: |
+          uv run python -m issuesense.api > server-error.log 2>&1 &
+          server=$!
+          python3 .github/scripts/check_installation.py "$REPOSITORY" --rounds 1 > /dev/null
+          docker compose stop
+          code=$(curl -s -o answer.json -w '%{http_code}' -H 'Content-Type: application/json' \
+            -d "{\"repository\": \"$REPOSITORY\", \"query\": \"sentinel-7f3a\"}" \
+            http://127.0.0.1:8010/api/v1/search)
+          kill "$server"
+          wait "$server" || true
+          test "$code" = 503
+          ! grep -q "sentinel-7f3a" answer.json server-error.log
+      - name: Sizes
+        if: always()
+        run: |
+          du -sh .venv models data indexes 2>/dev/null || true
+          docker system df -v | grep issuesense_pgdata || true
