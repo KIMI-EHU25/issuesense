@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "eval"))
 import r6_dataset  # type: ignore[import-not-found]  # noqa: E402
 import r6_evaluate  # type: ignore[import-not-found]  # noqa: E402
 
+from issuesense.evaluation import dataset as dataset_module  # noqa: E402
 from issuesense.evaluation.metrics import QueryOutcome  # noqa: E402
 
 DEV = ROOT / "eval" / "datasets" / "dev-v1.json"
@@ -109,28 +110,31 @@ def test_stopped_evaluation_writes_no_readable_result(
     assert capsys.readouterr().out == ""
 
 
-def test_frozen_fingerprint_mismatch_is_refused_before_ranking(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("changed", [True, False])
+def test_only_a_matching_fingerprint_reaches_the_ranking(
+    changed: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """The stored state is the unchanged dataset; no database is contacted."""
+
+    stored = dict(r6_dataset.load_dataset(DEV).repositories)
+    monkeypatch.setattr(dataset_module, "fingerprint_all", lambda _engine: stored)
     payload = json.loads(DEV.read_text())
     first_repo = sorted(payload["repositories"])[0]
-    payload["repositories"][first_repo]["fingerprint"] = "0" * 64
+    if changed:
+        payload["repositories"][first_repo]["fingerprint"] = "0" * 64
     dataset_path = tmp_path / "dataset.json"
     dataset_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
     dataset_path.with_name(dataset_path.name + ".sha256").write_text(
         hashlib.sha256(dataset_path.read_bytes()).hexdigest() + "  dataset.json\n"
     )
-    called = False
 
-    def should_not_rank(*args: object, **kwargs: object) -> None:
-        nonlocal called
-        called = True
-        raise AssertionError("ranking must not start")
+    def next_step(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("the step after the check")
 
-    monkeypatch.setattr(r6_evaluate, "_load_outcomes", should_not_rank)
-    with pytest.raises(Exception, match="fingerprint"):
+    monkeypatch.setattr(r6_evaluate, "load_corpus", next_step)
+    expected = f"fingerprint mismatch: {first_repo}" if changed else "the step after the check"
+    with pytest.raises(Exception, match=expected):
         r6_evaluate.main(["--dataset", str(dataset_path), "--output-dir", str(tmp_path / "out")])
-    assert called is False
     assert not (tmp_path / "out" / "results.json").exists()
 
 
