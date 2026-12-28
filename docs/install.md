@@ -105,8 +105,9 @@ or add `--yes`. The download is **98.9 MB** for the six pinned files, plus the
 Python libraries installed with the `dense` extra. It goes to the `ISSUESENSE_MODELS_DIR` folder.
 Building the uv vectors from a fresh import takes about **4 minutes on a Mac
 GPU** (MPS) and about **18 minutes on a processor** (CPU) of the same computer. A
-small machine is slower: a virtual machine with two processors needed 38 minutes
-for `astral-sh/ruff`. The default `--device auto` prefers the Mac GPU; pass
+small machine is slower: with two processors and no GPU the uv vectors took **67
+minutes**. After the last `embedded` line the vectors are saved; that took another
+3 minutes there, without output. The default `--device auto` prefers the Mac GPU; pass
 `--device cpu` or set `ISSUESENSE_DENSE_DEVICE=cpu` to force CPU.
 
 ## 4. Start the page
@@ -199,7 +200,7 @@ index states, and `/health/ready` shows the state of every method.
 | macOS on Apple silicon | Clean-clone quick look; dependency sync with and without `dense`; lint, format, mypy, Alembic and Python tests; page install, type checks, tests, build-equality and licence check; `index`, embeddings status and download verification, evidence show, API start | checked |
 | macOS on Apple silicon, from an empty folder on 28 December 2026 | Sections 1 to 4 with a new database, empty package caches and a real import of 9,564 uv issues; both search methods, issue view and evidence; stop, start and the same searches again; a search with the database stopped | checked; same results after the restart, the error did not repeat the query |
 | Linux ARM64 without GPU (container, 2 processors, 4 GB memory) | Dependency sync, model download, keyword index and vectors for all 8,540 issues of `astral-sh/ruff` from nothing, API start, 227 searches over HTTP | checked; the first ten results equal those on macOS in all 227 searches |
-| Linux x86-64 without GPU (container, emulated) | Dependency sync, model download, both indexes and three searches with eight invented issues | checked in emulation only, not on a real x86-64 machine |
+| Linux x86-64 without GPU (Ubuntu machine hosted by GitHub, 2 processors, 8 GB memory), from an empty folder on 28 December 2026 | Sections 2 to 4 with a new database and a real import of 9,564 uv issues; evidence of 200 issues; model download, vectors, both search methods; stop, start and the same searches again; a search with the database stopped | checked; same results after the restart, the error did not repeat the query. Not run there: the evidence of all issues and the page in a browser |
 | Everything else, such as Windows or an NVIDIA GPU | — | not checked |
 
 In the installation from an empty folder both search methods were ready after about
@@ -209,7 +210,11 @@ included. The server used about 0.7 GB of memory. The Python packages took 820 M
 of disk, the PostgreSQL image 680 MB, the database 200 MB, the model 95 MB,
 indexes and vectors 30 MB.
 
+On the x86-64 machine the import took 8 minutes and the vectors 67. A search took
+0.18 seconds (Semantic Search) and 0.02 seconds (Keyword Search), median of 25
+searches each, without evidence. The Python packages took 1.2 GB of disk.
+
 In the ARM64 container a search took 0.15 seconds (median); 95% of the searches
 took less than 0.27 seconds. The container used at most 2.5 GB of memory, without
-the database. The issues and the evidence were copied from a prepared database in
-both containers; the import from GitHub was not run there.
+the database. The issues and the evidence were copied from a prepared database;
+the import from GitHub was not run there.
