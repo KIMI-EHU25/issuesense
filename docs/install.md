@@ -21,7 +21,7 @@ Check the tools with `uv --version`, `docker compose version` and `git --version
 Put the repository into the empty folder, then enter it:
 
 ```bash
-git clone <repository-url> issuesense
+git clone https://github.com/KIMI-EHU25/issuesense.git
 cd issuesense
 ```
 
@@ -85,13 +85,13 @@ uv run issuesense index astral-sh/uv
 uv run python -m issuesense.evidence fetch astral-sh/uv
 ```
 
-`ingest` stores the issues and their history. It can be long and is limited by
-GitHub's API quotas; if it is interrupted, run the same command again to
-resume. `index` builds the local Keyword Search index. `evidence fetch` stores
-linked pull requests, comments and GitHub's state and duplicate links; on a
-first full uv import it takes about **70 minutes** and can be resumed. Options
-such as `--limit` and `--refresh` are listed by
-`uv run python -m issuesense.evidence fetch --help`.
+`ingest` stores the issues and their history. For the 9,564 issues of uv it took
+13 minutes on 28 December 2026. It is limited by GitHub's API quotas; if it is
+interrupted, run the same command again to resume. `index` builds the local
+Keyword Search index. `evidence fetch` stores linked pull requests, comments and
+GitHub's state and duplicate links; on a first full uv import it takes **70 to
+75 minutes** and can be resumed. Options such as `--limit` and `--refresh` are
+listed by `uv run python -m issuesense.evidence fetch --help`.
 
 For Semantic Search, download the pinned model and build the dense vectors:
 
@@ -197,9 +197,17 @@ index states, and `/health/ready` shows the state of every method.
 | Where | What was run | Result |
 | --- | --- | --- |
 | macOS on Apple silicon | Clean-clone quick look; dependency sync with and without `dense`; lint, format, mypy, Alembic and Python tests; page install, type checks, tests, build-equality and licence check; `index`, embeddings status and download verification, evidence show, API start | checked |
+| macOS on Apple silicon, from an empty folder on 28 December 2026 | Sections 1 to 4 with a new database, empty package caches and a real import of 9,564 uv issues; both search methods, issue view and evidence; stop, start and the same searches again; a search with the database stopped | checked; same results after the restart, the error did not repeat the query |
 | Linux ARM64 without GPU (container, 2 processors, 4 GB memory) | Dependency sync, model download, keyword index and vectors for all 8,540 issues of `astral-sh/ruff` from nothing, API start, 227 searches over HTTP | checked; the first ten results equal those on macOS in all 227 searches |
 | Linux x86-64 without GPU (container, emulated) | Dependency sync, model download, both indexes and three searches with eight invented issues | checked in emulation only, not on a real x86-64 machine |
 | Everything else, such as Windows or an NVIDIA GPU | — | not checked |
+
+In the installation from an empty folder both search methods were ready after about
+20 minutes; the evidence needed another 75. A search took 0.12 seconds (Semantic
+Search) and 0.07 seconds (Keyword Search), median of 25 searches each, evidence
+included. The server used about 0.7 GB of memory. The Python packages took 820 MB
+of disk, the PostgreSQL image 680 MB, the database 200 MB, the model 95 MB,
+indexes and vectors 30 MB.
 
 In the ARM64 container a search took 0.15 seconds (median); 95% of the searches
 took less than 0.27 seconds. The container used at most 2.5 GB of memory, without

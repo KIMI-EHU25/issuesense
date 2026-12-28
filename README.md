@@ -8,7 +8,7 @@ search service and it never turns a guess into a status: “closed without
 verified fix” is different from “closed by a merged pull request”, and neither
 proves that the problem is gone.
 
-![IssueSense search results for a permission-denied problem](docs/screenshots/results.png)
+![Results of the search “uv cannot find Python when creating a virtual environment”](docs/screenshots/results.png)
 
 ## Quick look — invented data
 
@@ -104,7 +104,7 @@ The page has three main screens:
 
 | Search | Issue view |
 | --- | --- |
-| ![The search form](docs/screenshots/search.png) | ![An issue with its sources and labels](docs/screenshots/issue-view.png) |
+| ![The search form](docs/screenshots/search.png) | ![The issue view with title, state, labels and text](docs/screenshots/issue-view.png) |
 
 Results are short at first: rank, title, state, date and one evidence line.
 A state-only line such as “Closed without verified fix” adds the newest comment
