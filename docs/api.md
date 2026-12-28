@@ -109,8 +109,9 @@ index is `ready`. The state of each method remains listed: a ready Keyword
 Search makes the application ready while Semantic Search reports
 `model_missing`, and a repository with no ready method makes it not ready. A
 valid manifest that has not yet been verified against the data is only
-`loading`; a cached, verified index stays `ready` if the database is later
-lost, while `database` becomes false. HTTP status is 503 while not ready.
+`loading`. If the database is later lost, `database` becomes false, a verified
+Keyword Search index stays `ready` and Semantic Search is reported as `loading`
+until the database answers again. HTTP status is 503 while not ready.
 
 ## Errors
 

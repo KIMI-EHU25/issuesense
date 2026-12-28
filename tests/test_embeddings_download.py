@@ -156,7 +156,49 @@ def test_download_confirmation_can_cancel_before_network(
     assert "Size:" in output.getvalue()
     assert "Licence: Apache-2.0" in output.getvalue()
     assert "cancelled" in output.getvalue().lower()
-    assert not (tmp_path / spec.folder / "1_Pooling" / "config.json").exists()
+    # An empty folder would hide the clear message "model directory is missing".
+    assert not (tmp_path / spec.folder).exists()
+
+
+def test_download_without_a_terminal_names_the_option(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    spec = _spec()
+    monkeypatch.setitem(MODEL_SPECS, "granite", spec)
+
+    def nobody(_prompt: str) -> str:
+        raise EOFError
+
+    code = download_model(models_dir=tmp_path, yes=False, output=io.StringIO(), input_fn=nobody)
+    assert code == 1
+    assert "--yes" in capsys.readouterr().err
+    assert not (tmp_path / spec.folder).exists()
+
+
+def test_a_damaged_file_is_named_with_the_remedy_and_the_remedy_works(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    spec = _spec()
+    monkeypatch.setitem(MODEL_SPECS, "granite", spec)
+
+    def download() -> int:
+        return download_model(
+            models_dir=tmp_path,
+            yes=True,
+            output=io.StringIO(),
+            opener=_Opener(_payloads(spec)),
+            base_url="https://example.test",
+        )
+
+    assert download() == 0
+    damaged = tmp_path / spec.folder / "weights.bin"
+    damaged.write_bytes(b"0123456789xx")
+    assert download() == 1
+    message = capsys.readouterr().err
+    assert "weights.bin; delete this file and run the download again" in message
+    damaged.unlink()
+    assert download() == 0
+    assert verify_model_files(tmp_path, spec)
 
 
 def test_download_wrong_size_reports_size_not_only_hash(

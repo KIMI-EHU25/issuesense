@@ -12,7 +12,7 @@ from sqlalchemy import select
 
 from issuesense.config import load_settings, parse_repository_slug
 from issuesense.db import make_engine
-from issuesense.errors import ConfigurationError, IssueSenseError
+from issuesense.errors import ConfigurationError
 from issuesense.evidence.fetch import EvidenceFetchService
 from issuesense.evidence.provider import StoredEvidenceProvider
 from issuesense.github.client import GraphQLClient, resolve_github_token
@@ -73,11 +73,6 @@ def main(argv: Sequence[str] | None = None) -> int:
                 refresh_open_prs=args.refresh_open_prs,
             )
         return _run_show(settings, args.repository, args.number)
-    except IssueSenseError as exc:
-        print(f"error_type: {type(exc).__name__}", file=sys.stderr)
-        if isinstance(exc, ConfigurationError):
-            print(str(exc), file=sys.stderr)
-        return 1
     except Exception as exc:
         print(f"error: {describe_failure(exc)}", file=sys.stderr)
         return 1
@@ -106,6 +101,9 @@ def _run_fetch(
         source,
         usage=client,
         batch_size=batch_size,
+        progress=lambda done, total: print(
+            f"evidence: {done} of {total} issues", file=sys.stderr, flush=True
+        ),
     )
     result = service.fetch(
         repository,

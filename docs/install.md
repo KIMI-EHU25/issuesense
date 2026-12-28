@@ -52,9 +52,9 @@ In `.env`:
 - Set `ISSUESENSE_DB_PASSWORD` to a new local-only password.
 - Set `ISSUESENSE_ALLOWED_REPOSITORIES=astral-sh/uv` for this walk-through.
   The example file lists uv and ruff; add ruff later only if you import it.
-- Add the absolute model folder, for example:
-  `ISSUESENSE_MODELS_DIR=/absolute/path/to/issuesense/models`
-  On macOS/Linux you can print the matching line with `pwd` and add it by hand.
+- Add the absolute model folder, for example
+  `ISSUESENSE_MODELS_DIR=/absolute/path/to/issuesense/models`. This prints the
+  line for your folder: `echo "ISSUESENSE_MODELS_DIR=$PWD/models"`.
 - Keep `ISSUESENSE_DB_HOST=127.0.0.1` and `ISSUESENSE_DB_PORT=55432`.
 - Never commit `.env`.
 
@@ -82,16 +82,17 @@ The first commands contact GitHub. The page itself never uses your token.
 ```bash
 uv run issuesense ingest astral-sh/uv --full
 uv run issuesense index astral-sh/uv
-uv run python -m issuesense.evidence fetch astral-sh/uv
 ```
 
 `ingest` stores the issues and their history. For the 9,564 issues of uv it took
-13 minutes on 28 December 2026. It is limited by GitHub's API quotas; if it is
-interrupted, run the same command again to resume. `index` builds the local
-Keyword Search index. `evidence fetch` stores linked pull requests, comments and
-GitHub's state and duplicate links; on a first full uv import it takes **70 to
-75 minutes** and can be resumed. Options such as `--limit` and `--refresh` are
-listed by `uv run python -m issuesense.evidence fetch --help`.
+8 to 15 minutes on 28 December 2026. It prints nothing until it is done;
+`uv run issuesense status` in a second terminal shows how far it is. It is
+limited by GitHub's API quotas; if it is interrupted, run the same command again
+to resume. `index` builds the local Keyword Search index; from here on Keyword
+Search can be used.
+
+`WARNING: Retrying GitHub request` is normal on an unstable network, also many
+times in one run. The command ends with an error if the retries do not help.
 
 For Semantic Search, download the pinned model and build the dense vectors:
 
@@ -107,8 +108,21 @@ Building the uv vectors from a fresh import takes about **4 minutes on a Mac
 GPU** (MPS) and about **18 minutes on a processor** (CPU) of the same computer. A
 small machine is slower: with two processors and no GPU the uv vectors took **67
 minutes**. After the last `embedded` line the vectors are saved; that took another
-3 minutes there, without output. The default `--device auto` prefers the Mac GPU; pass
-`--device cpu` or set `ISSUESENSE_DENSE_DEVICE=cpu` to force CPU.
+3 minutes there, without output. The default `--device auto` prefers the Mac GPU;
+pass `--device cpu` or set `ISSUESENSE_DENSE_DEVICE=cpu` to force CPU.
+
+Last, fetch the resolution evidence:
+
+```bash
+uv run python -m issuesense.evidence fetch astral-sh/uv
+```
+
+It stores linked pull requests, comments and GitHub's state and duplicate links.
+For all issues of uv it takes **75 to 85 minutes**, prints its progress and can be
+resumed. You do not have to wait: start the page (section 4) in a second terminal
+and search meanwhile. Issues without fetched evidence show "Evidence not checked".
+Options such as `--limit` and `--refresh` are listed by
+`uv run python -m issuesense.evidence fetch --help`.
 
 ## 4. Start the page
 
@@ -118,8 +132,7 @@ uv run python -m issuesense.api
 
 Open <http://127.0.0.1:8010/> in a browser. Press Ctrl+C in the terminal to
 stop it. If the model or dense index is missing, Semantic Search is shown as not
-available and Keyword Search still works; the page and server explain the
-fallback. The page can be opened before the model is loaded: Semantic Search
+available and Keyword Search still works; the page names the reason. The page can be opened before the model is loaded: Semantic Search
 reports `loading` while the model loads and can be used after readiness says
 `ready`.
 
@@ -167,14 +180,14 @@ Stop the page with Ctrl+C. The following removes local data; use it only when
 you want to delete the imported issues, indexes and model folder:
 
 ```bash
-docker compose down -v      # deletes the local PostgreSQL volume
+docker compose down -v --rmi all   # deletes the database volume and the PostgreSQL image
 rm -rf .venv data models indexes runs
 rm -f .env
 ```
 
-On Linux or Docker Desktop, omit the Docker context variable. Delete the image
-too if it is no longer needed:
-`docker image rm pgvector/pgvector:1.0.0-pg18-bookworm`.
+Leave out `--rmi all` to keep the image. On Linux or Docker Desktop, omit the
+Docker context variable. uv keeps downloaded packages (about 0.8 GB on a Mac) in
+its own cache for all projects; `uv cache clean` empties it.
 
 ## Common errors
 
@@ -182,11 +195,14 @@ too if it is no longer needed:
 | --- | --- | --- |
 | `error: ISSUESENSE_DB_PASSWORD is required; copy .env.example to .env` | There is no usable `.env` (or the password line is empty). | `cp .env.example .env` and set `ISSUESENSE_DB_PASSWORD`. |
 | `failed to connect to the docker API at unix:///var/run/docker.sock` or a context error | Docker is not running, or the wrong context is selected. | Start Docker Desktop (or the Colima profile) and export the matching `DOCKER_CONTEXT`. |
-| `error: database operation failed (OperationalError)` | PostgreSQL is stopped or has no schema. | `docker compose up -d --wait`, then `uv run alembic upgrade head`. |
+| `error: database operation failed (InterfaceError)` | PostgreSQL is stopped, or the port in `.env` is wrong. | `docker compose up -d --wait`. |
+| `error: database operation failed (ProgrammingError, SQLSTATE 42P01)` | The database has no tables yet. | `uv run alembic upgrade head`. |
 | `error: GitHub authentication is unavailable; set GITHUB_TOKEN or run gh auth login` | No token was found for the import or evidence fetch. | Run `gh auth login`, or export a token that can read the repository. |
 | `error: ISSUESENSE_MODELS_DIR is not configured; pass --models-dir or set it` | The model folder is not in the environment or `.env`. | Add the absolute `ISSUESENSE_MODELS_DIR=...` line to `.env`. |
 | `error: model directory is missing` | The model has not been downloaded to that folder. | Run `uv run python -m issuesense.embeddings download`. |
+| `error: existing model file does not match the pinned size/SHA-256: ...` or `error: model directory does not contain exactly the pinned files` | A model file is damaged, missing or not part of the model. | Delete the `granite-embedding-small-english-r2` folder in the model folder and run the download again. |
 | `Not available (model missing)` in the page | No usable model; Keyword Search is still available. | Download the model and run `uv run python -m issuesense.embeddings build astral-sh/uv`. |
+| `Resolution evidence is not enabled for this repository.` in the page | No evidence was fetched for the issues in this result. | Run `uv run python -m issuesense.evidence fetch astral-sh/uv`. |
 | `Could not reach the local API. Is the server running on 127.0.0.1:8010?` | The page is open but `uv run python -m issuesense.api` is not running. | Start the server from the repository root and reload the page. |
 
 If the page says a query or index is unavailable, read its error code and the
@@ -204,9 +220,10 @@ index states, and `/health/ready` shows the state of every method.
 | Everything else, such as Windows or an NVIDIA GPU | — | not checked |
 
 In the installation from an empty folder both search methods were ready after about
-20 minutes; the evidence needed another 75. A search took 0.12 seconds (Semantic
-Search) and 0.07 seconds (Keyword Search), median of 25 searches each, evidence
-included. The server used about 0.7 GB of memory. The Python packages took 820 MB
+20 minutes; the evidence needed another 75. A search for 10 results took 0.12
+seconds (Semantic Search) and 0.07 seconds (Keyword Search), median of 25 searches
+each, evidence included; for the 50 results that the page asks for it was about
+0.2 and 0.13 seconds. The server used about 0.7 GB of memory. The Python packages took 820 MB
 of disk, the PostgreSQL image 680 MB, the database 200 MB, the model 95 MB,
 indexes and vectors 30 MB.
 

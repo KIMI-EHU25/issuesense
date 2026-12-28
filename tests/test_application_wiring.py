@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.engine import Engine
 
+from issuesense.api import __main__ as server
 from issuesense.api.__main__ import RELEASE_DENSE_SETTING, build_application
 from issuesense.config import Settings
 from issuesense.contracts import RetrieverName
@@ -95,3 +96,15 @@ def test_the_released_dense_setting_is_the_frozen_final_setting() -> None:
     final = json.loads(Path("eval/final-settings-r2b.json").read_text())
     config = dense_index_config(RELEASE_DENSE_SETTING, RELEASE_DENSE_SETTING.model_spec)
     assert index_key_for_config(config) == final["dense"]["index_key"]
+
+
+def test_the_server_prints_its_address_before_it_starts(
+    test_settings: Settings, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    printed_before: list[str] = []
+    monkeypatch.setattr(server, "load_settings", lambda: test_settings)
+    monkeypatch.setattr(
+        "uvicorn.run", lambda *_a, **_k: printed_before.append(capsys.readouterr().out)
+    )
+    assert server.main() == 0
+    assert printed_before == ["Open http://127.0.0.1:8010/ in a browser. Press Ctrl+C to stop.\n"]

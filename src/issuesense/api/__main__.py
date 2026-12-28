@@ -45,8 +45,10 @@ def build_application(settings: Settings) -> FastAPI:
 
 def main() -> int:
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
+    application = build_application(load_settings())
+    print(f"Open http://{HOST}:{PORT}/ in a browser. Press Ctrl+C to stop.", flush=True)
     uvicorn.run(
-        build_application(load_settings()),
+        application,
         host=HOST,
         port=PORT,
         access_log=False,

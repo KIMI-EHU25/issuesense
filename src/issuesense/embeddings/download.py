@@ -75,7 +75,8 @@ def _download_file(
             print(f"already verified: {item.name}", file=output, flush=True)
             return False
         raise IssueSenseError(
-            f"existing model file does not match the pinned size/SHA-256: {item.name}"
+            f"existing model file does not match the pinned size/SHA-256: {item.name}; "
+            "delete this file and run the download again"
         )
 
     part = destination.with_name(destination.name + ".part")
@@ -191,9 +192,7 @@ def download_model(
     print(f"Size: {total} bytes ({_human_size(total)})", file=output)
     print(f"Licence: {spec.licence}", file=output)
     print(f"Files: {len(spec.files)} pinned files (granite only)", file=output)
-    models_dir.mkdir(parents=True, exist_ok=True)
     folder = models_dir / spec.folder
-    folder.mkdir(parents=True, exist_ok=True)
 
     existing_ok = False
     try:
@@ -203,7 +202,11 @@ def download_model(
         pass
 
     if not yes and not existing_ok:
-        answer = input_fn("Download these pinned granite files now? [y/N] ").strip().lower()
+        try:
+            answer = input_fn("Download these pinned granite files now? [y/N] ").strip().lower()
+        except EOFError:
+            print("error: nobody can answer here; add --yes to download", file=sys.stderr)
+            return 1
         if answer not in {"y", "yes"}:
             print("Download cancelled.", file=output)
             return 0
@@ -212,6 +215,7 @@ def download_model(
         print("granite is already present and verified.", file=output)
         return 0
 
+    folder.mkdir(parents=True, exist_ok=True)
     try:
         for item in spec.files:
             for attempt in range(NETWORK_RETRY_LIMIT + 1):

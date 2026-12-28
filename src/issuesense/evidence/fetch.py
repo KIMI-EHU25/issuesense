@@ -212,6 +212,7 @@ class EvidenceFetchService:
         now: Callable[[], datetime] | None = None,
         open_pr_refresh_after: timedelta = OPEN_PR_REFRESH_AFTER,
         open_pr_refresh_limit: int = OPEN_PR_REFRESH_LIMIT,
+        progress: Callable[[int, int], None] | None = None,
     ) -> None:
         if batch_size < 1 or batch_size > 100:
             raise ValueError("batch_size must be between 1 and 100")
@@ -224,6 +225,7 @@ class EvidenceFetchService:
         self._now = now or (lambda: datetime.now(UTC))
         self._open_pr_refresh_after = open_pr_refresh_after
         self._open_pr_refresh_limit = open_pr_refresh_limit
+        self._progress = progress
 
     def fetch(
         self,
@@ -257,6 +259,8 @@ class EvidenceFetchService:
             interruption_error_type: str | None = None
 
             for offset in range(0, selected, self._batch_size):
+                if self._progress is not None:
+                    self._progress(offset, selected)
                 chunk = work[offset : offset + self._batch_size]
                 batches += 1
                 try:

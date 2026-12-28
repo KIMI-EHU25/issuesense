@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
@@ -10,8 +11,10 @@ from sqlalchemy import func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
+from issuesense.config import Settings
 from issuesense.contracts import ResolutionLabel
-from issuesense.errors import GraphQLResponseError, RetryLimitError
+from issuesense.errors import AuthenticationError, GraphQLResponseError, RetryLimitError
+from issuesense.evidence import __main__ as evidence_command
 from issuesense.evidence import rules
 from issuesense.evidence.fetch import EvidenceFetchService
 from issuesense.evidence.provider import StoredEvidenceProvider
@@ -864,3 +867,38 @@ def test_no_user_name_is_requested_or_stored(
         _service(evidence_db, source).fetch("astral-sh/uv")
     assert "AUTHOR_LOGIN_SENTINEL" not in caplog.text
     assert "AUTHOR_ID_SENTINEL" not in caplog.text
+
+
+def test_fetch_reports_progress_per_batch(evidence_db: Engine) -> None:
+    repository_id = seed_repository(evidence_db)
+    for number in (1, 2, 3):
+        seed_issue(evidence_db, repository_id=repository_id, number=number)
+    seen: list[tuple[int, int]] = []
+    service = EvidenceFetchService(
+        evidence_db,
+        FakeEvidenceSource([_raw_issue(number) for number in (1, 2, 3)]),
+        batch_size=2,
+        now=lambda: T4,
+        progress=lambda done, total: seen.append((done, total)),
+    )
+    assert service.fetch("astral-sh/uv").complete == 3
+    assert seen == [(0, 3), (2, 3)]
+
+
+def test_the_command_says_what_to_do_without_a_github_login(
+    test_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def no_login() -> str:
+        raise AuthenticationError(
+            "GitHub authentication is unavailable; set GITHUB_TOKEN or run gh auth login"
+        )
+
+    settings = replace(test_settings, allowed_repositories=("astral-sh/uv",))
+    monkeypatch.setattr(evidence_command, "load_settings", lambda: settings)
+    monkeypatch.setattr(evidence_command, "resolve_github_token", no_login)
+    assert evidence_command.main(["fetch", "astral-sh/uv"]) == 1
+    assert capsys.readouterr().err == (
+        "error: GitHub authentication is unavailable; set GITHUB_TOKEN or run gh auth login\n"
+    )

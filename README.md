@@ -20,7 +20,8 @@ uv run python -m issuesense.api.demo
 ```
 
 Open <http://127.0.0.1:8010/>. This starts the real page with a small invented
-data set. The page says **Test data** and every result is clearly invented.
+data set. Every search shows the same seven invented results and says **Test
+data**: this is a look at the page, not at the quality of the search.
 It does not need a PostgreSQL database, a GitHub token, a model download or a
 Hugging Face connection; it uses an in-memory placeholder for the readiness
 check. The first `uv run` may install Python packages, so allow about a minute.
@@ -100,6 +101,8 @@ uv run issuesense verify astral-sh/uv
 uv run python -m issuesense.embeddings status
 ```
 
+The HTTP interface that the page uses is described in [docs/api.md](docs/api.md).
+
 The page has three main screens:
 
 | Search | Issue view |
@@ -130,7 +133,8 @@ The page never shows scores or percentages. `Closed without verified fix` and
 `Open, no resolution evidence found` are shown as prominently as
 `Closed by PR #1649 (merged)`. If no loaded result has checked evidence, the
 page says once above the results: “Resolution evidence is not enabled
-for this repository.”
+for this repository.” This is also shown while the evidence has not been fetched
+yet.
 
 ## Evaluation results
 

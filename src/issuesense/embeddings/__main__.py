@@ -143,12 +143,16 @@ def _status(args: argparse.Namespace) -> int:
         try:
             verify_model_files(models, setting.model_spec)
             model_state = "present (verified)"
+            model_ready = True
         except IssueSenseError as exc:
             model_state = f"not ready ({exc})"
+            model_ready = False
         print(
             f"model: {setting.model_spec.key} revision {setting.model_spec.revision} "
             f"-- {model_state}"
         )
+        if not model_ready:
+            print("  next: uv run python -m issuesense.embeddings download")
         print(f"dense setting: {setting.index} (budget {setting.budget})")
         print(f"index root: {root}")
         for repository in settings.allowed_repositories:
@@ -214,11 +218,11 @@ def _status(args: argparse.Namespace) -> int:
                 print(f" -- issues {row.issue_count}, index {row.index_key}", end="")
             print()
             if state in {"missing", "incompatible"}:
-                print(f"  next: python -m issuesense.embeddings build {repository}")
+                print(f"  next: uv run python -m issuesense.embeddings build {repository}")
             elif state == "ready" and stale_building:
                 print(
                     "  next: the previous complete index is still usable; rerun "
-                    "python -m issuesense.embeddings build "
+                    "uv run python -m issuesense.embeddings build "
                     f"{repository} to finish the interrupted rebuild"
                 )
             elif state == "loading":

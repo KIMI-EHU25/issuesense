@@ -27,6 +27,7 @@ from issuesense.embeddings.index import (
 )
 from issuesense.embeddings.product import build_product_dense, product_index_root
 from issuesense.embeddings.runtime import ModelRuntime
+from issuesense.errors import IssueSenseError
 from issuesense.models import EmbeddingIndex, Issue
 from issuesense.retrieval import dense as dense_module
 from issuesense.retrieval.dense import DenseRetriever
@@ -119,6 +120,8 @@ def _status_output(
     test_settings: object,
     root: Path,
     monkeypatch: pytest.MonkeyPatch,
+    *,
+    verify: Callable[..., object] = lambda *_args, **_kwargs: (),
 ) -> str:
     from issuesense.config import Settings
 
@@ -130,7 +133,7 @@ def _status_output(
     )
     monkeypatch.setattr(embeddings_main, "load_settings", lambda: settings)
     monkeypatch.setattr(embeddings_main, "final_dense_setting", lambda: SETTING)
-    monkeypatch.setattr(embeddings_main, "verify_model_files", lambda *args, **kwargs: ())
+    monkeypatch.setattr(embeddings_main, "verify_model_files", verify)
     return str(
         embeddings_main.main(["status", "--index-root", str(root), "--models-dir", str(root)])
     )
@@ -523,3 +526,26 @@ def test_rebuilds_keep_only_the_live_vector_file(clean_db: Engine, tmp_path: Pat
     live = json.loads((directory / "manifest.json").read_text())["vector_file"]
     assert [path.name for path in directory.iterdir() if path.suffix == ".npy"] == [live]
     assert len(load_dense_index(product_index_root(REPO, tmp_path), config).text_digests) == 3
+
+
+def test_status_names_the_download_first_when_the_model_is_missing(
+    clean_db: Engine,
+    test_settings: object,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _seed(clean_db)
+    assert _status_output(clean_db, test_settings, tmp_path, monkeypatch) == "0"
+    present = capsys.readouterr().out
+    assert "embeddings download" not in present
+    assert f"next: uv run python -m issuesense.embeddings build {REPO}" in present
+
+    def missing(*_args: object, **_kwargs: object) -> None:
+        raise IssueSenseError("model directory is missing")
+
+    _status_output(clean_db, test_settings, tmp_path, monkeypatch, verify=missing)
+    lines = capsys.readouterr().out.splitlines()
+    download = lines.index("  next: uv run python -m issuesense.embeddings download")
+    build = lines.index(f"  next: uv run python -m issuesense.embeddings build {REPO}")
+    assert download < build
