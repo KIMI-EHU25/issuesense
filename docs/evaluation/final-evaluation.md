@@ -49,8 +49,23 @@ combines both methods and is not offered by the page.
 | Semantic Search | 122 | 165 | 191 | 209 | 0.467 |
 | Hybrid | 119 | 168 | 180 | 209 | 0.461 |
 
-Where Semantic Search is weaker: of 50 long error messages it found 15, Keyword
-Search 19 and the hybrid 23. The development data showed the same direction.
+### Long error messages
+
+Semantic Search was weaker on queries that contain a long error message. 58
+queries qualified. A rule fixed before the data were fetched limits this group
+to 50, so 50 were scored:
+
+| Hits among the first five | Queries | Semantic Search | Keyword Search | Hybrid |
+| --- | ---: | ---: | ---: | ---: |
+| `pydantic/pydantic` | 36 | 11 | 16 | 18 |
+| `microsoft/playwright` | 8 | 3 | 2 | 4 |
+| `vitejs/vite` | 6 | 1 | 1 | 1 |
+| **All** | **50** | **15** | **19** | **23** |
+
+Most of these queries come from pydantic, and the whole difference comes from
+there. The group is small and unevenly divided, so it does not say how the
+methods compare on error messages of other repositories. The development data
+showed the same direction (12 and 14 of 35).
 
 ## Speed
 
@@ -67,6 +82,10 @@ The measurement held both evaluated models and all three repositories in memory
 at once and needed 3.85 GB; a machine with 4 GB in total was not enough for it.
 The page loads one model. A computer with an x86-64 processor has not been
 measured.
+
+These times are not the full waiting time in the page. Loading the model,
+reading the evidence from the database, the rest of the server's work and
+drawing the page are not included.
 
 ## Method
 
@@ -100,8 +119,9 @@ This evaluation did not run through without interruption. A first acquisition on
 - The script that started the import repeated it after every failure: 40 attempts
   in about 28 hours. At most 15,401 of 18,863 issues were stored. It should have
   stopped at the first failure.
-- The database error printed issue text into a private log. All programs now
-  describe a failure by names, codes and numbers only.
+- The database error printed issue text into a private log. The affected import
+  and database error messages were changed to leave out issue text, and
+  regression tests check this.
 - Until then only counts, states, times and the kind of the error had been seen.
   No data set, vector, ranking or hit existed. The other two repositories had not
   been accessed.
@@ -128,3 +148,4 @@ themselves. How many characters the import replaced was not recorded.
   advantage.
 - For 11 issues the stored history does not lead to the current text and the
   reason is not known. Their description counts as unknown from that moment on.
+  The reconstruction of older texts is therefore careful, but not complete.

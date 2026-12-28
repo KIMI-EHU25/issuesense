@@ -155,8 +155,10 @@ methods are equally good. The second row is supporting evidence only.
 | `pydantic/pydantic` (106) | 51 | 51 |
 | `vitejs/vite` (103) | 44 | 35 |
 
-For long error messages, Keyword Search was better: 19 of 50, against 15 of 50
-for Semantic Search. If you paste an error message, try both.
+For long error messages, Keyword Search found more: 19 of 50, against 15 of 50
+for Semantic Search. 36 of these 50 come from pydantic, and so does the whole
+difference; it may not hold for other repositories. If you paste an error
+message, try both.
 
 All figures, the method, and an earlier attempt that had to be repeated before
 any scoring are described in
